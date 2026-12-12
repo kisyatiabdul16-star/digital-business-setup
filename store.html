@@ -149,6 +149,8 @@ event.preventDefault();const msg=document.getElementById("orderMessage");
 if(cart.size===0){msg.textContent=t("needItems");return}
 const name=document.getElementById("customerName").value.trim(),phone=document.getElementById("customerPhone").value.trim(),note=document.getElementById("deliveryNote").value.trim();
 if(!name||!phone)return;
+const wa=String(shop.phone_whatsapp||"").replace(/[^0-9]/g,"");
+if(!wa){msg.textContent=t("missingWhatsApp");return}
 const items=Array.from(cart,([product_id,quantity])=>({product_id,quantity}));
 const button=document.getElementById("placeOrder");button.disabled=true;msg.textContent=t("sending");
 const waWindow=window.open("about:blank","_blank");
@@ -159,10 +161,9 @@ const order=Array.isArray(data)?data[0]:data;
 if(!order||!order.order_reference)throw new Error("Order reference was not returned.");
 const lines=items.map(item=>{const p=products.find(x=>x.id===item.product_id);return p.name+" x"+item.quantity+" = "+money(Number(p.price)*item.quantity)}).join("\n");
 const message="Habari "+shop.shop_name+", naomba kuagiza:\n"+lines+"\nJumla: "+money(order.total_amount)+"\nJina: "+name+"\nSimu: "+phone+"\nMaelezo: "+(note||"-")+"\nNamba ya oda: "+order.order_reference;
-const wa=String(shop.phone_whatsapp||"").replace(/[^0-9]/g,"");
-if(!wa)throw new Error(t("missingWhatsApp"));
+const waUrl="https://wa.me/"+wa+"?text="+encodeURIComponent(message);
 msg.textContent=t("orderSuccess");
-if(waWindow){waWindow.location.href="https://wa.me/"+wa+"?text="+encodeURIComponent(message)}else{msg.textContent=t("savedOpenWhatsApp")+wa}
+if(waWindow){waWindow.location.href=waUrl}else{window.location.href=waUrl}
 cart.clear();renderCart();
 }catch(error){if(waWindow)waWindow.close();msg.className="error";msg.textContent=t("orderError")+error.message}
 finally{button.disabled=false}
