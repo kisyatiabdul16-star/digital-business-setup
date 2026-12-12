@@ -433,7 +433,7 @@ document.getElementById("copyPublicShopLink").addEventListener("click", async ()
   }
 });
 
-async function loadOverview(){
+async async function loadOverview(){
   if(!existingShop) return;
   const [ordersResult, pendingResult, completedResult, productsResult] = await Promise.all([
     db.from("orders").select("id",{count:"exact",head:true}).eq("shop_id",existingShop.id),
