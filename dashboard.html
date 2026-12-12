@@ -638,7 +638,7 @@ async function loadProducts() {
     const title = document.createElement("h3");
     title.textContent = product.name;
     const price = document.createElement("p");
-    price.textContent = Number(product.price).toLocaleString() + " TZS";
+    price.textContent = Number(product.price).toLocaleString(currentLanguage === "sw" ? "sw-TZ" : "en-US") + " " + (existingShop.currency || "TZS");
     const description = document.createElement("p");
     description.textContent = product.description || "";
     const status = document.createElement("p");
