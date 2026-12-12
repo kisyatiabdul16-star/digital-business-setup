@@ -246,6 +246,8 @@ const translations = {
     product_saved: "Bidhaa imehifadhiwa kikamilifu.",
     product_deleted: "Bidhaa imefutwa.",
     product_error: "Hitilafu ya bidhaa: ",
+    overview_error: "Imeshindikana kupakia baadhi ya takwimu za duka.",
+    product_image_cleanup_error: "Bidhaa imefutwa, lakini picha haikuweza kuondolewa: ",
     product_invalid_price: "Weka bei sahihi iliyo zaidi ya sifuri.",
     product_invalid_image: "Chagua picha ya JPG, PNG au WEBP isiyozidi 5 MB.",
     edit: "Hariri",
@@ -340,6 +342,8 @@ const translations = {
     product_saved: "Product saved successfully.",
     product_deleted: "Product deleted.",
     product_error: "Product error: ",
+    overview_error: "Some shop statistics could not be loaded.",
+    product_image_cleanup_error: "Product deleted, but its image could not be removed: ",
     product_invalid_price: "Enter a valid price greater than zero.",
     product_invalid_image: "Choose a JPG, PNG or WEBP image no larger than 5 MB.",
     edit: "Edit",
@@ -669,13 +673,19 @@ async function loadProducts() {
     toggle.textContent = product.is_available ? t("unavailable") : t("available");
     toggle.addEventListener("click", async () => {
       toggle.disabled = true;
-      const { error: updateError } = await db.from("products")
-        .update({ is_available: !product.is_available, updated_at: new Date().toISOString() })
-        .eq("id", product.id)
-        .eq("shop_id", existingShop.id);
-      if (updateError) productMessage.textContent = t("product_error") + updateError.message;
-      await loadProducts();
-      await loadOverview();
+      try {
+        const { error: updateError } = await db.from("products")
+          .update({ is_available: !product.is_available, updated_at: new Date().toISOString() })
+          .eq("id", product.id)
+          .eq("shop_id", existingShop.id);
+        if (updateError) throw updateError;
+        await loadProducts();
+        await loadOverview();
+      } catch (error) {
+        console.error("Product availability update failed:", error);
+        productMessage.textContent = t("product_error") + (error.message || "Network error");
+        toggle.disabled = false;
+      }
     });
 
     const remove = document.createElement("button");
@@ -685,24 +695,35 @@ async function loadProducts() {
     remove.addEventListener("click", async () => {
       if (!confirm(t("confirm_delete"))) return;
       remove.disabled = true;
-      const { error: deleteError } = await db.from("products")
-        .delete()
-        .eq("id", product.id)
-        .eq("shop_id", existingShop.id);
-      if (deleteError) {
-        productMessage.textContent = t("product_error") + deleteError.message;
+      try {
+        const { error: deleteError } = await db.from("products")
+          .delete()
+          .eq("id", product.id)
+          .eq("shop_id", existingShop.id);
+        if (deleteError) throw deleteError;
+      } catch (error) {
+        console.error("Product deletion failed:", error);
+        productMessage.textContent = t("product_error") + (error.message || "Network error");
         remove.disabled = false;
         return;
       }
+      let imageCleanupError = null;
       if (product.image_url) {
         const marker = "/storage/v1/object/public/product-images/";
         const at = product.image_url.indexOf(marker);
         if (at >= 0) {
-          const path = decodeURIComponent(product.image_url.slice(at + marker.length));
-          await db.storage.from("product-images").remove([path]);
+          try {
+            const path = decodeURIComponent(product.image_url.slice(at + marker.length));
+            const { error } = await db.storage.from("product-images").remove([path]);
+            if (error) imageCleanupError = error;
+          } catch (error) {
+            imageCleanupError = error;
+          }
         }
       }
-      productMessage.textContent = t("product_deleted");
+      productMessage.textContent = imageCleanupError
+        ? t("product_image_cleanup_error") + imageCleanupError.message
+        : t("product_deleted");
       await loadProducts();
       await loadOverview();
     });
