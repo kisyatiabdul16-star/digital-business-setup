@@ -1,1 +1,373 @@
 
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digital Business Setup | Dashboard</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6fb;color:#172033;font-family:Arial,sans-serif}
+header{background:#14213d;color:white;padding:18px 22px}
+.top{max-width:900px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header h2{margin:0;font-size:20px}
+main{max-width:760px;margin:35px auto;padding:18px}
+.card{background:white;padding:26px;border-radius:15px;box-shadow:0 5px 25px #14213d12}
+h2{margin-top:0}
+label{display:block;margin-top:17px;font-weight:600}
+input,textarea,select{width:100%;padding:13px;margin-top:7px;border:1px solid #d6dce8;border-radius:8px;font-size:15px}
+textarea{min-height:95px;resize:vertical}
+button{padding:12px 18px;border:0;border-radius:8px;background:#1769e0;color:white;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+.actions{display:flex;gap:10px;align-items:center}
+#logout{background:#526078}
+#language{background:white;color:#172033;padding:10px;border-radius:8px}
+#message{margin-top:17px;line-height:1.5}
+.subtitle{color:#64748b;line-height:1.6}
+@media(max-width:500px){
+ .top{flex-wrap:wrap}
+ main{margin:15px auto}
+ .card{padding:20px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="top">
+    <h2>Digital Business Setup</h2>
+    <div class="actions">
+      <select id="language" aria-label="Choose language">
+        <option value="sw">Kiswahili</option>
+        <option value="en">English</option>
+      </select>
+      <button id="logout" data-i18n="logout">Ondoka</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <h2 data-i18n="heading">Sanidi duka lako</h2>
+    <p class="subtitle" data-i18n="intro">
+      Jaza taarifa za biashara yako ili tuanze kujenga duka lako la mtandaoni.
+    </p>
+
+    <form id="shopForm">
+
+      <label data-i18n="shop_name">Jina la duka *</label>
+      <input id="shopName" required maxlength="100"
+        data-i18n-placeholder="shop_name_placeholder"
+        placeholder="Mfano: Khan Fashion">
+
+      <label data-i18n="whatsapp">Namba ya WhatsApp *</label>
+      <input id="whatsapp" required maxlength="30"
+        data-i18n-placeholder="whatsapp_placeholder"
+        placeholder="Mfano: 2557XXXXXXXX">
+
+      <label data-i18n="description">Maelezo ya duka</label>
+      <textarea id="description" maxlength="1000"
+        data-i18n-placeholder="description_placeholder"
+        placeholder="Eleza biashara yako..."></textarea>
+
+      <label data-i18n="address">Anwani ya duka</label>
+      <input id="address" maxlength="250"
+        data-i18n-placeholder="address_placeholder"
+        placeholder="Mfano: Kariakoo, Dar es Salaam">
+
+      <label data-i18n="currency">Sarafu</label>
+      <select id="currency">
+        <option value="TZS">TZS - Tanzanian Shilling</option>
+        <option value="USD">USD - US Dollar</option>
+      </select>
+
+      <button id="saveButton" type="submit" data-i18n="save">
+        Hifadhi taarifa za duka
+      </button>
+    </form>
+
+    <p id="message" role="status" aria-live="polite"></p>
+  </section>
+</main>
+
+<script>
+/* =====================================
+   1. SUPABASE CONFIGURATION
+===================================== */
+
+const SUPABASE_URL = "https://mrtfagryspzupulbutra.supabase.co";
+const SUPABASE_KEY = "WEKA_PUBLISHABLE_KEY_YAKO_HAPA";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+/* =====================================
+   2. CENTRAL LANGUAGE SYSTEM
+===================================== */
+
+const translations = {
+  sw: {
+    logout: "Ondoka",
+    heading: "Sanidi duka lako",
+    intro: "Jaza taarifa za biashara yako ili tuanze kujenga duka lako la mtandaoni.",
+    shop_name: "Jina la duka *",
+    shop_name_placeholder: "Mfano: Khan Fashion",
+    whatsapp: "Namba ya WhatsApp *",
+    whatsapp_placeholder: "Mfano: 2557XXXXXXXX",
+    description: "Maelezo ya duka",
+    description_placeholder: "Eleza biashara yako...",
+    address: "Anwani ya duka",
+    address_placeholder: "Mfano: Kariakoo, Dar es Salaam",
+    currency: "Sarafu",
+    save: "Hifadhi taarifa za duka",
+    update: "Sasisha taarifa za duka",
+    loading: "Inahifadhi taarifa...",
+    loading_shop: "Inapakia taarifa za duka...",
+    loaded: "Taarifa za duka lako zimepatikana.",
+    saved: "Hongera! Taarifa za duka zimehifadhiwa.",
+    required: "Jaza jina la duka na namba ya WhatsApp.",
+    login_required: "Tafadhali ingia kwenye akaunti yako kwanza.",
+    read_error: "Imeshindikana kusoma taarifa: ",
+    save_error: "Hitilafu wakati wa kuhifadhi: ",
+    logout_error: "Imeshindikana kutoka: ",
+    checking: "Inathibitisha akaunti..."
+  },
+
+  en: {
+    logout: "Logout",
+    heading: "Set up your shop",
+    intro: "Enter your business information to start building your online shop.",
+    shop_name: "Shop name *",
+    shop_name_placeholder: "Example: Khan Fashion",
+    whatsapp: "WhatsApp number *",
+    whatsapp_placeholder: "Example: 2557XXXXXXXX",
+    description: "Shop description",
+    description_placeholder: "Describe your business...",
+    address: "Shop address",
+    address_placeholder: "Example: Kariakoo, Dar es Salaam",
+    currency: "Currency",
+    save: "Save shop information",
+    update: "Update shop information",
+    loading: "Saving information...",
+    loading_shop: "Loading shop information...",
+    loaded: "Your shop information has been loaded.",
+    saved: "Congratulations! Your shop information has been saved.",
+    required: "Enter your shop name and WhatsApp number.",
+    login_required: "Please log in to your account first.",
+    read_error: "Unable to load information: ",
+    save_error: "Error while saving: ",
+    logout_error: "Unable to log out: ",
+    checking: "Verifying account..."
+  }
+};
+
+let currentLanguage = localStorage.getItem("khan-language") || "sw";
+
+if (!translations[currentLanguage]) {
+  currentLanguage = "sw";
+}
+
+function t(key) {
+  return translations[currentLanguage][key]
+    || translations.sw[key]
+    || key;
+}
+
+function applyLanguage() {
+  document.documentElement.lang = currentLanguage;
+
+  document.querySelectorAll("[data-i18n]").forEach(element => {
+    const key = element.getAttribute("data-i18n");
+    element.textContent = t(key);
+  });
+
+  document.querySelectorAll("[data-i18n-placeholder]").forEach(element => {
+    const key = element.getAttribute("data-i18n-placeholder");
+    element.placeholder = t(key);
+  });
+
+  document.getElementById("language").value = currentLanguage;
+
+  if (existingShop) {
+    saveButton.textContent = t("update");
+  } else {
+    saveButton.textContent = t("save");
+  }
+}
+
+document.getElementById("language").addEventListener("change", event => {
+  currentLanguage = event.target.value;
+  localStorage.setItem("khan-language", currentLanguage);
+  applyLanguage();
+});
+
+/* =====================================
+   3. SHOP SETUP
+===================================== */
+
+const form = document.getElementById("shopForm");
+const message = document.getElementById("message");
+const saveButton = document.getElementById("saveButton");
+
+let currentUser = null;
+let existingShop = null;
+
+function makeSlug(name) {
+  const base = name.toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 45);
+
+  return base + "-" + crypto.randomUUID().slice(0, 8);
+}
+
+/* =====================================
+   4. LOAD SELLER AND EXISTING SHOP
+===================================== */
+
+async function startDashboard() {
+  message.textContent = t("checking");
+
+  const { data, error } = await db.auth.getUser();
+
+  if (error || !data.user) {
+    message.textContent = t("login_required");
+
+    setTimeout(() => {
+      window.location.href = "./index.html";
+    }, 1800);
+
+    return;
+  }
+
+  currentUser = data.user;
+  message.textContent = t("loading_shop");
+
+  const { data: shop, error: shopError } = await db
+    .from("shops")
+    .select("*")
+    .eq("owner_id", currentUser.id)
+    .maybeSingle();
+
+  if (shopError) {
+    message.textContent = t("read_error") + shopError.message;
+    return;
+  }
+
+  if (shop) {
+    existingShop = shop;
+
+    document.getElementById("shopName").value = shop.shop_name || "";
+    document.getElementById("whatsapp").value = shop.phone_whatsapp || "";
+    document.getElementById("description").value = shop.description || "";
+    document.getElementById("address").value = shop.address || "";
+    document.getElementById("currency").value = shop.currency || "TZS";
+
+    saveButton.textContent = t("update");
+    message.textContent = t("loaded");
+  } else {
+    applyLanguage();
+    message.textContent = "";
+  }
+}
+
+/* =====================================
+   5. SAVE OR UPDATE SHOP
+===================================== */
+
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  if (!currentUser) {
+    message.textContent = t("login_required");
+    return;
+  }
+
+  const shopName = document.getElementById("shopName").value.trim();
+  const whatsapp = document.getElementById("whatsapp").value.trim();
+
+  if (!shopName || !whatsapp) {
+    message.textContent = t("required");
+    return;
+  }
+
+  saveButton.disabled = true;
+  message.textContent = t("loading");
+
+  const payload = {
+    shop_name: shopName,
+    phone_whatsapp: whatsapp,
+    description: document.getElementById("description").value.trim() || null,
+    address: document.getElementById("address").value.trim() || null,
+    currency: document.getElementById("currency").value,
+    updated_at: new Date().toISOString()
+  };
+
+  let result;
+
+  try {
+    if (existingShop) {
+      result = await db
+        .from("shops")
+        .update(payload)
+        .eq("id", existingShop.id)
+        .select()
+        .single();
+    } else {
+      payload.owner_id = currentUser.id;
+      payload.slug = makeSlug(shopName);
+
+      result = await db
+        .from("shops")
+        .insert(payload)
+        .select()
+        .single();
+    }
+
+    if (result.error) {
+      message.textContent = t("save_error") + result.error.message;
+    } else {
+      existingShop = result.data;
+      saveButton.textContent = t("update");
+      message.textContent = t("saved");
+    }
+  } catch (error) {
+    message.textContent = t("save_error") + error.message;
+  }
+
+  saveButton.disabled = false;
+});
+
+/* =====================================
+   6. LOGOUT
+===================================== */
+
+document.getElementById("logout").addEventListener("click", async () => {
+  const { error } = await db.auth.signOut();
+
+  if (error) {
+    message.textContent = t("logout_error") + error.message;
+    return;
+  }
+
+  window.location.href = "./index.html";
+});
+
+/* =====================================
+   7. INITIALIZE
+===================================== */
+
+applyLanguage();
+startDashboard();
+</script>
+</body>
+</html>
+
