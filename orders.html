@@ -33,17 +33,28 @@ function safe(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&
 function date(s){return s?new Date(s).toLocaleString():"—";}
 async function init(){
 $("status").textContent=t("loading");
+try{
 const {data:{user},error:authError}=await db.auth.getUser();
 if(authError||!user){$("status").textContent=t("notLogged");setTimeout(()=>location.href="./index.html",1300);return;}
 const {data:s,error}=await db.from("shops").select("id,shop_name,owner_id,currency").eq("owner_id",user.id).maybeSingle();
-if(error){$("status").textContent=t("loadError")+error.message;return;}if(!s){$("status").textContent=t("noShop");return;}
+if(error)throw error;
+if(!s){$("status").textContent=t("noShop");return;}
 shop=s;$("shopTitle").textContent=s.shop_name;await loadOrders();
+}catch(error){
+console.error("Orders page initialization failed:",error);
+$("status").textContent=t("loadError")+(error.message||"Network error");
+}
 }
 async function loadOrders(){
 $("status").textContent=t("loading");
+try{
 const {data,error}=await db.from("orders").select("id,order_reference,customer_name,customer_phone,delivery_note,total_amount,currency,status,created_at,order_items(id,product_name_snapshot,unit_price_snapshot,quantity,line_total)").eq("shop_id",shop.id).order("created_at",{ascending:false});
-if(error){$("status").textContent=t("loadError")+error.message;return;}
+if(error)throw error;
 allOrders=data||[];$("status").textContent="";renderOrders();
+}catch(error){
+console.error("Orders loading failed:",error);
+$("status").textContent=t("loadError")+(error.message||"Network error");
+}
 }
 function renderOrders(){
 if(!shop)return;const term=$("search").value.trim().toLowerCase();
