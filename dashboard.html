@@ -27,6 +27,20 @@ button:disabled{opacity:.5;cursor:not-allowed}
 #language{background:white;color:#172033;padding:10px;border-radius:8px}
 #message{margin-top:17px;line-height:1.5}
 .subtitle{color:#64748b;line-height:1.6}
+
+.product-list{display:grid;gap:12px;margin-top:18px}
+.product-item{border:1px solid #e2e8f0;border-radius:10px;padding:14px;display:flex;gap:14px;align-items:center}
+.product-item img{width:76px;height:76px;object-fit:cover;border-radius:8px;background:#f1f5f9}
+.product-info{flex:1;min-width:0}
+.product-info h3{margin:0 0 5px;font-size:16px}
+.product-info p{margin:4px 0;color:#64748b;overflow-wrap:anywhere}
+.product-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
+.product-actions button{padding:8px 11px;font-size:13px}
+.secondary{background:#64748b}
+.danger{background:#c0392b}
+#cancelEdit{background:#64748b;margin-left:7px}
+#productMessage{line-height:1.5}
+
 @media(max-width:500px){
  .top{flex-wrap:wrap}
  main{margin:15px auto}
@@ -92,6 +106,27 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
     <p id="message" role="status" aria-live="polite"></p>
   </section>
+
+  <section class="card" id="productsCard" hidden style="margin-top:22px">
+    <h2 data-i18n="products_heading">Bidhaa za duka lako</h2>
+    <p class="subtitle" data-i18n="products_intro">Ongeza na simamia bidhaa zako hapa.</p>
+    <form id="productForm">
+      <label data-i18n="product_name">Jina la bidhaa *</label>
+      <input id="productName" required maxlength="150" placeholder="Mfano: Shati la kitenge">
+      <label data-i18n="product_description">Maelezo ya bidhaa</label>
+      <textarea id="productDescription" maxlength="2000" placeholder="Maelezo mafupi ya bidhaa..."></textarea>
+      <label data-i18n="product_price">Bei (TZS) *</label>
+      <input id="productPrice" type="number" min="0.01" step="0.01" required>
+      <label data-i18n="product_image">Picha ya bidhaa (hiari, hadi 5 MB)</label>
+      <input id="productImage" type="file" accept="image/jpeg,image/png,image/webp">
+      <div style="margin-top:16px">
+        <button id="productSaveButton" type="submit" data-i18n="product_add">Ongeza bidhaa</button>
+        <button id="cancelEdit" type="button" hidden data-i18n="cancel">Ghairi</button>
+      </div>
+    </form>
+    <p id="productMessage" role="status" aria-live="polite"></p>
+    <div id="productList" class="product-list"></div>
+  </section>
 </main>
 
 <script>
@@ -136,7 +171,28 @@ const translations = {
     read_error: "Imeshindikana kusoma taarifa: ",
     save_error: "Hitilafu wakati wa kuhifadhi: ",
     logout_error: "Imeshindikana kutoka: ",
-    checking: "Inathibitisha akaunti..."
+    checking: "Inathibitisha akaunti...",
+    products_heading: "Bidhaa za duka lako",
+    products_intro: "Ongeza na simamia bidhaa zako hapa.",
+    product_name: "Jina la bidhaa *",
+    product_description: "Maelezo ya bidhaa",
+    product_price: "Bei (TZS) *",
+    product_image: "Picha ya bidhaa (hiari, hadi 5 MB)",
+    product_add: "Ongeza bidhaa",
+    product_update: "Sasisha bidhaa",
+    cancel: "Ghairi",
+    products_loading: "Inapakia bidhaa...",
+    products_empty: "Bado hujaongeza bidhaa.",
+    product_saved: "Bidhaa imehifadhiwa kikamilifu.",
+    product_deleted: "Bidhaa imefutwa.",
+    product_error: "Hitilafu ya bidhaa: ",
+    product_invalid_price: "Weka bei sahihi iliyo zaidi ya sifuri.",
+    product_invalid_image: "Chagua picha ya JPG, PNG au WEBP isiyozidi 5 MB.",
+    edit: "Hariri",
+    delete: "Futa",
+    available: "Inapatikana",
+    unavailable: "Haipatikani",
+    confirm_delete: "Una uhakika unataka kufuta bidhaa hii?"
   },
 
   en: {
@@ -163,7 +219,28 @@ const translations = {
     read_error: "Unable to load information: ",
     save_error: "Error while saving: ",
     logout_error: "Unable to log out: ",
-    checking: "Verifying account..."
+    checking: "Verifying account...",
+    products_heading: "Your shop products",
+    products_intro: "Add and manage your products here.",
+    product_name: "Product name *",
+    product_description: "Product description",
+    product_price: "Price (TZS) *",
+    product_image: "Product image (optional, up to 5 MB)",
+    product_add: "Add product",
+    product_update: "Update product",
+    cancel: "Cancel",
+    products_loading: "Loading products...",
+    products_empty: "You have not added any products yet.",
+    product_saved: "Product saved successfully.",
+    product_deleted: "Product deleted.",
+    product_error: "Product error: ",
+    product_invalid_price: "Enter a valid price greater than zero.",
+    product_invalid_image: "Choose a JPG, PNG or WEBP image no larger than 5 MB.",
+    edit: "Edit",
+    delete: "Delete",
+    available: "Available",
+    unavailable: "Unavailable",
+    confirm_delete: "Are you sure you want to delete this product?"
   }
 };
 
@@ -273,6 +350,8 @@ async function startDashboard() {
 
     saveButton.textContent = t("update");
     message.textContent = t("loaded");
+    document.getElementById("productsCard").hidden = false;
+    loadProducts();
   } else {
     applyLanguage();
     message.textContent = "";
@@ -338,6 +417,8 @@ form.addEventListener("submit", async event => {
       existingShop = result.data;
       saveButton.textContent = t("update");
       message.textContent = t("saved");
+      document.getElementById("productsCard").hidden = false;
+      loadProducts();
     }
   } catch (error) {
     message.textContent = t("save_error") + error.message;
@@ -347,7 +428,208 @@ form.addEventListener("submit", async event => {
 });
 
 /* =====================================
-   6. LOGOUT
+   6. PRODUCT MANAGEMENT
+===================================== */
+
+const productForm = document.getElementById("productForm");
+const productMessage = document.getElementById("productMessage");
+const productList = document.getElementById("productList");
+const productSaveButton = document.getElementById("productSaveButton");
+const cancelEditButton = document.getElementById("cancelEdit");
+let editingProduct = null;
+
+function resetProductForm() {
+  editingProduct = null;
+  productForm.reset();
+  productSaveButton.textContent = t("product_add");
+  cancelEditButton.hidden = true;
+}
+
+cancelEditButton.addEventListener("click", resetProductForm);
+
+async function loadProducts() {
+  if (!existingShop) return;
+  productMessage.textContent = t("products_loading");
+  const { data, error } = await db
+    .from("products")
+    .select("*")
+    .eq("shop_id", existingShop.id)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    productMessage.textContent = t("product_error") + error.message;
+    return;
+  }
+
+  productList.replaceChildren();
+  if (!data || data.length === 0) {
+    productMessage.textContent = t("products_empty");
+    return;
+  }
+
+  productMessage.textContent = "";
+  data.forEach(product => {
+    const item = document.createElement("article");
+    item.className = "product-item";
+
+    if (product.image_url) {
+      const img = document.createElement("img");
+      img.src = product.image_url;
+      img.alt = product.name;
+      item.appendChild(img);
+    }
+
+    const info = document.createElement("div");
+    info.className = "product-info";
+    const title = document.createElement("h3");
+    title.textContent = product.name;
+    const price = document.createElement("p");
+    price.textContent = Number(product.price).toLocaleString() + " TZS";
+    const description = document.createElement("p");
+    description.textContent = product.description || "";
+    const status = document.createElement("p");
+    status.textContent = product.is_available ? t("available") : t("unavailable");
+
+    const actions = document.createElement("div");
+    actions.className = "product-actions";
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "secondary";
+    edit.textContent = t("edit");
+    edit.addEventListener("click", () => {
+      editingProduct = product;
+      document.getElementById("productName").value = product.name || "";
+      document.getElementById("productDescription").value = product.description || "";
+      document.getElementById("productPrice").value = product.price;
+      document.getElementById("productImage").value = "";
+      productSaveButton.textContent = t("product_update");
+      cancelEditButton.hidden = false;
+      productMessage.textContent = "";
+      productForm.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "secondary";
+    toggle.textContent = product.is_available ? t("unavailable") : t("available");
+    toggle.addEventListener("click", async () => {
+      toggle.disabled = true;
+      const { error: updateError } = await db.from("products")
+        .update({ is_available: !product.is_available, updated_at: new Date().toISOString() })
+        .eq("id", product.id)
+        .eq("shop_id", existingShop.id);
+      if (updateError) productMessage.textContent = t("product_error") + updateError.message;
+      await loadProducts();
+    });
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "danger";
+    remove.textContent = t("delete");
+    remove.addEventListener("click", async () => {
+      if (!confirm(t("confirm_delete"))) return;
+      remove.disabled = true;
+      const { error: deleteError } = await db.from("products")
+        .delete()
+        .eq("id", product.id)
+        .eq("shop_id", existingShop.id);
+      if (deleteError) {
+        productMessage.textContent = t("product_error") + deleteError.message;
+        remove.disabled = false;
+        return;
+      }
+      if (product.image_url) {
+        const marker = "/storage/v1/object/public/product-images/";
+        const at = product.image_url.indexOf(marker);
+        if (at >= 0) {
+          const path = decodeURIComponent(product.image_url.slice(at + marker.length));
+          await db.storage.from("product-images").remove([path]);
+        }
+      }
+      productMessage.textContent = t("product_deleted");
+      await loadProducts();
+    });
+
+    actions.append(edit, toggle, remove);
+    info.append(title, price, description, status, actions);
+    item.appendChild(info);
+    productList.appendChild(item);
+  });
+}
+
+productForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!existingShop) return;
+
+  const name = document.getElementById("productName").value.trim();
+  const description = document.getElementById("productDescription").value.trim();
+  const price = Number(document.getElementById("productPrice").value);
+  const file = document.getElementById("productImage").files[0];
+
+  if (!name || !Number.isFinite(price) || price <= 0) {
+    productMessage.textContent = t("product_invalid_price");
+    return;
+  }
+
+  if (file && (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)) {
+    productMessage.textContent = t("product_invalid_image");
+    return;
+  }
+
+  productSaveButton.disabled = true;
+  productMessage.textContent = t("loading");
+  let imageUrl = editingProduct ? editingProduct.image_url : null;
+  let uploadedPath = null;
+
+  try {
+    if (file) {
+      const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+      uploadedPath = existingShop.id + "/" + crypto.randomUUID() + "." + extension;
+      const { error: uploadError } = await db.storage.from("product-images")
+        .upload(uploadedPath, file, { contentType: file.type, upsert: false });
+      if (uploadError) throw uploadError;
+      const { data: publicData } = db.storage.from("product-images").getPublicUrl(uploadedPath);
+      imageUrl = publicData.publicUrl;
+    }
+
+    const payload = {
+      shop_id: existingShop.id,
+      name,
+      description: description || null,
+      price,
+      image_url: imageUrl,
+      updated_at: new Date().toISOString()
+    };
+
+    const result = editingProduct
+      ? await db.from("products").update(payload).eq("id", editingProduct.id).eq("shop_id", existingShop.id).select().single()
+      : await db.from("products").insert(payload).select().single();
+
+    if (result.error) throw result.error;
+
+    if (file && editingProduct && editingProduct.image_url) {
+      const marker = "/storage/v1/object/public/product-images/";
+      const at = editingProduct.image_url.indexOf(marker);
+      if (at >= 0) {
+        const oldPath = decodeURIComponent(editingProduct.image_url.slice(at + marker.length));
+        await db.storage.from("product-images").remove([oldPath]);
+      }
+    }
+
+    resetProductForm();
+    productMessage.textContent = t("product_saved");
+    await loadProducts();
+    productMessage.textContent = t("product_saved");
+  } catch (error) {
+    if (uploadedPath) await db.storage.from("product-images").remove([uploadedPath]);
+    productMessage.textContent = t("product_error") + error.message;
+  } finally {
+    productSaveButton.disabled = false;
+  }
+});
+
+/* =====================================
+   7. LOGOUT
 ===================================== */
 
 document.getElementById("logout").addEventListener("click", async () => {
