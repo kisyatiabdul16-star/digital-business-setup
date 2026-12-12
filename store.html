@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#14213d">
+<title>Duka la Mtandaoni | Digital Business Setup</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--navy:#14213d;--blue:#1769e0;--muted:#64748b;--line:#e2e8f0;--bg:#f5f7fb;--green:#087f5b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#172033;font-family:Arial,sans-serif}
+header{background:var(--navy);color:white;padding:17px 20px}.top{max-width:1100px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-size:19px;font-weight:800}.top-actions{display:flex;align-items:center;gap:10px}
+button,a.button{border:0;border-radius:9px;padding:11px 15px;background:var(--blue);color:#fff;font-weight:700;text-decoration:none;cursor:pointer}
+button:disabled{opacity:.55;cursor:not-allowed}.light{background:#fff;color:var(--navy)}
+main{max-width:1100px;margin:24px auto;padding:0 18px}
+.shop-hero,.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:0 5px 22px #14213d0a}
+.shop-hero{display:flex;gap:18px;align-items:center;margin-bottom:20px}.logo{width:76px;height:76px;object-fit:cover;border-radius:14px;background:#eef2f7}
+.shop-hero h1{margin:0 0 7px;font-size:27px}.muted{color:var(--muted);line-height:1.55;margin:5px 0}
+.toolbar{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:18px 0;flex-wrap:wrap}
+input,textarea{font:inherit;padding:12px;border:1px solid #cbd5e1;border-radius:9px;width:100%;margin-top:6px}
+#search{max-width:360px;background:white}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:16px}
+.product{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.product img{width:100%;height:190px;object-fit:cover;background:#eef2f7}.no-image{height:190px;display:grid;place-items:center;background:#eef2f7;color:#94a3b8}
+.product-body{padding:14px;display:flex;flex-direction:column;gap:8px;flex:1}.product h3{font-size:16px;margin:0}.description{font-size:13px;color:var(--muted);line-height:1.5;flex:1}.price{font-weight:800;font-size:18px}.product button{width:100%}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:20px;align-items:start}
+.cart{position:sticky;top:16px}.cart h2,.panel h2{margin:0 0 12px;font-size:20px}.cart-row{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.qty{display:flex;align-items:center;gap:7px}.qty button{padding:4px 9px}.total{font-size:18px;font-weight:800;display:flex;justify-content:space-between;margin:15px 0}
+.field{margin:12px 0}.field label{font-weight:700;font-size:13px}.notice{padding:13px;background:#eff6ff;border-radius:9px;color:#1e40af;line-height:1.5}
+.error{color:#b42318}.success{color:#087443}.empty{text-align:center;padding:35px 15px;color:var(--muted);background:white;border:1px dashed #cbd5e1;border-radius:12px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:28px 12px}
+[hidden]{display:none!important}
+@media(max-width:760px){.layout{grid-template-columns:1fr}.cart{position:static;grid-row:1}.shop-hero{align-items:flex-start}.shop-hero h1{font-size:22px}}
+@media(max-width:430px){.top{align-items:flex-start;flex-direction:column}.shop-hero{padding:17px}.logo{width:58px;height:58px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.product img,.no-image{height:145px}.product-body{padding:10px}.product h3{font-size:14px}.price{font-size:16px}.product button{padding:10px 8px;font-size:12px}}
+</style>
+</head>
+<body>
+<header><div class="top"><div class="brand">Digital Business Setup</div><div class="top-actions"><button class="light" id="languageBtn" type="button">English</button><button id="shareBtn" type="button">Shiriki duka</button></div></div></header>
+<main>
+<section id="loading" class="panel">Inapakia duka...</section>
+<section id="notFound" class="panel" hidden><h2>Duka halijapatikana</h2><p class="muted">Link hii si sahihi au duka halipatikani kwa sasa.</p></section>
+<section id="storeContent" hidden>
+<div class="shop-hero"><img id="shopLogo" class="logo" alt="" hidden><div><h1 id="shopName"></h1><p id="shopDescription" class="muted"></p><p id="shopAddress" class="muted"></p></div></div>
+<div class="layout">
+<section>
+<div class="toolbar"><h2 id="catalogTitle">Bidhaa</h2><input id="search" type="search" placeholder="Tafuta bidhaa..."></div>
+<div id="productGrid" class="grid"></div><div id="noProducts" class="empty" hidden>Hakuna bidhaa zinazopatikana kwa sasa.</div>
+</section>
+<aside class="panel cart">
+<h2 id="cartTitle">Kikapu chako</h2><div id="cartItems"></div>
+<div class="total"><span id="totalLabel">Jumla</span><span id="cartTotal">0</span></div>
+<form id="orderForm">
+<div class="field"><label for="customerName" id="nameLabel">Jina lako *</label><input id="customerName" required maxlength="120"></div>
+<div class="field"><label for="customerPhone" id="phoneLabel">Namba yako ya simu *</label><input id="customerPhone" required maxlength="30" inputmode="tel"></div>
+<div class="field"><label for="deliveryNote" id="noteLabel">Maelezo ya oda / eneo la kufikishiwa</label><textarea id="deliveryNote" rows="3" maxlength="1000"></textarea></div>
+<button id="placeOrder" type="submit" style="width:100%">Tuma oda kupitia WhatsApp</button>
+<p id="orderMessage" class="muted" role="status" aria-live="polite"></p>
+</form>
+</aside>
+</div>
+</section>
+</main>
+<footer>Powered by Digital Business Setup</footer>
+<script>
+const SUPABASE_URL="https://mrtfagryspzupulbutra.supabase.co";
+const SUPABASE_KEY="sb_publishable_K8BBuF6ZJgqDpha-ItDSOg_L13kax0b";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const params=new URLSearchParams(location.search);
+const slug=(params.get("shop")||"").trim();
+let shop=null,products=[],cart=new Map(),language=localStorage.getItem("khan-language")||"sw";
+const copy={
+sw:{loading:"Inapakia duka...",notFound:"Duka halijapatikana",notFoundText:"Link hii si sahihi au duka halipatikani kwa sasa.",products:"Bidhaa",search:"Tafuta bidhaa...",noProducts:"Hakuna bidhaa zinazopatikana kwa sasa.",cart:"Kikapu chako",total:"Jumla",name:"Jina lako *",phone:"Namba yako ya simu *",note:"Maelezo ya oda / eneo la kufikishiwa",place:"Tuma oda kupitia WhatsApp",add:"Ongeza kikapuni",added:"Bidhaa imeongezwa kikapuni.",empty:"Kikapu chako bado hakina bidhaa.",needItems:"Ongeza angalau bidhaa moja kwenye kikapu.",sending:"Inatuma oda...",orderError:"Oda haijafanikiwa kuhifadhiwa: ",orderSuccess:"Oda imepokelewa. WhatsApp inafunguliwa...",share:"Shiriki duka",shareDone:"Link ya duka imenakiliwa.",shareFail:"Nakili link hii: ",currency:"TZS"},
+en:{loading:"Loading shop...",notFound:"Shop not found",notFoundText:"This link is invalid or the shop is currently unavailable.",products:"Products",search:"Search products...",noProducts:"No products are currently available.",cart:"Your cart",total:"Total",name:"Your name *",phone:"Your phone number *",note:"Order note / delivery location",place:"Send order via WhatsApp",add:"Add to cart",added:"Product added to cart.",empty:"Your cart is empty.",needItems:"Add at least one product to your cart.",sending:"Submitting order...",orderError:"Could not save the order: ",orderSuccess:"Order received. Opening WhatsApp...",share:"Share shop",shareDone:"Shop link copied.",shareFail:"Copy this shop link: ",currency:"TZS"}
+};
+function t(k){return (copy[language]||copy.sw)[k]||copy.sw[k]||k}
+function money(v){return Number(v).toLocaleString(language==="sw"?"sw-TZ":"en-US",{maximumFractionDigits:2})+" "+(shop?.currency||"TZS")}
+function applyLanguage(){
+document.documentElement.lang=language;
+document.getElementById("languageBtn").textContent=language==="sw"?"English":"Kiswahili";
+document.getElementById("shareBtn").textContent=t("share");
+document.getElementById("catalogTitle").textContent=t("products");
+document.getElementById("search").placeholder=t("search");
+document.getElementById("noProducts").textContent=t("noProducts");
+document.getElementById("cartTitle").textContent=t("cart");
+document.getElementById("totalLabel").textContent=t("total");
+document.getElementById("nameLabel").textContent=t("name");
+document.getElementById("phoneLabel").textContent=t("phone");
+document.getElementById("noteLabel").textContent=t("note");
+document.getElementById("placeOrder").textContent=t("place");
+renderProducts();renderCart();
+}
+function renderProducts(){
+const grid=document.getElementById("productGrid");grid.replaceChildren();
+const term=(document.getElementById("search").value||"").toLowerCase();
+const filtered=products.filter(p=>(p.name+" "+(p.description||"")).toLowerCase().includes(term));
+document.getElementById("noProducts").hidden=filtered.length!==0;
+filtered.forEach(p=>{
+const card=document.createElement("article");card.className="product";
+if(p.image_url){const img=document.createElement("img");img.src=p.image_url;img.alt=p.name;img.loading="lazy";card.appendChild(img)}
+else{const placeholder=document.createElement("div");placeholder.className="no-image";placeholder.textContent="DBS";card.appendChild(placeholder)}
+const body=document.createElement("div");body.className="product-body";
+const title=document.createElement("h3");title.textContent=p.name;
+const desc=document.createElement("p");desc.className="description";desc.textContent=p.description||"";
+const price=document.createElement("div");price.className="price";price.textContent=money(p.price);
+const add=document.createElement("button");add.type="button";add.textContent=t("add");add.addEventListener("click",()=>{cart.set(p.id,(cart.get(p.id)||0)+1);renderCart();document.getElementById("orderMessage").textContent=t("added")});
+body.append(title,desc,price,add);card.appendChild(body);grid.appendChild(card);
+});
+}
+function renderCart(){
+const root=document.getElementById("cartItems");root.replaceChildren();let total=0;
+if(cart.size===0){const p=document.createElement("p");p.className="muted";p.textContent=t("empty");root.appendChild(p)}
+cart.forEach((qty,id)=>{
+const p=products.find(x=>x.id===id);if(!p)return;const line=Number(p.price)*qty;total+=line;
+const row=document.createElement("div");row.className="cart-row";
+const label=document.createElement("span");label.textContent=p.name+" · "+money(line);
+const controls=document.createElement("span");controls.className="qty";
+const minus=document.createElement("button");minus.type="button";minus.textContent="−";minus.setAttribute("aria-label","Reduce quantity");minus.addEventListener("click",()=>{if(qty<=1)cart.delete(id);else cart.set(id,qty-1);renderCart()});
+const count=document.createElement("b");count.textContent=qty;
+const plus=document.createElement("button");plus.type="button";plus.textContent="+";plus.setAttribute("aria-label","Increase quantity");plus.addEventListener("click",()=>{cart.set(id,qty+1);renderCart()});
+controls.append(minus,count,plus);row.append(label,controls);root.appendChild(row);
+});
+document.getElementById("cartTotal").textContent=money(total);
+}
+async function loadStore(){
+if(!slug){showNotFound();return}
+const {data:store,error}=await db.from("public_shop_catalog").select("*").eq("slug",slug).maybeSingle();
+if(error||!store){showNotFound();return}
+shop=store;document.title=store.shop_name+" | Digital Business Setup";
+document.getElementById("shopName").textContent=store.shop_name;
+document.getElementById("shopDescription").textContent=store.description||"";
+document.getElementById("shopAddress").textContent=store.address||"";
+if(store.logo_url){const logo=document.getElementById("shopLogo");logo.src=store.logo_url;logo.alt=store.shop_name;logo.hidden=false}
+const {data:list,error:productsError}=await db.from("products").select("id,name,description,price,image_url,is_available").eq("shop_id",store.id).eq("is_available",true).order("created_at",{ascending:false});
+if(productsError){document.getElementById("loading").textContent=productsError.message;return}
+products=list||[];
+document.getElementById("loading").hidden=true;document.getElementById("storeContent").hidden=false;
+applyLanguage();
+}
+function showNotFound(){document.getElementById("loading").hidden=true;document.getElementById("notFound").hidden=false;document.querySelector("#notFound h2").textContent=t("notFound");document.querySelector("#notFound p").textContent=t("notFoundText")}
+document.getElementById("search").addEventListener("input",renderProducts);
+document.getElementById("languageBtn").addEventListener("click",()=>{language=language==="sw"?"en":"sw";localStorage.setItem("khan-language",language);applyLanguage()});
+document.getElementById("shareBtn").addEventListener("click",async()=>{const url=location.href;try{await navigator.clipboard.writeText(url);alert(t("shareDone"))}catch(e){alert(t("shareFail")+url)}});
+document.getElementById("orderForm").addEventListener("submit",async event=>{
+event.preventDefault();const msg=document.getElementById("orderMessage");
+if(cart.size===0){msg.textContent=t("needItems");return}
+const name=document.getElementById("customerName").value.trim(),phone=document.getElementById("customerPhone").value.trim(),note=document.getElementById("deliveryNote").value.trim();
+if(!name||!phone)return;
+const items=Array.from(cart,([product_id,quantity])=>({product_id,quantity}));
+const button=document.getElementById("placeOrder");button.disabled=true;msg.textContent=t("sending");
+try{
+const {data,error}=await db.rpc("create_public_order",{p_shop_id:shop.id,p_customer_name:name,p_customer_phone:phone,p_delivery_note:note||null,p_items:items,p_request_id:crypto.randomUUID()});
+if(error)throw error;
+const order=Array.isArray(data)?data[0]:data;
+if(!order||!order.order_reference)throw new Error("Order reference was not returned.");
+const lines=items.map(item=>{const p=products.find(x=>x.id===item.product_id);return p.name+" x"+item.quantity+" = "+money(Number(p.price)*item.quantity)}).join("\n");
+const message="Habari "+shop.shop_name+", naomba kuagiza:\n"+lines+"\nJumla: "+money(order.total_amount)+"\nJina: "+name+"\nSimu: "+phone+"\nMaelezo: "+(note||"-")+"\nNamba ya oda: "+order.order_reference;
+const wa=String(shop.phone_whatsapp||"").replace(/[^0-9]/g,"");
+if(!wa)throw new Error("Shop WhatsApp number is missing.");
+msg.textContent=t("orderSuccess");
+window.open("https://wa.me/"+wa+"?text="+encodeURIComponent(message),"_blank","noopener");
+cart.clear();renderCart();
+}catch(error){msg.className="error";msg.textContent=t("orderError")+error.message}
+finally{button.disabled=false}
+});
+loadStore();
+</script>
+</body>
+</html>
