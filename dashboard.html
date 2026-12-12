@@ -135,6 +135,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <p id="productMessage" role="status" aria-live="polite"></p>
     <div id="productList" class="product-list"></div>
   </section>
+  <section class="card" id="ordersCard" style="margin-top:22px">
+    <h2 data-i18n="orders_heading">Oda za wateja</h2>
+    <p class="subtitle" data-i18n="orders_intro">Fungua ukurasa wa kusimamia oda, kuthibitisha na kufuatilia oda za wateja.</p>
+    <a href="./orders.html"><button type="button" data-i18n="manage_orders">Simamia oda</button></a>
+  </section>
 </main>
 
 <script>
@@ -184,6 +189,9 @@ const translations = {
     public_shop_intro: "Shiriki link hii na wateja ili waone bidhaa zako.",
     copy_shop_link: "Nakili link ya duka",
     shop_link_copied: "Link ya duka imenakiliwa.",
+    orders_heading: "Oda za wateja",
+    orders_intro: "Fungua ukurasa wa kusimamia oda, kuthibitisha na kufuatilia oda za wateja.",
+    manage_orders: "Simamia oda",
     products_heading: "Bidhaa za duka lako",
     products_intro: "Ongeza na simamia bidhaa zako hapa.",
     product_name: "Jina la bidhaa *",
@@ -240,6 +248,9 @@ const translations = {
     public_shop_intro: "Share this link with customers so they can view your products.",
     copy_shop_link: "Copy shop link",
     shop_link_copied: "Shop link copied.",
+    orders_heading: "Customer orders",
+    orders_intro: "Open the order management page to review, confirm and track customer orders.",
+    manage_orders: "Manage orders",
     products_heading: "Your shop products",
     products_intro: "Add and manage your products here.",
     product_name: "Product name *",
