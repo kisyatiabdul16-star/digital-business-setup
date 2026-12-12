@@ -187,8 +187,8 @@ const {data,error}=await db.rpc("create_public_order",{p_shop_id:shop.id,p_custo
 if(error)throw error;
 const order=Array.isArray(data)?data[0]:data;
 if(!order||!order.order_reference)throw new Error("Order reference was not returned.");
-const lines=items.map(item=>{const p=products.find(x=>x.id===item.product_id);return p.name+" x"+item.quantity+" = "+money(Number(p.price)*item.quantity)}).join("\n");
-const message="Habari "+shop.shop_name+", naomba kuagiza:\n"+lines+"\nJumla: "+money(order.total_amount)+"\nJina: "+name+"\nSimu: "+phone+"\nMaelezo: "+(note||"-")+"\nNamba ya oda: "+order.order_reference;
+const lines=items.map(item=>{const p=products.find(x=>x.id===item.product_id);return (p?.name||"Bidhaa")+" x"+item.quantity}).join("\n");
+const message="Habari "+shop.shop_name+", naomba kuagiza:\n"+lines+"\nJumla iliyothibitishwa: "+money(order.total_amount)+"\nJina: "+name+"\nSimu: "+phone+"\nMaelezo: "+(note||"-")+"\nNamba ya oda: "+order.order_reference;
 const waUrl="https://wa.me/"+wa+"?text="+encodeURIComponent(message);
 msg.textContent=t("orderSuccess");
 try{
