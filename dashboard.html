@@ -107,6 +107,14 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <p id="message" role="status" aria-live="polite"></p>
   </section>
 
+  <section class="card" id="publicShopCard" hidden style="margin-top:22px">
+    <h2 data-i18n="public_shop_heading">Duka lako la umma</h2>
+    <p class="subtitle" data-i18n="public_shop_intro">Shiriki link hii na wateja ili waone bidhaa zako.</p>
+    <p><a id="publicShopLink" href="#" target="_blank" rel="noopener">Fungua duka lako</a></p>
+    <button id="copyPublicShopLink" type="button" data-i18n="copy_shop_link">Nakili link ya duka</button>
+    <p id="publicShopMessage" role="status" aria-live="polite"></p>
+  </section>
+
   <section class="card" id="productsCard" hidden style="margin-top:22px">
     <h2 data-i18n="products_heading">Bidhaa za duka lako</h2>
     <p class="subtitle" data-i18n="products_intro">Ongeza na simamia bidhaa zako hapa.</p>
@@ -172,7 +180,7 @@ const translations = {
     save_error: "Hitilafu wakati wa kuhifadhi: ",
     logout_error: "Imeshindikana kutoka: ",
     checking: "Inathibitisha akaunti...",
-    products_heading: "Bidhaa za duka lako",
+    public_shop_heading: "Duka lako la umma",\n    public_shop_intro: "Shiriki link hii na wateja ili waone bidhaa zako.",\n    copy_shop_link: "Nakili link ya duka",\n    shop_link_copied: "Link ya duka imenakiliwa.",\n    products_heading: "Bidhaa za duka lako",
     products_intro: "Ongeza na simamia bidhaa zako hapa.",
     product_name: "Jina la bidhaa *",
     product_description: "Maelezo ya bidhaa",
@@ -220,7 +228,7 @@ const translations = {
     save_error: "Error while saving: ",
     logout_error: "Unable to log out: ",
     checking: "Verifying account...",
-    products_heading: "Your shop products",
+    public_shop_heading: "Your public shop",\n    public_shop_intro: "Share this link with customers so they can view your products.",\n    copy_shop_link: "Copy shop link",\n    shop_link_copied: "Shop link copied.",\n    products_heading: "Your shop products",
     products_intro: "Add and manage your products here.",
     product_name: "Product name *",
     product_description: "Product description",
@@ -305,6 +313,27 @@ function makeSlug(name) {
 
   return base + "-" + crypto.randomUUID().slice(0, 8);
 }
+
+function updatePublicShopLink() {
+  if (!existingShop) return;
+  const url = new URL("./store.html", window.location.href);
+  url.searchParams.set("shop", existingShop.slug);
+  const link = document.getElementById("publicShopLink");
+  link.href = url.toString();
+  link.textContent = url.toString();
+  document.getElementById("publicShopCard").hidden = false;
+}
+
+document.getElementById("copyPublicShopLink").addEventListener("click", async () => {
+  const link = document.getElementById("publicShopLink").href;
+  const status = document.getElementById("publicShopMessage");
+  try {
+    await navigator.clipboard.writeText(link);
+    status.textContent = t("shop_link_copied");
+  } catch (error) {
+    status.textContent = link;
+  }
+});
 
 /* =====================================
    4. LOAD SELLER AND EXISTING SHOP
