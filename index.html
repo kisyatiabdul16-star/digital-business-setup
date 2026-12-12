@@ -390,7 +390,7 @@
       "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
     const SUPABASE_URL = "https://mrtfagryspzupulbutra.supabase.co";
-    const SUPABASE_KEY = " sb_publishable_K8BBuF6ZJgqDpha-ItDSOg_L13kax0b";
+    const SUPABASE_KEY = "sb_publishable_K8BBuF6ZJgqDpha-ItDSOg_L13kax0b";
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -566,6 +566,8 @@
 
         if (!isRegister && result.data.session) {
           console.log("Seller signed in:", result.data.user.id);
+          window.location.replace("./dashboard.html");
+          return;
         }
 
       } catch (error) {
