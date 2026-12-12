@@ -65,10 +65,17 @@ card.querySelectorAll("button[data-action]").forEach(btn=>btn.addEventListener("
 async function changeStatus(order,next,button){
 if(next==="cancelled"&&!confirm(t("confirmCancel")))return;
 button.disabled=true;button.textContent=t("working");
+try{
 const {data,error}=await db.rpc("seller_update_order_status",{p_order_id:order.id,p_new_status:next});
-if(error){$("status").textContent=t("updateError")+error.message;button.disabled=false;return;}
-if(!data){$("status").textContent=t("badTransition");button.disabled=false;return;}
+if(error)throw error;
+if(!data){$("status").textContent=t("badTransition");return;}
 $("status").textContent=t("updated");await loadOrders();
+}catch(error){
+console.error("Order status update failed:",error);
+$("status").textContent=t("updateError")+(error.message||"Network error");
+}finally{
+button.disabled=false;
+}
 }
 $("refresh").addEventListener("click",loadOrders);$("search").addEventListener("input",renderOrders);
 applyLang();init();
