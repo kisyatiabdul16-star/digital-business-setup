@@ -370,6 +370,7 @@ async function startDashboard() {
 
   if (shop) {
     existingShop = shop;
+    updatePublicShopLink();
 
     document.getElementById("shopName").value = shop.shop_name || "";
     document.getElementById("whatsapp").value = shop.phone_whatsapp || "";
@@ -444,6 +445,7 @@ form.addEventListener("submit", async event => {
       message.textContent = t("save_error") + result.error.message;
     } else {
       existingShop = result.data;
+      updatePublicShopLink();
       saveButton.textContent = t("update");
       message.textContent = t("saved");
       document.getElementById("productsCard").hidden = false;
