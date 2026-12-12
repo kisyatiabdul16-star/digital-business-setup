@@ -47,7 +47,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
  .card{padding:20px}
 }
 </style>
-<link rel="stylesheet" href="./assets/css/dbs-design.css">\n<link rel="stylesheet" href="./assets/css/dashboard-pro.css">
+<link rel="stylesheet" href="./assets/css/dbs-design.css">
+<link rel="stylesheet" href="./assets/css/dashboard-pro.css">
 </head>
 
 <body>
@@ -164,7 +165,42 @@ const db = window.supabase.createClient(
 ===================================== */
 
 const translations = {
-  sw: {\n    workspace: "WORKSPACE",\n    overview: "Muhtasari",\n    shop_settings: "Taarifa za duka",\n    seller_workspace: "ENEO LA MUUZAJI",\n    dashboard_title: "Karibu kwenye biashara yako",\n    dashboard_subtitle: "Simamia duka, bidhaa na oda zako sehemu moja.",\n    view_store: "Tazama duka",\n    business_overview: "MUHTASARI WA BIASHARA",\n    welcome_heading: "Karibu! Tuijenge biashara yako.",\n    welcome_text: "Anza kwa kuweka taarifa za duka na kuongeza bidhaa zako.",\n    add_first_product: "Ongeza bidhaa",\n    total_orders: "Jumla ya oda",\n    all_time: "Oda zote zilizopokelewa",\n    pending_orders: "Oda zinazosubiri",\n    need_attention: "Zinahitaji ufuatiliaji",\n    active_products: "Bidhaa zinazopatikana",\n    available_in_store: "Zinaonekana dukani",\n    completed_orders: "Oda zilizokamilika",\n    successfully_fulfilled: "Zilizofungwa kikamilifu",\n    quick_add_product: "Ongeza bidhaa",\n    quick_add_product_text: "Weka bidhaa mpya kwenye duka lako.",\n    quick_manage_orders: "Simamia oda",\n    quick_manage_orders_text: "Thibitisha na fuatilia oda za wateja.",\n    quick_view_store: "Tazama duka",\n    quick_view_store_text: "Angalia duka kama mteja.",\n    business_profile: "TAARIFA ZA BIASHARA",\n    storefront: "DUKA LA MTANDAONI",\n    order_management: "USIMAMIZI WA ODA",\n    catalog_management: "USIMAMIZI WA BIDHAA",\n    add_product_short: "＋ Ongeza bidhaa",\n    product_form_title: "Taarifa za bidhaa",\n    your_products: "Bidhaa zako",\n    help_title: "Unahitaji msaada?",\n    help_text: "Tunasadia biashara yako ikue.",\n    footer_tagline: "Rahisi kusimamia. Rahisi kukua.",
+  sw: {
+    workspace: "WORKSPACE",
+    overview: "Muhtasari",
+    shop_settings: "Taarifa za duka",
+    seller_workspace: "ENEO LA MUUZAJI",
+    dashboard_title: "Karibu kwenye biashara yako",
+    dashboard_subtitle: "Simamia duka, bidhaa na oda zako sehemu moja.",
+    view_store: "Tazama duka",
+    business_overview: "MUHTASARI WA BIASHARA",
+    welcome_heading: "Karibu! Tuijenge biashara yako.",
+    welcome_text: "Anza kwa kuweka taarifa za duka na kuongeza bidhaa zako.",
+    add_first_product: "Ongeza bidhaa",
+    total_orders: "Jumla ya oda",
+    all_time: "Oda zote zilizopokelewa",
+    pending_orders: "Oda zinazosubiri",
+    need_attention: "Zinahitaji ufuatiliaji",
+    active_products: "Bidhaa zinazopatikana",
+    available_in_store: "Zinaonekana dukani",
+    completed_orders: "Oda zilizokamilika",
+    successfully_fulfilled: "Zilizofungwa kikamilifu",
+    quick_add_product: "Ongeza bidhaa",
+    quick_add_product_text: "Weka bidhaa mpya kwenye duka lako.",
+    quick_manage_orders: "Simamia oda",
+    quick_manage_orders_text: "Thibitisha na fuatilia oda za wateja.",
+    quick_view_store: "Tazama duka",
+    quick_view_store_text: "Angalia duka kama mteja.",
+    business_profile: "TAARIFA ZA BIASHARA",
+    storefront: "DUKA LA MTANDAONI",
+    order_management: "USIMAMIZI WA ODA",
+    catalog_management: "USIMAMIZI WA BIDHAA",
+    add_product_short: "＋ Ongeza bidhaa",
+    product_form_title: "Taarifa za bidhaa",
+    your_products: "Bidhaa zako",
+    help_title: "Unahitaji msaada?",
+    help_text: "Tunasadia biashara yako ikue.",
+    footer_tagline: "Rahisi kusimamia. Rahisi kukua.",
     logout: "Ondoka",
     heading: "Sanidi duka lako",
     intro: "Jaza taarifa za biashara yako ili tuanze kujenga duka lako la mtandaoni.",
@@ -219,7 +255,42 @@ const translations = {
     confirm_delete: "Una uhakika unataka kufuta bidhaa hii?"
   },
 
-  en: {\n    workspace: "WORKSPACE",\n    overview: "Overview",\n    shop_settings: "Shop details",\n    seller_workspace: "SELLER WORKSPACE",\n    dashboard_title: "Welcome to your business",\n    dashboard_subtitle: "Manage your shop, products and orders in one place.",\n    view_store: "View store",\n    business_overview: "BUSINESS OVERVIEW",\n    welcome_heading: "Welcome! Let's grow your business.",\n    welcome_text: "Start by setting up your shop details and adding products.",\n    add_first_product: "Add a product",\n    total_orders: "Total orders",\n    all_time: "All orders received",\n    pending_orders: "Pending orders",\n    need_attention: "Need your attention",\n    active_products: "Available products",\n    available_in_store: "Visible in your store",\n    completed_orders: "Completed orders",\n    successfully_fulfilled: "Successfully fulfilled",\n    quick_add_product: "Add a product",\n    quick_add_product_text: "Add a new product to your shop.",\n    quick_manage_orders: "Manage orders",\n    quick_manage_orders_text: "Confirm and track customer orders.",\n    quick_view_store: "View your store",\n    quick_view_store_text: "See your shop as customers do.",\n    business_profile: "BUSINESS PROFILE",\n    storefront: "STOREFRONT",\n    order_management: "ORDER MANAGEMENT",\n    catalog_management: "CATALOG MANAGEMENT",\n    add_product_short: "＋ Add product",\n    product_form_title: "Product information",\n    your_products: "Your products",\n    help_title: "Need a hand?",\n    help_text: "We're here to help your business grow.",\n    footer_tagline: "Easy to manage. Ready to grow.",
+  en: {
+    workspace: "WORKSPACE",
+    overview: "Overview",
+    shop_settings: "Shop details",
+    seller_workspace: "SELLER WORKSPACE",
+    dashboard_title: "Welcome to your business",
+    dashboard_subtitle: "Manage your shop, products and orders in one place.",
+    view_store: "View store",
+    business_overview: "BUSINESS OVERVIEW",
+    welcome_heading: "Welcome! Let's grow your business.",
+    welcome_text: "Start by setting up your shop details and adding products.",
+    add_first_product: "Add a product",
+    total_orders: "Total orders",
+    all_time: "All orders received",
+    pending_orders: "Pending orders",
+    need_attention: "Need your attention",
+    active_products: "Available products",
+    available_in_store: "Visible in your store",
+    completed_orders: "Completed orders",
+    successfully_fulfilled: "Successfully fulfilled",
+    quick_add_product: "Add a product",
+    quick_add_product_text: "Add a new product to your shop.",
+    quick_manage_orders: "Manage orders",
+    quick_manage_orders_text: "Confirm and track customer orders.",
+    quick_view_store: "View your store",
+    quick_view_store_text: "See your shop as customers do.",
+    business_profile: "BUSINESS PROFILE",
+    storefront: "STOREFRONT",
+    order_management: "ORDER MANAGEMENT",
+    catalog_management: "CATALOG MANAGEMENT",
+    add_product_short: "＋ Add product",
+    product_form_title: "Product information",
+    your_products: "Your products",
+    help_title: "Need a hand?",
+    help_text: "We're here to help your business grow.",
+    footer_tagline: "Easy to manage. Ready to grow.",
     logout: "Logout",
     heading: "Set up your shop",
     intro: "Enter your business information to start building your online shop.",
