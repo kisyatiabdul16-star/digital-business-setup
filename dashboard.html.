@@ -100,7 +100,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 ===================================== */
 
 const SUPABASE_URL = "https://mrtfagryspzupulbutra.supabase.co";
-const SUPABASE_KEY = "WEKA_PUBLISHABLE_KEY_YAKO_HAPA";
+const SUPABASE_KEY = "sb_publishable_K8BBuF6ZJgqDpha-ItDSOg_L13kax0b";
 
 const db = window.supabase.createClient(
   SUPABASE_URL,
