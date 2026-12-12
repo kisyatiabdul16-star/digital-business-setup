@@ -84,6 +84,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
         <a href="#productsCard" class="banner-action" data-i18n="add_first_product">Ongeza bidhaa <span>↗</span></a>
         <div class="banner-orb orb-one"></div><div class="banner-orb orb-two"></div>
       </div>
+      <div id="overviewMessage" class="muted" role="status" aria-live="polite"></div>
       <div class="metric-grid" aria-live="polite">
         <article class="metric-card"><span class="metric-label" data-i18n="total_orders">Jumla ya oda</span><strong id="metricOrders">—</strong><small data-i18n="all_time">Oda zote zilizopokelewa</small><span class="metric-icon">▤</span></article>
         <article class="metric-card"><span class="metric-label" data-i18n="pending_orders">Oda zinazosubiri</span><strong id="metricPending">—</strong><small data-i18n="need_attention">Zinahitaji ufuatiliaji</small><span class="metric-icon warm">◷</span></article>
@@ -133,9 +134,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
       <div class="product-workspace">
         <form id="productForm" class="product-form">
           <h3 data-i18n="product_form_title">Taarifa za bidhaa</h3>
-          <div class="field"><label data-i18n="product_name">Jina la bidhaa *</label><input id="productName" required maxlength="150" placeholder="Mfano: Shati la kitenge"></div>
-          <div class="field"><label data-i18n="product_description">Maelezo ya bidhaa</label><textarea id="productDescription" maxlength="2000" placeholder="Maelezo mafupi ya bidhaa..."></textarea></div>
-          <div class="field"><label data-i18n="product_price">Bei (TZS) *</label><input id="productPrice" type="number" min="0.01" step="0.01" required></div>
+          <div class="field"><label data-i18n="product_name">Jina la bidhaa *</label><input id="productName" required maxlength="150" data-i18n-placeholder="product_name_placeholder" placeholder="Mfano: Shati la kitenge"></div>
+          <div class="field"><label data-i18n="product_description">Maelezo ya bidhaa</label><textarea id="productDescription" maxlength="2000" data-i18n-placeholder="product_description_placeholder" placeholder="Maelezo mafupi ya bidhaa..."></textarea></div>
+          <div class="field"><label id="productPriceLabel" data-i18n="product_price">Bei (TZS) *</label><input id="productPrice" type="number" min="0.01" step="0.01" required></div>
           <div class="field"><label data-i18n="product_image">Picha ya bidhaa (hiari, hadi 5 MB)</label><input id="productImage" type="file" accept="image/jpeg,image/png,image/webp"></div>
           <div class="product-form-actions"><button id="productSaveButton" type="submit" data-i18n="product_add">Ongeza bidhaa</button><button id="cancelEdit" type="button" hidden class="button-secondary" data-i18n="cancel">Ghairi</button></div>
           <p id="productMessage" role="status" aria-live="polite"></p>
@@ -247,6 +248,9 @@ const translations = {
     product_deleted: "Bidhaa imefutwa.",
     product_error: "Hitilafu ya bidhaa: ",
     overview_error: "Imeshindikana kupakia baadhi ya takwimu za duka.",
+    product_name_placeholder: "Mfano: Shati la kitenge",
+    product_description_placeholder: "Maelezo mafupi ya bidhaa...",
+    product_price_label: "Bei",
     product_image_cleanup_error: "Bidhaa imefutwa, lakini picha haikuweza kuondolewa: ",
     product_invalid_price: "Weka bei sahihi iliyo zaidi ya sifuri.",
     product_invalid_image: "Chagua picha ya JPG, PNG au WEBP isiyozidi 5 MB.",
@@ -343,6 +347,9 @@ const translations = {
     product_deleted: "Product deleted.",
     product_error: "Product error: ",
     overview_error: "Some shop statistics could not be loaded.",
+    product_name_placeholder: "Example: Kitenge shirt",
+    product_description_placeholder: "A short product description...",
+    product_price_label: "Price",
     product_image_cleanup_error: "Product deleted, but its image could not be removed: ",
     product_invalid_price: "Enter a valid price greater than zero.",
     product_invalid_image: "Choose a JPG, PNG or WEBP image no larger than 5 MB.",
@@ -380,6 +387,7 @@ function applyLanguage() {
   });
 
   document.getElementById("language").value = currentLanguage;
+  updateProductPriceLabel();
 
   if (existingShop) {
     saveButton.textContent = t("update");
@@ -388,6 +396,12 @@ function applyLanguage() {
     saveButton.textContent = t("save");
   }
 }
+
+function updateProductPriceLabel() {
+  const currency = document.getElementById("currency").value || (existingShop && existingShop.currency) || "TZS";
+  document.getElementById("productPriceLabel").textContent = t("product_price_label") + " (" + currency + ") *";
+}
+document.getElementById("currency").addEventListener("change", updateProductPriceLabel);
 
 document.getElementById("language").addEventListener("change", event => {
   currentLanguage = event.target.value;
@@ -440,16 +454,35 @@ document.getElementById("copyPublicShopLink").addEventListener("click", async ()
 
 async function loadOverview(){
   if(!existingShop) return;
-  const [ordersResult, pendingResult, completedResult, productsResult] = await Promise.all([
-    db.from("orders").select("id",{count:"exact",head:true}).eq("shop_id",existingShop.id),
-    db.from("orders").select("id",{count:"exact",head:true}).eq("shop_id",existingShop.id).in("status",["pending","confirmed"]),
-    db.from("orders").select("id",{count:"exact",head:true}).eq("shop_id",existingShop.id).eq("status","completed"),
-    db.from("products").select("id",{count:"exact",head:true}).eq("shop_id",existingShop.id).eq("is_available",true)
-  ]);
-  if(!ordersResult.error) document.getElementById("metricOrders").textContent=Number(ordersResult.count||0).toLocaleString();
-  if(!pendingResult.error) document.getElementById("metricPending").textContent=Number(pendingResult.count||0).toLocaleString();
-  if(!completedResult.error) document.getElementById("metricCompleted").textContent=Number(completedResult.count||0).toLocaleString();
-  if(!productsResult.error) document.getElementById("metricProducts").textContent=Number(productsResult.count||0).toLocaleString();
+  const notice = document.getElementById("overviewMessage");
+  notice.textContent = "";
+  try {
+    const [ordersResult, pendingResult, completedResult, productsResult] = await Promise.all([
+      db.from("orders").select("id",{count:"exact",head:true}).eq("shop_id",existingShop.id),
+      db.from("orders").select("id",{count:"exact",head:true}).eq("shop_id",existingShop.id).in("status",["pending","confirmed"]),
+      db.from("orders").select("id",{count:"exact",head:true}).eq("shop_id",existingShop.id).eq("status","completed"),
+      db.from("products").select("id",{count:"exact",head:true}).eq("shop_id",existingShop.id).eq("is_available",true)
+    ]);
+    const checks = [
+      [ordersResult,"metricOrders"],
+      [pendingResult,"metricPending"],
+      [productsResult,"metricProducts"],
+      [completedResult,"metricCompleted"]
+    ];
+    let hasError = false;
+    for (const [result,id] of checks) {
+      if (result.error) {
+        hasError = true;
+        document.getElementById(id).textContent = "—";
+      } else {
+        document.getElementById(id).textContent = Number(result.count||0).toLocaleString();
+      }
+    }
+    if (hasError) notice.textContent = t("overview_error");
+  } catch (error) {
+    console.error("Overview loading failed:",error);
+    notice.textContent = t("overview_error");
+  }
 }
 
 /* =====================================
