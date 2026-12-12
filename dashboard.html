@@ -412,6 +412,11 @@ async function startDashboard() {
   if (shop) {
     existingShop = shop;
     updatePublicShopLink();
+    document.getElementById("headerStoreLink").href = document.getElementById("publicShopLink").href;
+    document.getElementById("headerStoreLink").hidden = false;
+    document.getElementById("quickViewStore").href = document.getElementById("publicShopLink").href;
+    document.getElementById("welcomeShopName").textContent = shop.shop_name;
+    loadOverview();
 
     document.getElementById("shopName").value = shop.shop_name || "";
     document.getElementById("whatsapp").value = shop.phone_whatsapp || "";
@@ -487,6 +492,11 @@ form.addEventListener("submit", async event => {
     } else {
       existingShop = result.data;
       updatePublicShopLink();
+      document.getElementById("headerStoreLink").href = document.getElementById("publicShopLink").href;
+      document.getElementById("headerStoreLink").hidden = false;
+      document.getElementById("quickViewStore").href = document.getElementById("publicShopLink").href;
+      document.getElementById("welcomeShopName").textContent = existingShop.shop_name;
+      loadOverview();
       saveButton.textContent = t("update");
       message.textContent = t("saved");
       document.getElementById("productsCard").hidden = false;
