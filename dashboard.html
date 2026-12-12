@@ -643,6 +643,7 @@ cancelEditButton.addEventListener("click", resetProductForm);
 async function loadProducts() {
   if (!existingShop) return;
   productMessage.textContent = t("products_loading");
+  try {
   const { data, error } = await db
     .from("products")
     .select("*")
@@ -768,6 +769,10 @@ async function loadProducts() {
     item.appendChild(info);
     productList.appendChild(item);
   });
+  } catch (error) {
+    console.error("Products loading failed:", error);
+    productMessage.textContent = t("product_error") + (error.message || "Network error");
+  }
 }
 
 productForm.addEventListener("submit", async event => {
@@ -847,14 +852,17 @@ productForm.addEventListener("submit", async event => {
 ===================================== */
 
 document.getElementById("logout").addEventListener("click", async () => {
-  const { error } = await db.auth.signOut();
-
-  if (error) {
-    message.textContent = t("logout_error") + error.message;
-    return;
+  const button = document.getElementById("logout");
+  button.disabled = true;
+  try {
+    const { error } = await db.auth.signOut();
+    if (error) throw error;
+    window.location.href = "./index.html";
+  } catch (error) {
+    console.error("Logout failed:", error);
+    message.textContent = t("logout_error") + (error.message || "Network error");
+    button.disabled = false;
   }
-
-  window.location.href = "./index.html";
 });
 
 /* =====================================
