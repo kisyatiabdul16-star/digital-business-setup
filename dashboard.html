@@ -47,7 +47,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
  .card{padding:20px}
 }
 </style>
-<link rel="stylesheet" href="./assets/css/dbs-design.css">
+<link rel="stylesheet" href="./assets/css/dbs-design.css">\n<link rel="stylesheet" href="./assets/css/dashboard-pro.css">
 </head>
 
 <body>
@@ -65,81 +65,95 @@ button:disabled{opacity:.5;cursor:not-allowed}
   </div>
 </header>
 
-<main>
-  <section class="card">
-    <h2 data-i18n="heading">Sanidi duka lako</h2>
-    <p class="subtitle" data-i18n="intro">
-      Jaza taarifa za biashara yako ili tuanze kujenga duka lako la mtandaoni.
-    </p>
+<main class="app-shell">
+  <aside class="sidebar" aria-label="Main navigation">
+    <a class="side-brand" href="./dashboard.html"><span class="brand-mark">D</span><span><strong>DBS</strong><small>Business workspace</small></span></a>
+    <p class="nav-label" data-i18n="workspace">WORKSPACE</p>
+    <nav class="side-nav">
+      <a class="nav-link active" href="#overview"><span class="nav-icon">⌂</span><span data-i18n="overview">Muhtasari</span></a>
+      <a class="nav-link" href="#shopFormCard"><span class="nav-icon">▣</span><span data-i18n="shop_settings">Taarifa za duka</span></a>
+      <a class="nav-link" href="#productsCard"><span class="nav-icon">◇</span><span data-i18n="products_heading">Bidhaa</span></a>
+      <a class="nav-link" href="./orders.html"><span class="nav-icon">≡</span><span data-i18n="orders_heading">Oda za wateja</span></a>
+    </nav>
+    <div class="sidebar-help"><span class="help-dot"></span><div><strong data-i18n="help_title">Unahitaji msaada?</strong><small data-i18n="help_text">Tunasadia biashara yako ikue.</small></div></div>
+  </aside>
 
-    <form id="shopForm">
-
-      <label data-i18n="shop_name">Jina la duka *</label>
-      <input id="shopName" required maxlength="100"
-        data-i18n-placeholder="shop_name_placeholder"
-        placeholder="Mfano: Khan Fashion">
-
-      <label data-i18n="whatsapp">Namba ya WhatsApp *</label>
-      <input id="whatsapp" required maxlength="30"
-        data-i18n-placeholder="whatsapp_placeholder"
-        placeholder="Mfano: 2557XXXXXXXX">
-
-      <label data-i18n="description">Maelezo ya duka</label>
-      <textarea id="description" maxlength="1000"
-        data-i18n-placeholder="description_placeholder"
-        placeholder="Eleza biashara yako..."></textarea>
-
-      <label data-i18n="address">Anwani ya duka</label>
-      <input id="address" maxlength="250"
-        data-i18n-placeholder="address_placeholder"
-        placeholder="Mfano: Kariakoo, Dar es Salaam">
-
-      <label data-i18n="currency">Sarafu</label>
-      <select id="currency">
-        <option value="TZS">TZS - Tanzanian Shilling</option>
-        <option value="USD">USD - US Dollar</option>
-      </select>
-
-      <button id="saveButton" type="submit" data-i18n="save">
-        Hifadhi taarifa za duka
-      </button>
-    </form>
-
-    <p id="message" role="status" aria-live="polite"></p>
-  </section>
-
-  <section class="card" id="publicShopCard" hidden style="margin-top:22px">
-    <h2 data-i18n="public_shop_heading">Duka lako la umma</h2>
-    <p class="subtitle" data-i18n="public_shop_intro">Shiriki link hii na wateja ili waone bidhaa zako.</p>
-    <p><a id="publicShopLink" href="#" target="_blank" rel="noopener">Fungua duka lako</a></p>
-    <button id="copyPublicShopLink" type="button" data-i18n="copy_shop_link">Nakili link ya duka</button>
-    <p id="publicShopMessage" role="status" aria-live="polite"></p>
-  </section>
-
-  <section class="card" id="productsCard" hidden style="margin-top:22px">
-    <h2 data-i18n="products_heading">Bidhaa za duka lako</h2>
-    <p class="subtitle" data-i18n="products_intro">Ongeza na simamia bidhaa zako hapa.</p>
-    <form id="productForm">
-      <label data-i18n="product_name">Jina la bidhaa *</label>
-      <input id="productName" required maxlength="150" placeholder="Mfano: Shati la kitenge">
-      <label data-i18n="product_description">Maelezo ya bidhaa</label>
-      <textarea id="productDescription" maxlength="2000" placeholder="Maelezo mafupi ya bidhaa..."></textarea>
-      <label data-i18n="product_price">Bei (TZS) *</label>
-      <input id="productPrice" type="number" min="0.01" step="0.01" required>
-      <label data-i18n="product_image">Picha ya bidhaa (hiari, hadi 5 MB)</label>
-      <input id="productImage" type="file" accept="image/jpeg,image/png,image/webp">
-      <div style="margin-top:16px">
-        <button id="productSaveButton" type="submit" data-i18n="product_add">Ongeza bidhaa</button>
-        <button id="cancelEdit" type="button" hidden data-i18n="cancel">Ghairi</button>
+  <section class="workspace">
+    <header class="workspace-header">
+      <div><span class="eyebrow" data-i18n="seller_workspace">SELLER WORKSPACE</span><h1 data-i18n="dashboard_title">Karibu kwenye biashara yako</h1><p data-i18n="dashboard_subtitle">Simamia duka, bidhaa na oda zako sehemu moja.</p></div>
+      <div class="header-actions">
+        <a class="header-store-link" id="headerStoreLink" href="#shopFormCard" hidden data-i18n="view_store">Tazama duka</a>
+        <select id="language" aria-label="Choose language"><option value="sw">Kiswahili</option><option value="en">English</option></select>
+        <button id="logout" data-i18n="logout">Ondoka</button>
       </div>
-    </form>
-    <p id="productMessage" role="status" aria-live="polite"></p>
-    <div id="productList" class="product-list"></div>
-  </section>
-  <section class="card" id="ordersCard" style="margin-top:22px">
-    <h2 data-i18n="orders_heading">Oda za wateja</h2>
-    <p class="subtitle" data-i18n="orders_intro">Fungua ukurasa wa kusimamia oda, kuthibitisha na kufuatilia oda za wateja.</p>
-    <a href="./orders.html"><button type="button" data-i18n="manage_orders">Simamia oda</button></a>
+    </header>
+
+    <section id="overview" class="overview-section">
+      <div class="welcome-banner">
+        <div><span class="welcome-kicker" data-i18n="business_overview">BUSINESS OVERVIEW</span><h2 id="welcomeShopName" data-i18n="welcome_heading">Karibu! Tuijenge biashara yako.</h2><p data-i18n="welcome_text">Anza kwa kuweka taarifa za duka na kuongeza bidhaa zako.</p></div>
+        <a href="#productsCard" class="banner-action" data-i18n="add_first_product">Ongeza bidhaa <span>↗</span></a>
+        <div class="banner-orb orb-one"></div><div class="banner-orb orb-two"></div>
+      </div>
+      <div class="metric-grid" aria-live="polite">
+        <article class="metric-card"><span class="metric-label" data-i18n="total_orders">Jumla ya oda</span><strong id="metricOrders">—</strong><small data-i18n="all_time">Oda zote zilizopokelewa</small><span class="metric-icon">▤</span></article>
+        <article class="metric-card"><span class="metric-label" data-i18n="pending_orders">Oda zinazosubiri</span><strong id="metricPending">—</strong><small data-i18n="need_attention">Zinahitaji ufuatiliaji</small><span class="metric-icon warm">◷</span></article>
+        <article class="metric-card"><span class="metric-label" data-i18n="active_products">Bidhaa zinazopatikana</span><strong id="metricProducts">—</strong><small data-i18n="available_in_store">Zinaonekana dukani</small><span class="metric-icon">◇</span></article>
+        <article class="metric-card"><span class="metric-label" data-i18n="completed_orders">Oda zilizokamilika</span><strong id="metricCompleted">—</strong><small data-i18n="successfully_fulfilled">Zilizofungwa kikamilifu</small><span class="metric-icon good">✓</span></article>
+      </div>
+      <div class="quick-grid">
+        <a class="quick-card" href="#productsCard"><span class="quick-icon">＋</span><span><strong data-i18n="quick_add_product">Ongeza bidhaa</strong><small data-i18n="quick_add_product_text">Weka bidhaa mpya kwenye duka lako.</small></span><b>→</b></a>
+        <a class="quick-card" href="./orders.html"><span class="quick-icon orders-icon">≡</span><span><strong data-i18n="quick_manage_orders">Simamia oda</strong><small data-i18n="quick_manage_orders_text">Thibitisha na fuatilia oda za wateja.</small></span><b>→</b></a>
+        <a class="quick-card" id="quickViewStore" href="#shopFormCard"><span class="quick-icon store-icon">↗</span><span><strong data-i18n="quick_view_store">Tazama duka</strong><small data-i18n="quick_view_store_text">Angalia duka kama mteja.</small></span><b>→</b></a>
+      </div>
+    </section>
+
+    <section class="content-grid">
+      <section class="card setup-card" id="shopFormCard">
+        <div class="section-heading"><div><span class="section-kicker" data-i18n="business_profile">BUSINESS PROFILE</span><h2 data-i18n="heading">Sanidi duka lako</h2><p class="subtitle" data-i18n="intro">Jaza taarifa za biashara yako ili tuanze kujenga duka lako la mtandaoni.</p></div><span class="section-symbol">▣</span></div>
+        <form id="shopForm">
+          <div class="form-grid">
+            <div class="field"><label data-i18n="shop_name">Jina la duka *</label><input id="shopName" required maxlength="100" data-i18n-placeholder="shop_name_placeholder" placeholder="Mfano: Khan Fashion"></div>
+            <div class="field"><label data-i18n="whatsapp">Namba ya WhatsApp *</label><input id="whatsapp" required maxlength="30" data-i18n-placeholder="whatsapp_placeholder" placeholder="Mfano: 2557XXXXXXXX"></div>
+            <div class="field field-wide"><label data-i18n="description">Maelezo ya duka</label><textarea id="description" maxlength="1000" data-i18n-placeholder="description_placeholder" placeholder="Eleza biashara yako..."></textarea></div>
+            <div class="field"><label data-i18n="address">Anwani ya duka</label><input id="address" maxlength="250" data-i18n-placeholder="address_placeholder" placeholder="Mfano: Kariakoo, Dar es Salaam"></div>
+            <div class="field"><label data-i18n="currency">Sarafu</label><select id="currency"><option value="TZS">TZS - Tanzanian Shilling</option><option value="USD">USD - US Dollar</option></select></div>
+          </div>
+          <div class="form-footer"><p id="message" role="status" aria-live="polite"></p><button id="saveButton" type="submit" data-i18n="save">Hifadhi taarifa za duka</button></div>
+        </form>
+      </section>
+
+      <aside class="side-column">
+        <section class="card public-card" id="publicShopCard" hidden>
+          <div class="section-heading"><div><span class="section-kicker" data-i18n="storefront">STOREFRONT</span><h2 data-i18n="public_shop_heading">Duka lako la umma</h2></div><span class="section-symbol">↗</span></div>
+          <p class="subtitle" data-i18n="public_shop_intro">Shiriki link hii na wateja ili waone bidhaa zako.</p>
+          <a id="publicShopLink" class="public-link" href="#" target="_blank" rel="noopener">Fungua duka lako</a>
+          <button id="copyPublicShopLink" type="button" class="button-secondary" data-i18n="copy_shop_link">Nakili link ya duka</button>
+          <p id="publicShopMessage" role="status" aria-live="polite"></p>
+        </section>
+        <section class="card orders-shortcut" id="ordersCard">
+          <div class="section-heading"><div><span class="section-kicker" data-i18n="order_management">ORDER MANAGEMENT</span><h2 data-i18n="orders_heading">Oda za wateja</h2></div><span class="section-symbol">≡</span></div>
+          <p class="subtitle" data-i18n="orders_intro">Fungua ukurasa wa kusimamia oda, kuthibitisha na kufuatilia oda za wateja.</p>
+          <a class="primary-link" href="./orders.html" data-i18n="manage_orders">Simamia oda <span>→</span></a>
+        </section>
+      </aside>
+    </section>
+
+    <section class="card products-card" id="productsCard" hidden>
+      <div class="section-heading products-heading"><div><span class="section-kicker" data-i18n="catalog_management">CATALOG MANAGEMENT</span><h2 data-i18n="products_heading">Bidhaa za duka lako</h2><p class="subtitle" data-i18n="products_intro">Ongeza na simamia bidhaa zako hapa.</p></div><a href="#productForm" class="primary-link" data-i18n="add_product_short">＋ Ongeza bidhaa</a></div>
+      <div class="product-workspace">
+        <form id="productForm" class="product-form">
+          <h3 data-i18n="product_form_title">Taarifa za bidhaa</h3>
+          <div class="field"><label data-i18n="product_name">Jina la bidhaa *</label><input id="productName" required maxlength="150" placeholder="Mfano: Shati la kitenge"></div>
+          <div class="field"><label data-i18n="product_description">Maelezo ya bidhaa</label><textarea id="productDescription" maxlength="2000" placeholder="Maelezo mafupi ya bidhaa..."></textarea></div>
+          <div class="field"><label data-i18n="product_price">Bei (TZS) *</label><input id="productPrice" type="number" min="0.01" step="0.01" required></div>
+          <div class="field"><label data-i18n="product_image">Picha ya bidhaa (hiari, hadi 5 MB)</label><input id="productImage" type="file" accept="image/jpeg,image/png,image/webp"></div>
+          <div class="product-form-actions"><button id="productSaveButton" type="submit" data-i18n="product_add">Ongeza bidhaa</button><button id="cancelEdit" type="button" hidden class="button-secondary" data-i18n="cancel">Ghairi</button></div>
+          <p id="productMessage" role="status" aria-live="polite"></p>
+        </form>
+        <div class="product-inventory"><div class="inventory-heading"><h3 data-i18n="your_products">Bidhaa zako</h3><span id="productCount" class="count-chip">0</span></div><div id="productList" class="product-list"></div></div>
+      </div>
+    </section>
+    <footer class="workspace-footer"><span>Digital Business Setup</span><span data-i18n="footer_tagline">Rahisi kusimamia. Rahisi kukua.</span></footer>
   </section>
 </main>
 
@@ -161,7 +175,7 @@ const db = window.supabase.createClient(
 ===================================== */
 
 const translations = {
-  sw: {
+  sw: {\n    workspace: "WORKSPACE",\n    overview: "Muhtasari",\n    shop_settings: "Taarifa za duka",\n    seller_workspace: "ENEO LA MUUZAJI",\n    dashboard_title: "Karibu kwenye biashara yako",\n    dashboard_subtitle: "Simamia duka, bidhaa na oda zako sehemu moja.",\n    view_store: "Tazama duka",\n    business_overview: "MUHTASARI WA BIASHARA",\n    welcome_heading: "Karibu! Tuijenge biashara yako.",\n    welcome_text: "Anza kwa kuweka taarifa za duka na kuongeza bidhaa zako.",\n    add_first_product: "Ongeza bidhaa",\n    total_orders: "Jumla ya oda",\n    all_time: "Oda zote zilizopokelewa",\n    pending_orders: "Oda zinazosubiri",\n    need_attention: "Zinahitaji ufuatiliaji",\n    active_products: "Bidhaa zinazopatikana",\n    available_in_store: "Zinaonekana dukani",\n    completed_orders: "Oda zilizokamilika",\n    successfully_fulfilled: "Zilizofungwa kikamilifu",\n    quick_add_product: "Ongeza bidhaa",\n    quick_add_product_text: "Weka bidhaa mpya kwenye duka lako.",\n    quick_manage_orders: "Simamia oda",\n    quick_manage_orders_text: "Thibitisha na fuatilia oda za wateja.",\n    quick_view_store: "Tazama duka",\n    quick_view_store_text: "Angalia duka kama mteja.",\n    business_profile: "TAARIFA ZA BIASHARA",\n    storefront: "DUKA LA MTANDAONI",\n    order_management: "USIMAMIZI WA ODA",\n    catalog_management: "USIMAMIZI WA BIDHAA",\n    add_product_short: "＋ Ongeza bidhaa",\n    product_form_title: "Taarifa za bidhaa",\n    your_products: "Bidhaa zako",\n    help_title: "Unahitaji msaada?",\n    help_text: "Tunasadia biashara yako ikue.",\n    footer_tagline: "Rahisi kusimamia. Rahisi kukua.",
     logout: "Ondoka",
     heading: "Sanidi duka lako",
     intro: "Jaza taarifa za biashara yako ili tuanze kujenga duka lako la mtandaoni.",
@@ -216,7 +230,7 @@ const translations = {
     confirm_delete: "Una uhakika unataka kufuta bidhaa hii?"
   },
 
-  en: {
+  en: {\n    workspace: "WORKSPACE",\n    overview: "Overview",\n    shop_settings: "Shop details",\n    seller_workspace: "SELLER WORKSPACE",\n    dashboard_title: "Welcome to your business",\n    dashboard_subtitle: "Manage your shop, products and orders in one place.",\n    view_store: "View store",\n    business_overview: "BUSINESS OVERVIEW",\n    welcome_heading: "Welcome! Let's grow your business.",\n    welcome_text: "Start by setting up your shop details and adding products.",\n    add_first_product: "Add a product",\n    total_orders: "Total orders",\n    all_time: "All orders received",\n    pending_orders: "Pending orders",\n    need_attention: "Need your attention",\n    active_products: "Available products",\n    available_in_store: "Visible in your store",\n    completed_orders: "Completed orders",\n    successfully_fulfilled: "Successfully fulfilled",\n    quick_add_product: "Add a product",\n    quick_add_product_text: "Add a new product to your shop.",\n    quick_manage_orders: "Manage orders",\n    quick_manage_orders_text: "Confirm and track customer orders.",\n    quick_view_store: "View your store",\n    quick_view_store_text: "See your shop as customers do.",\n    business_profile: "BUSINESS PROFILE",\n    storefront: "STOREFRONT",\n    order_management: "ORDER MANAGEMENT",\n    catalog_management: "CATALOG MANAGEMENT",\n    add_product_short: "＋ Add product",\n    product_form_title: "Product information",\n    your_products: "Your products",\n    help_title: "Need a hand?",\n    help_text: "We're here to help your business grow.",\n    footer_tagline: "Easy to manage. Ready to grow.",
     logout: "Logout",
     heading: "Set up your shop",
     intro: "Enter your business information to start building your online shop.",
