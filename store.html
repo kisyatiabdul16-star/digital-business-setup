@@ -71,8 +71,8 @@ const slug=(params.get("shop")||"").trim();
 let shop=null,products=[],cart=new Map(),language=localStorage.getItem("khan-language")||"sw";
 if(language!=="sw"&&language!=="en")language="sw";
 const copy={
-sw:{loading:"Inapakia duka...",notFound:"Duka halijapatikana",notFoundText:"Link hii si sahihi au duka halipatikani kwa sasa.",products:"Bidhaa",search:"Tafuta bidhaa...",noProducts:"Hakuna bidhaa zinazopatikana kwa sasa.",cart:"Kikapu chako",total:"Jumla",name:"Jina lako *",phone:"Namba yako ya simu *",note:"Maelezo ya oda / eneo la kufikishiwa",place:"Tuma oda kupitia WhatsApp",add:"Ongeza kikapuni",added:"Bidhaa imeongezwa kikapuni.",empty:"Kikapu chako bado hakina bidhaa.",needItems:"Ongeza angalau bidhaa moja kwenye kikapu.",sending:"Inatuma oda...",orderError:"Oda haijafanikiwa kuhifadhiwa: ",orderSuccess:"Oda imepokelewa. WhatsApp inafunguliwa...",share:"Shiriki duka",shareDone:"Link ya duka imenakiliwa.",shareFail:"Nakili link hii: ",currency:"TZS",poweredBy:"Inaendeshwa na Digital Business Setup",loadProductsError:"Imeshindikana kupakia bidhaa: ",loadShopError:"Imeshindikana kupakia duka. Tafadhali jaribu tena.",missingWhatsApp:"Namba ya WhatsApp ya duka haijawekwa.",nameRequired:"Tafadhali weka jina lako.",phoneRequired:"Tafadhali weka namba yako ya simu.",savedOpenWhatsApp:"Oda imehifadhiwa. Fungua WhatsApp kwa namba ya duka: ",reduceQuantity:"Punguza idadi",increaseQuantity:"Ongeza idadi"},
-en:{loading:"Loading shop...",notFound:"Shop not found",notFoundText:"This link is invalid or the shop is currently unavailable.",products:"Products",search:"Search products...",noProducts:"No products are currently available.",cart:"Your cart",total:"Total",name:"Your name *",phone:"Your phone number *",note:"Order note / delivery location",place:"Send order via WhatsApp",add:"Add to cart",added:"Product added to cart.",empty:"Your cart is empty.",needItems:"Add at least one product to your cart.",sending:"Submitting order...",orderError:"Could not save the order: ",orderSuccess:"Order received. Opening WhatsApp...",share:"Share shop",shareDone:"Shop link copied.",shareFail:"Copy this shop link: ",currency:"TZS",poweredBy:"Powered by Digital Business Setup",loadProductsError:"Could not load products: ",loadShopError:"Could not load this shop. Please try again.",missingWhatsApp:"The shop WhatsApp number is missing.",nameRequired:"Please enter your name.",phoneRequired:"Please enter your phone number.",savedOpenWhatsApp:"Order saved. Open WhatsApp for the shop number: ",reduceQuantity:"Reduce quantity",increaseQuantity:"Increase quantity"}
+sw:{loading:"Inapakia duka...",notFound:"Duka halijapatikana",notFoundText:"Link hii si sahihi au duka halipatikani kwa sasa.",products:"Bidhaa",search:"Tafuta bidhaa...",noProducts:"Hakuna bidhaa zinazopatikana kwa sasa.",cart:"Kikapu chako",total:"Jumla",name:"Jina lako *",phone:"Namba yako ya simu *",note:"Maelezo ya oda / eneo la kufikishiwa",place:"Tuma oda kupitia WhatsApp",add:"Ongeza kikapuni",added:"Bidhaa imeongezwa kikapuni.",empty:"Kikapu chako bado hakina bidhaa.",needItems:"Ongeza angalau bidhaa moja kwenye kikapu.",sending:"Inatuma oda...",orderError:"Oda haijafanikiwa kuhifadhiwa: ",orderSuccess:"Oda imepokelewa. WhatsApp inafunguliwa...",share:"Shiriki duka",shareDone:"Link ya duka imenakiliwa.",shareFail:"Nakili link hii: ",currency:"TZS",poweredBy:"Inaendeshwa na Digital Business Setup",loadProductsError:"Imeshindikana kupakia bidhaa: ",loadShopError:"Imeshindikana kupakia duka. Tafadhali jaribu tena.",missingWhatsApp:"Namba ya WhatsApp ya duka haijawekwa.",retryUnavailable:"Kifaa hiki hakiwezi kuthibitisha ombi la kurudia. Tafadhali jaribu kivinjari cha kisasa.",nameRequired:"Tafadhali weka jina lako.",phoneRequired:"Tafadhali weka namba yako ya simu.",savedOpenWhatsApp:"Oda imehifadhiwa. Fungua WhatsApp kwa namba ya duka: ",reduceQuantity:"Punguza idadi",increaseQuantity:"Ongeza idadi"},
+en:{loading:"Loading shop...",notFound:"Shop not found",notFoundText:"This link is invalid or the shop is currently unavailable.",products:"Products",search:"Search products...",noProducts:"No products are currently available.",cart:"Your cart",total:"Total",name:"Your name *",phone:"Your phone number *",note:"Order note / delivery location",place:"Send order via WhatsApp",add:"Add to cart",added:"Product added to cart.",empty:"Your cart is empty.",needItems:"Add at least one product to your cart.",sending:"Submitting order...",orderError:"Could not save the order: ",orderSuccess:"Order received. Opening WhatsApp...",share:"Share shop",shareDone:"Shop link copied.",shareFail:"Copy this shop link: ",currency:"TZS",poweredBy:"Powered by Digital Business Setup",loadProductsError:"Could not load products: ",loadShopError:"Could not load this shop. Please try again.",missingWhatsApp:"The shop WhatsApp number is missing.",retryUnavailable:"This browser cannot safely identify a retry. Please use a modern browser.",nameRequired:"Please enter your name.",phoneRequired:"Please enter your phone number.",savedOpenWhatsApp:"Order saved. Open WhatsApp for the shop number: ",reduceQuantity:"Reduce quantity",increaseQuantity:"Increase quantity"}
 };
 function t(k){return (copy[language]||copy.sw)[k]||copy.sw[k]||k}
 function money(v){return Number(v).toLocaleString(language==="sw"?"sw-TZ":"en-US",{maximumFractionDigits:2})+" "+(shop?.currency||"TZS")}
@@ -159,11 +159,27 @@ if(!name){msg.textContent=t("nameRequired");document.getElementById("customerNam
 if(!phone){msg.textContent=t("phoneRequired");document.getElementById("customerPhone").focus();return}
 const wa=String(shop.phone_whatsapp||"").replace(/[^0-9]/g,"");
 if(!wa){msg.textContent=t("missingWhatsApp");return}
-const items=Array.from(cart,([product_id,quantity])=>({product_id,quantity}));
+const items=Array.from(cart,([product_id,quantity])=>({product_id,quantity})).sort((a,b)=>a.product_id.localeCompare(b.product_id));
+const requestPayload={shop_id:shop.id,customer_name:name,customer_phone:phone,delivery_note:note||null,items};
+let requestFingerprint,requestId;
+try{
+const bytes=new TextEncoder().encode(JSON.stringify(requestPayload));
+const digest=await crypto.subtle.digest("SHA-256",bytes);
+requestFingerprint=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+}catch(fingerprintError){
+msg.className="error";msg.textContent=t("orderError")+t("retryUnavailable");return;
+}
+const pendingKey="dbs.pendingOrder."+shop.id;
+try{
+const pending=JSON.parse(sessionStorage.getItem(pendingKey)||"null");
+if(pending&&pending.fingerprint===requestFingerprint&&typeof pending.requestId==="string")requestId=pending.requestId;
+}catch(storageReadError){}
+if(!requestId)requestId=crypto.randomUUID();
+try{sessionStorage.setItem(pendingKey,JSON.stringify({fingerprint:requestFingerprint,requestId}))}catch(storageWriteError){}
 const button=document.getElementById("placeOrder");button.disabled=true;msg.textContent=t("sending");
 const waWindow=window.open("about:blank","_blank");
 try{
-const {data,error}=await db.rpc("create_public_order",{p_shop_id:shop.id,p_customer_name:name,p_customer_phone:phone,p_delivery_note:note||null,p_items:items,p_request_id:crypto.randomUUID()});
+const {data,error}=await db.rpc("create_public_order",{p_shop_id:shop.id,p_customer_name:name,p_customer_phone:phone,p_delivery_note:note||null,p_items:items,p_request_id:requestId});
 if(error)throw error;
 const order=Array.isArray(data)?data[0]:data;
 if(!order||!order.order_reference)throw new Error("Order reference was not returned.");
@@ -171,6 +187,10 @@ const lines=items.map(item=>{const p=products.find(x=>x.id===item.product_id);re
 const message="Habari "+shop.shop_name+", naomba kuagiza:\n"+lines+"\nJumla: "+money(order.total_amount)+"\nJina: "+name+"\nSimu: "+phone+"\nMaelezo: "+(note||"-")+"\nNamba ya oda: "+order.order_reference;
 const waUrl="https://wa.me/"+wa+"?text="+encodeURIComponent(message);
 msg.textContent=t("orderSuccess");
+try{
+const pending=JSON.parse(sessionStorage.getItem(pendingKey)||"null");
+if(pending&&pending.requestId===requestId)sessionStorage.removeItem(pendingKey);
+}catch(storageCleanupError){}
 if(waWindow){waWindow.location.href=waUrl}else{window.location.href=waUrl}
 cart.clear();renderCart();
 }catch(error){if(waWindow)waWindow.close();msg.className="error";msg.textContent=t("orderError")+error.message}
