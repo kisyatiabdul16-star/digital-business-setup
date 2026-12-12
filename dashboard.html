@@ -52,18 +52,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 <body>
 
-<header>
-  <div class="top">
-    <h2>Digital Business Setup</h2>
-    <div class="actions">
-      <select id="language" aria-label="Choose language">
-        <option value="sw">Kiswahili</option>
-        <option value="en">English</option>
-      </select>
-      <button id="logout" data-i18n="logout">Ondoka</button>
-    </div>
-  </div>
-</header>
+
 
 <main class="app-shell">
   <aside class="sidebar" aria-label="Main navigation">
@@ -373,6 +362,20 @@ document.getElementById("copyPublicShopLink").addEventListener("click", async ()
   }
 });
 
+async function loadOverview(){
+  if(!existingShop) return;
+  const [ordersResult, pendingResult, completedResult, productsResult] = await Promise.all([
+    db.from("orders").select("id",{count:"exact",head:true}).eq("shop_id",existingShop.id),
+    db.from("orders").select("id",{count:"exact",head:true}).eq("shop_id",existingShop.id).in("status",["pending","confirmed"]),
+    db.from("orders").select("id",{count:"exact",head:true}).eq("shop_id",existingShop.id).eq("status","completed"),
+    db.from("products").select("id",{count:"exact",head:true}).eq("shop_id",existingShop.id).eq("is_available",true)
+  ]);
+  if(!ordersResult.error) document.getElementById("metricOrders").textContent=Number(ordersResult.count||0).toLocaleString();
+  if(!pendingResult.error) document.getElementById("metricPending").textContent=Number(pendingResult.count||0).toLocaleString();
+  if(!completedResult.error) document.getElementById("metricCompleted").textContent=Number(completedResult.count||0).toLocaleString();
+  if(!productsResult.error) document.getElementById("metricProducts").textContent=Number(productsResult.count||0).toLocaleString();
+}
+
 /* =====================================
    4. LOAD SELLER AND EXISTING SHOP
 ===================================== */
@@ -531,6 +534,7 @@ async function loadProducts() {
   }
 
   productList.replaceChildren();
+  document.getElementById("productCount").textContent = String((data || []).length);
   if (!data || data.length === 0) {
     productMessage.textContent = t("products_empty");
     return;
