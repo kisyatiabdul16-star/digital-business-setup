@@ -69,6 +69,7 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const params=new URLSearchParams(location.search);
 const slug=(params.get("shop")||"").trim();
 let shop=null,products=[],cart=new Map(),language=localStorage.getItem("khan-language")||"sw";
+let orderSubmitting=false;
 if(language!=="sw"&&language!=="en")language="sw";
 const copy={
 sw:{loading:"Inapakia duka...",notFound:"Duka halijapatikana",notFoundText:"Link hii si sahihi au duka halipatikani kwa sasa.",products:"Bidhaa",search:"Tafuta bidhaa...",noProducts:"Hakuna bidhaa zinazopatikana kwa sasa.",cart:"Kikapu chako",total:"Jumla",name:"Jina lako *",phone:"Namba yako ya simu *",note:"Maelezo ya oda / eneo la kufikishiwa",place:"Tuma oda kupitia WhatsApp",add:"Ongeza kikapuni",added:"Bidhaa imeongezwa kikapuni.",empty:"Kikapu chako bado hakina bidhaa.",needItems:"Ongeza angalau bidhaa moja kwenye kikapu.",sending:"Inatuma oda...",orderError:"Oda haijafanikiwa kuhifadhiwa: ",orderSuccess:"Oda imepokelewa. WhatsApp inafunguliwa...",share:"Shiriki duka",shareDone:"Link ya duka imenakiliwa.",shareFail:"Nakili link hii: ",currency:"TZS",poweredBy:"Inaendeshwa na Digital Business Setup",loadProductsError:"Imeshindikana kupakia bidhaa: ",loadShopError:"Imeshindikana kupakia duka. Tafadhali jaribu tena.",missingWhatsApp:"Namba ya WhatsApp ya duka haijawekwa.",retryUnavailable:"Kifaa hiki hakiwezi kuthibitisha ombi la kurudia. Tafadhali jaribu kivinjari cha kisasa.",nameRequired:"Tafadhali weka jina lako.",phoneRequired:"Tafadhali weka namba yako ya simu.",savedOpenWhatsApp:"Oda imehifadhiwa. Fungua WhatsApp kwa namba ya duka: ",reduceQuantity:"Punguza idadi",increaseQuantity:"Ongeza idadi"},
@@ -153,12 +154,15 @@ document.getElementById("languageBtn").addEventListener("click",()=>{language=la
 document.getElementById("shareBtn").addEventListener("click",async()=>{const url=location.href;try{await navigator.clipboard.writeText(url);alert(t("shareDone"))}catch(e){alert(t("shareFail")+url)}});
 document.getElementById("orderForm").addEventListener("submit",async event=>{
 event.preventDefault();const msg=document.getElementById("orderMessage");
+if(orderSubmitting)return;
 if(cart.size===0){msg.textContent=t("needItems");return}
 const name=document.getElementById("customerName").value.trim(),phone=document.getElementById("customerPhone").value.trim(),note=document.getElementById("deliveryNote").value.trim();
 if(!name){msg.textContent=t("nameRequired");document.getElementById("customerName").focus();return}
 if(!phone){msg.textContent=t("phoneRequired");document.getElementById("customerPhone").focus();return}
 const wa=String(shop.phone_whatsapp||"").replace(/[^0-9]/g,"");
 if(!wa){msg.textContent=t("missingWhatsApp");return}
+const button=document.getElementById("placeOrder");
+orderSubmitting=true;button.disabled=true;
 const items=Array.from(cart,([product_id,quantity])=>({product_id,quantity})).sort((a,b)=>a.product_id.localeCompare(b.product_id));
 const requestPayload={shop_id:shop.id,customer_name:name,customer_phone:phone,delivery_note:note||null,items};
 let requestFingerprint,requestId;
@@ -167,7 +171,7 @@ const bytes=new TextEncoder().encode(JSON.stringify(requestPayload));
 const digest=await crypto.subtle.digest("SHA-256",bytes);
 requestFingerprint=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
 }catch(fingerprintError){
-msg.className="error";msg.textContent=t("orderError")+t("retryUnavailable");return;
+msg.className="error";msg.textContent=t("orderError")+t("retryUnavailable");orderSubmitting=false;button.disabled=false;return;
 }
 const pendingKey="dbs.pendingOrder."+shop.id;
 try{
@@ -176,7 +180,7 @@ if(pending&&pending.fingerprint===requestFingerprint&&typeof pending.requestId==
 }catch(storageReadError){}
 if(!requestId)requestId=crypto.randomUUID();
 try{sessionStorage.setItem(pendingKey,JSON.stringify({fingerprint:requestFingerprint,requestId}))}catch(storageWriteError){}
-const button=document.getElementById("placeOrder");button.disabled=true;msg.textContent=t("sending");
+msg.textContent=t("sending");
 const waWindow=window.open("about:blank","_blank");
 try{
 const {data,error}=await db.rpc("create_public_order",{p_shop_id:shop.id,p_customer_name:name,p_customer_phone:phone,p_delivery_note:note||null,p_items:items,p_request_id:requestId});
@@ -194,7 +198,7 @@ if(pending&&pending.requestId===requestId)sessionStorage.removeItem(pendingKey);
 if(waWindow){waWindow.location.href=waUrl}else{window.location.href=waUrl}
 cart.clear();renderCart();
 }catch(error){if(waWindow)waWindow.close();msg.className="error";msg.textContent=t("orderError")+error.message}
-finally{button.disabled=false}
+finally{orderSubmitting=false;button.disabled=false}
 });
 loadStore();
 </script>
