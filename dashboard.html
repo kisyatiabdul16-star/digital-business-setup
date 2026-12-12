@@ -674,6 +674,7 @@ async function loadProducts() {
         .eq("shop_id", existingShop.id);
       if (updateError) productMessage.textContent = t("product_error") + updateError.message;
       await loadProducts();
+      await loadOverview();
     });
 
     const remove = document.createElement("button");
@@ -702,6 +703,7 @@ async function loadProducts() {
       }
       productMessage.textContent = t("product_deleted");
       await loadProducts();
+      await loadOverview();
     });
 
     actions.append(edit, toggle, remove);
@@ -773,6 +775,7 @@ productForm.addEventListener("submit", async event => {
     resetProductForm();
     productMessage.textContent = t("product_saved");
     await loadProducts();
+    await loadOverview();
     productMessage.textContent = t("product_saved");
   } catch (error) {
     if (uploadedPath) await db.storage.from("product-images").remove([uploadedPath]);
