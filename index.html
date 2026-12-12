@@ -1,1 +1,601 @@
 
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101c2c">
+  <title>Digital Business Setup</title>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    :root {
+      --navy: #101c2c;
+      --green: #087f5b;
+      --green-dark: #066448;
+      --muted: #718096;
+      --border: #e5eaf0;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, Arial, sans-serif;
+      background: #f3f6f8;
+      color: var(--navy);
+    }
+
+    button, input { font: inherit; }
+
+    .page {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .visual {
+      background:
+        radial-gradient(circle at 15% 20%, #1a806a 0, transparent 32%),
+        linear-gradient(145deg, #101c2c, #123b3b);
+      color: white;
+      padding: 55px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 100vh;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      font-size: 19px;
+      letter-spacing: -.5px;
+    }
+
+    .brand-icon {
+      width: 43px;
+      height: 43px;
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      background: #ffffff20;
+      border: 1px solid #ffffff35;
+      font-size: 22px;
+    }
+
+    .hero { max-width: 490px; }
+
+    .hero h1 {
+      font-size: clamp(38px, 4vw, 58px);
+      line-height: 1.08;
+      letter-spacing: -2px;
+      margin: 0 0 22px;
+    }
+
+    .hero p {
+      color: #d1e3df;
+      font-size: 17px;
+      line-height: 1.8;
+    }
+
+    .features {
+      display: grid;
+      gap: 16px;
+      margin-top: 35px;
+    }
+
+    .feature {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      color: #e2f1ec;
+      font-size: 14px;
+    }
+
+    .check {
+      width: 27px;
+      height: 27px;
+      border-radius: 50%;
+      background: #ffffff20;
+      display: grid;
+      place-items: center;
+      color: #8ff0c5;
+    }
+
+    .copyright {
+      color: #a9c3bd;
+      font-size: 12px;
+    }
+
+    .main {
+      display: grid;
+      place-items: center;
+      padding: 35px 24px;
+      position: relative;
+    }
+
+    .language {
+      position: absolute;
+      top: 25px;
+      right: 30px;
+      border: 1px solid var(--border);
+      background: white;
+      padding: 10px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--navy);
+    }
+
+    .auth {
+      width: 100%;
+      max-width: 430px;
+      background: white;
+      padding: 38px;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      box-shadow: 0 15px 50px #142b3b0c;
+    }
+
+    .mobile-brand { display: none; }
+
+    .auth h2 {
+      margin: 0 0 9px;
+      font-size: 29px;
+      letter-spacing: -1px;
+    }
+
+    .intro {
+      color: var(--muted);
+      margin: 0 0 28px;
+      line-height: 1.6;
+      font-size: 14px;
+    }
+
+    label {
+      display: block;
+      margin: 18px 0 8px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .input-wrap { position: relative; }
+
+    input {
+      width: 100%;
+      padding: 14px 15px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      outline: none;
+      background: #fbfcfd;
+      font-size: 14px;
+      transition: .2s;
+    }
+
+    input:focus {
+      border-color: var(--green);
+      box-shadow: 0 0 0 3px #087f5b18;
+      background: white;
+    }
+
+    .password-input { padding-right: 75px; }
+
+    .show-password {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: 0;
+      background: transparent;
+      color: var(--green);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .submit {
+      width: 100%;
+      margin-top: 25px;
+      border: 0;
+      border-radius: 10px;
+      padding: 15px;
+      background: var(--green);
+      color: white;
+      font-weight: 800;
+      cursor: pointer;
+      transition: .2s;
+    }
+
+    .submit:hover {
+      background: var(--green-dark);
+      transform: translateY(-1px);
+    }
+
+    .submit:disabled {
+      opacity: .6;
+      cursor: wait;
+      transform: none;
+    }
+
+    .switch {
+      text-align: center;
+      margin: 23px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .switch button {
+      background: transparent;
+      border: 0;
+      color: var(--green);
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    #message {
+      display: none;
+      margin-top: 18px;
+      padding: 12px;
+      border-radius: 9px;
+      font-size: 13px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+
+    #message.success {
+      display: block;
+      background: #e8f7ef;
+      color: #087443;
+    }
+
+    #message.error {
+      display: block;
+      background: #fff0f0;
+      color: #b42318;
+    }
+
+    .secure {
+      text-align: center;
+      color: #98a2b3;
+      font-size: 12px;
+      margin-top: 23px;
+    }
+
+    @media(max-width: 850px) {
+      .page { grid-template-columns: 1fr; }
+      .visual { display: none; }
+      .main { min-height: 100vh; padding: 90px 18px 30px; }
+      .mobile-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 25px;
+        font-weight: 800;
+      }
+      .auth { padding: 30px 24px; }
+      .language { top: 20px; right: 18px; }
+    }
+
+    @media(max-width: 380px) {
+      .auth { padding: 25px 18px; }
+      .auth h2 { font-size: 25px; }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="page">
+
+    <section class="visual">
+      <div class="brand">
+        <div class="brand-icon">D</div>
+        <span>Digital Business Setup</span>
+      </div>
+
+      <div class="hero">
+        <h1 id="heroTitle">Take your business online.</h1>
+        <p id="heroText">
+          Create your digital shop, showcase your products
+          and receive customer orders through WhatsApp.
+        </p>
+
+        <div class="features">
+          <div class="feature">
+            <span class="check">✓</span>
+            <span id="feature1">Your own online product catalogue</span>
+          </div>
+          <div class="feature">
+            <span class="check">✓</span>
+            <span id="feature2">Simple WhatsApp ordering</span>
+          </div>
+          <div class="feature">
+            <span class="check">✓</span>
+            <span id="feature3">Manage your shop in one place</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="copyright">
+        © 2026 Digital Business Setup. <span id="rights">All rights reserved.</span>
+      </div>
+    </section>
+
+    <main class="main">
+
+      <button class="language" id="languageBtn" type="button">
+        Kiswahili
+      </button>
+
+      <div>
+        <div class="mobile-brand">
+          <div class="brand-icon" style="background:#087f5b;color:white">D</div>
+          Digital Business Setup
+        </div>
+
+        <section class="auth">
+          <h2 id="heading">Welcome back</h2>
+          <p class="intro" id="intro">
+            Sign in to access your business account.
+          </p>
+
+          <form id="authForm">
+            <label for="email" id="emailLabel">Email address</label>
+            <input
+              id="email"
+              type="email"
+              autocomplete="email"
+              placeholder="you@example.com"
+              required
+            >
+
+            <label for="password" id="passwordLabel">Password</label>
+            <div class="input-wrap">
+              <input
+                id="password"
+                class="password-input"
+                type="password"
+                minlength="6"
+                autocomplete="current-password"
+                placeholder="Enter your password"
+                required
+              >
+              <button class="show-password" type="button" id="showPassword">
+                Show
+              </button>
+            </div>
+
+            <button class="submit" id="submitBtn" type="submit">
+              Sign in
+            </button>
+          </form>
+
+          <p class="switch">
+            <span id="switchText">Don't have an account?</span>
+            <button id="switchBtn" type="button">Create account</button>
+          </p>
+
+          <div id="message" role="status" aria-live="polite"></div>
+          <p class="secure" id="secureText">🔒 Secure account authentication</p>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script type="module">
+    import { createClient } from
+      "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+    const SUPABASE_URL = "https://mrtfagryspzupulbutra.supabase.co";
+    const SUPABASE_KEY = " sb_publishable_K8BBuF6ZJgqDpha-ItDSOg_L13kax0b";
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let language = "en";
+    let isRegister = false;
+
+    const translations = {
+      en: {
+        language: "Kiswahili",
+        heroTitle: "Take your business online.",
+        heroText: "Create your digital shop, showcase your products and receive customer orders through WhatsApp.",
+        feature1: "Your own online product catalogue",
+        feature2: "Simple WhatsApp ordering",
+        feature3: "Manage your shop in one place",
+        rights: "All rights reserved.",
+        headingLogin: "Welcome back",
+        headingRegister: "Create your account",
+        introLogin: "Sign in to access your business account.",
+        introRegister: "Join us and start building your digital business.",
+        email: "Email address",
+        password: "Password",
+        passwordPlaceholder: "Enter your password",
+        signIn: "Sign in",
+        register: "Create account",
+        noAccount: "Don't have an account?",
+        haveAccount: "Already have an account?",
+        create: "Create account",
+        login: "Sign in",
+        show: "Show",
+        hide: "Hide",
+        secure: "🔒 Secure account authentication",
+        waiting: "Please wait...",
+        registered: "Registration received. Check your email for a confirmation link if email confirmation is enabled.",
+        loggedIn: "Login successful! Your account is ready for the next setup step.",
+        errors: {
+          invalid: "Please enter a valid email and password.",
+          exists: "An account with this email may already exist. Try signing in.",
+          credentials: "Incorrect email or password.",
+          network: "Connection problem. Check your internet and try again.",
+          weak: "Your password is too weak. Use at least 6 characters.",
+          generic: "Something went wrong. Please try again."
+        }
+      },
+      sw: {
+        language: "English",
+        heroTitle: "Peleka biashara yako mtandaoni.",
+        heroText: "Tengeneza duka lako la kidijitali, onyesha bidhaa zako na pokea oda za wateja kupitia WhatsApp.",
+        feature1: "Katalogi yako binafsi ya bidhaa",
+        feature2: "Kupokea oda kupitia WhatsApp",
+        feature3: "Simamia duka lako sehemu moja",
+        rights: "Haki zote zimehifadhiwa.",
+        headingLogin: "Karibu tena",
+        headingRegister: "Tengeneza akaunti yako",
+        introLogin: "Ingia ili kufungua akaunti yako ya biashara.",
+        introRegister: "Jiunge nasi na anza kujenga biashara yako ya kidijitali.",
+        email: "Barua pepe",
+        password: "Nenosiri",
+        passwordPlaceholder: "Weka nenosiri lako",
+        signIn: "Ingia",
+        register: "Tengeneza akaunti",
+        noAccount: "Huna akaunti bado?",
+        haveAccount: "Tayari una akaunti?",
+        create: "Jisajili",
+        login: "Ingia",
+        show: "Onyesha",
+        hide: "Ficha",
+        secure: "🔒 Usalama wa akaunti yako",
+        waiting: "Tafadhali subiri...",
+        registered: "Usajili umepokelewa. Angalia barua pepe yako kwa kiungo cha kuthibitisha akaunti ikiwa uthibitisho umewezeshwa.",
+        loggedIn: "Umeingia kikamilifu! Akaunti yako iko tayari kwa hatua inayofuata.",
+        errors: {
+          invalid: "Tafadhali weka barua pepe sahihi na nenosiri.",
+          exists: "Huenda akaunti yenye barua pepe hii tayari ipo. Jaribu kuingia.",
+          credentials: "Barua pepe au nenosiri si sahihi.",
+          network: "Tatizo la muunganisho. Angalia intaneti ujaribu tena.",
+          weak: "Nenosiri ni dhaifu. Tumia angalau herufi 6.",
+          generic: "Hitilafu imetokea. Tafadhali jaribu tena."
+        }
+      }
+    };
+
+    const $ = id => document.getElementById(id);
+
+    function showMessage(text, type) {
+      $("message").textContent = text;
+      $("message").className = type;
+    }
+
+    function render() {
+      const t = translations[language];
+      document.documentElement.lang = language;
+
+      $("languageBtn").textContent = t.language;
+      $("heroTitle").textContent = t.heroTitle;
+      $("heroText").textContent = t.heroText;
+      $("feature1").textContent = t.feature1;
+      $("feature2").textContent = t.feature2;
+      $("feature3").textContent = t.feature3;
+      $("rights").textContent = t.rights;
+
+      $("heading").textContent = isRegister ? t.headingRegister : t.headingLogin;
+      $("intro").textContent = isRegister ? t.introRegister : t.introLogin;
+      $("emailLabel").textContent = t.email;
+      $("passwordLabel").textContent = t.password;
+      $("password").placeholder = t.passwordPlaceholder;
+      $("submitBtn").textContent = isRegister ? t.register : t.signIn;
+      $("switchText").textContent = isRegister ? t.haveAccount : t.noAccount;
+      $("switchBtn").textContent = isRegister ? t.login : t.create;
+      $("secureText").textContent = t.secure;
+      $("showPassword").textContent =
+        $("password").type === "password" ? t.show : t.hide;
+    }
+
+    $("languageBtn").addEventListener("click", () => {
+      language = language === "en" ? "sw" : "en";
+      $("message").className = "";
+      $("message").textContent = "";
+      render();
+    });
+
+    $("switchBtn").addEventListener("click", () => {
+      isRegister = !isRegister;
+      $("message").className = "";
+      $("message").textContent = "";
+      $("password").value = "";
+      $("password").autocomplete = isRegister ? "new-password" : "current-password";
+      render();
+    });
+
+    $("showPassword").addEventListener("click", () => {
+      $("password").type =
+        $("password").type === "password" ? "text" : "password";
+      render();
+    });
+
+    $("authForm").addEventListener("submit", async event => {
+      event.preventDefault();
+
+      const t = translations[language];
+      const email = $("email").value.trim();
+      const password = $("password").value;
+      const button = $("submitBtn");
+
+      button.disabled = true;
+      button.textContent = t.waiting;
+      $("message").className = "";
+      $("message").textContent = "";
+
+      try {
+        let result;
+
+        if (isRegister) {
+          result = await supabase.auth.signUp({
+            email,
+            password,
+            options: {
+              emailRedirectTo: window.location.origin + window.location.pathname
+            }
+          });
+        } else {
+          result = await supabase.auth.signInWithPassword({
+            email,
+            password
+          });
+        }
+
+        if (result.error) throw result.error;
+
+        showMessage(
+          isRegister ? t.registered : t.loggedIn,
+          "success"
+        );
+
+        if (!isRegister && result.data.session) {
+          console.log("Seller signed in:", result.data.user.id);
+        }
+
+      } catch (error) {
+        console.error(error);
+
+        const errorText = (error.message || "").toLowerCase();
+        let friendly = t.errors.generic;
+
+        if (errorText.includes("invalid login credentials")) {
+          friendly = t.errors.credentials;
+        } else if (errorText.includes("already registered") ||
+                   errorText.includes("user already exists")) {
+          friendly = t.errors.exists;
+        } else if (errorText.includes("password") &&
+                   errorText.includes("weak")) {
+          friendly = t.errors.weak;
+        } else if (errorText.includes("fetch") ||
+                   errorText.includes("network")) {
+          friendly = t.errors.network;
+        }
+
+        showMessage(friendly, "error");
+
+      } finally {
+        button.disabled = false;
+        render();
+      }
+    });
+
+    render();
+  </script>
+</body>
+</html>
