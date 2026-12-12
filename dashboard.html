@@ -379,6 +379,7 @@ function applyLanguage() {
 
   if (existingShop) {
     saveButton.textContent = t("update");
+    loadProducts();
   } else {
     saveButton.textContent = t("save");
   }
