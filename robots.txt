@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://kisyatiabdul16-star.github.io/digital-business-setup/sitemap.xml
