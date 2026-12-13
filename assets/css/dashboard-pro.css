@@ -6,7 +6,7 @@
 body{background:var(--dash-bg)!important}
 .app-shell{width:min(100%,1600px)!important;max-width:1600px!important;margin:0 auto!important;padding:28px 30px!important;display:grid;grid-template-columns:252px minmax(0,1fr);gap:28px;align-items:start}
 .sidebar{position:sticky;top:24px;min-height:calc(100vh - 48px);background:#fff;border:1px solid var(--dash-line);border-radius:22px;padding:24px 17px;display:flex;flex-direction:column;box-shadow:0 12px 34px rgba(24,59,53,.06)}
-.side-brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--dash-ink);padding:2px 8px 30px}
+.side-brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--dash-ink);padding:2px 8px 30px}.side-brand img{width:44px;height:44px;flex:0 0 44px;border-radius:13px;box-shadow:0 7px 17px rgba(15,155,120,.16)}
 .brand-mark{width:44px;height:44px;border-radius:14px;background:linear-gradient(145deg,#0b9278,#14564b);display:grid;place-items:center;color:#fff;font-size:21px;font-weight:900;box-shadow:0 7px 17px rgba(8,127,106,.2)}
 .side-brand strong{display:block;font-size:18px;letter-spacing:-.04em}.side-brand small{display:block;color:var(--dash-muted);font-size:11px;margin-top:4px}
 .nav-label,.eyebrow,.welcome-kicker,.section-kicker{font-size:10px;letter-spacing:.14em;font-weight:850;color:#82928c}
