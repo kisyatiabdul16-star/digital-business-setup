@@ -324,3 +324,16 @@ Pass a shop UUID to scope the results to one shop. The period is configurable fr
 ### WhatsApp command
 
 An active shop owner or manager can send `INTEL` to the connected shop WhatsApp number to receive the seven-day business intelligence summary. The command is restricted to owner/manager roles and returns verified-paid product leaders, configured tracked low-stock warnings, delayed fulfillment candidates, and credit outstanding totals. Staff roles are denied. This command is a read-only view and does not initiate payments, stock changes, order changes, or customer messages.
+
+
+## Smart reorder and stock forecasting
+
+Owners and managers can inspect read-only reorder estimates through:
+
+```sql
+select public.whatsapp_smart_reorder_snapshot('SHOP_UUID', 30, 14);
+```
+
+The forecast uses paid, non-cancelled order item quantities from the previous 30 days and current available stock for products with inventory tracking enabled. It estimates average daily units, days of stock cover, and the quantity required to reach a 14-day target cover. The lookback can be set from 7 to 90 days and the target cover from 3 to 60 days. Products without paid sales history are labelled as insufficient history and are not assigned an invented demand forecast.
+
+In WhatsApp, an owner or manager can send `REORDER`. It is a recommendation only: it does not create a purchase order, contact a supplier, change stock, or spend money. The merchant must verify supplier lead time, minimum order quantity, cash availability and real demand before purchasing. The RPC is SECURITY DEFINER with a fixed empty search_path and EXECUTE restricted to service_role; the webhook performs owner/manager role gating before calling it.
