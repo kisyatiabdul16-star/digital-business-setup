@@ -258,3 +258,13 @@ Official Meta resources:
 - Fixed the `whatsapp-platform` Edge Function CORS allow-origin hostname to exactly match the deployed GitHub Pages origin: `https://kisyatiabdul16-star.github.io` (the previous value omitted `ul` from the account slug and did not match the actual page origin).
 - Deployed `whatsapp-platform` version 4. The function remains `verify_jwt: false` because it performs its own Supabase bearer-token user authentication before processing actions.
 - This correction removes a browser-origin mismatch; it does not configure Meta credentials, grant Meta permissions, or create a WABA connection. Those remain separate onboarding requirements.
+
+
+## Payment reconciliation operations
+
+- The service-role-only RPC `public.whatsapp_payment_reconciliation_snapshot(p_shop_id)` provides a read-only operational snapshot for all shops when `p_shop_id` is null, or for one shop when a valid shop UUID is supplied.
+- It reports payment intents pending or processing for more than 15 minutes, verified intents whose order is not marked paid, refunded intents whose order is not marked refunded, terminal failed/cancelled intents attached to paid orders, and AzamPay-paid orders without a verified payment intent.
+- It also reports provider callback rejections and verified payment events over the last 24 hours, plus up to 25 non-customer-PII anomaly references for investigation.
+- The RPC does not change payment or order state, retry provider calls, or mark anything paid. Reconciliation is an audit signal; any correction must follow provider evidence and the existing verified-payment transition.
+- Execute it only from a trusted server-side service-role context. Never expose the RPC to browser clients, merchants, or customers. `select public.whatsapp_payment_reconciliation_snapshot(null);` is the all-shops operational check.
+- A stale pending intent is an investigation candidate, not proof that the customer did not pay. Check the provider's authoritative transaction status before any manual resolution.
