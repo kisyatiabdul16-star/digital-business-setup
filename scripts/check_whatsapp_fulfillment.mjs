@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 const webhook = readFileSync("supabase/functions/whatsapp-webhook/index.ts", "utf8");
 const migration = readFileSync("supabase/migrations/20261213163836_whatsapp_delivery_fulfillment_engine.sql", "utf8");
 const trackingMigration = readFileSync("supabase/migrations/20261213164157_whatsapp_customer_delivery_tracking.sql", "utf8");
-const courierMigration = readFileSync("supabase/migrations/20261213165500_whatsapp_courier_network_engine.sql", "utf8");
+const courierMigration = readFileSync("supabase/migrations/20261213164918_whatsapp_courier_network_engine.sql", "utf8");
+const constraintFix = readFileSync("supabase/migrations/20261213164848_whatsapp_fulfillment_confirmation_constraint_fix.sql", "utf8");
+const courierIdentityFix = readFileSync("supabase/migrations/20261213164928_preserve_fulfillment_courier_identity.sql", "utf8");
 const docs = readFileSync("docs/WHATSAPP-STORE-MANAGER.md", "utf8");
 
 for (const token of [
@@ -41,6 +43,8 @@ assert.ok(trackingMigration.includes("whatsapp_customer_delivery_tracking"), "Cu
 assert.ok(courierMigration.includes("courier_sender_hash"), "Courier assignment identity missing");
 assert.ok(courierMigration.includes("Courier delivery transition not allowed"), "Courier transition guard missing");
 assert.ok(courierMigration.includes("whatsapp_manager_prepare_fulfillment_v2"), "Registered courier assignment RPC missing");
+assert.ok(constraintFix.includes("'update_fulfillment'"), "Fulfillment confirmation action type missing");
+assert.ok(courierIdentityFix.includes("coalesce(nullif(new.action_payload->>"), "Courier identity preservation trigger missing");
 assert.ok(webhook.includes("COURIER\\s+JIUNGE"), "Courier self-registration command missing");
 assert.ok(docs.includes("## WhatsApp delivery and fulfillment"), "Delivery documentation missing");
 assert.ok(docs.includes("not_started → preparing"), "Delivery transition documentation missing");
