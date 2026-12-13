@@ -28,7 +28,7 @@ Configure these as **Supabase Edge Function secrets**, never in Git:
 - `WHATSAPP_VERIFY_TOKEN`: random webhook verification secret.
 - `WHATSAPP_APP_SECRET`: Meta application secret used to validate webhook signatures.
 - `WHATSAPP_SENDER_HASH_SECRET`: high-entropy private HMAC key for hashing sender IDs.
-- `WHATSAPP_GRAPH_API_VERSION`: an active, approved Graph API version such as `vXX.0`; confirm the current version in Meta's documentation before setting it.
+- `WHATSAPP_GRAPH_API_VERSION`: set to `v27.0` for the current Meta Graph API documentation checked on 13 December 2026; verify the active version again when deploying because Meta versions change.
 - `WHATSAPP_ASSISTANT_DISPLAY_NUMBER`: optional formatted phone number shown in the seller UI.
 
 Webhook callback URL:
@@ -36,6 +36,10 @@ Webhook callback URL:
 `https://mrtfagryspzupulbutra.supabase.co/functions/v1/whatsapp-webhook`
 
 Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field. Meta verification is served through GET and signatures are verified for POST requests.
+
+## Customer catalogue integration (next engineering slice)
+
+Meta's current Graph API documentation exposes the WABA `product_catalogs` edge. Reading it requires `whatsapp_business_management`, `whatsapp_business_messaging` and `catalog_management` permissions. WhatsApp catalog messages require products to be uploaded to a commerce catalogue already connected to the WABA. Product-item APIs support create and update operations, so the next slice will use the existing Khan Digital product IDs as retailer IDs and keep price, image, description and availability synchronized. No catalogue is considered connected or synchronized until a real WABA and Meta token pass an end-to-end test.
 
 ## Security design
 
