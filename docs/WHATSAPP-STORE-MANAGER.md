@@ -9,6 +9,13 @@
 - Price changes, product creation and order-status changes require a one-time confirmation code that expires after five minutes.
 - Existing product and order tables and validation RPCs remain the only source of truth. The WhatsApp command router does not execute arbitrary SQL or AI-generated mutations.
 
+### Tap-based merchant menu in WhatsApp
+- A linked shop operator can send `MENYU` and receive a native WhatsApp interactive list with nine choices: business summary, products, recent orders, add product, change price, confirm order, complete order, cancel order and help.
+- Selecting a choice routes to the existing manager RPCs and command validation; add/edit/order actions still use the existing one-time confirmation flow and permission checks.
+- Add-product, price-change and order-reference actions return a short prompt showing the exact input format instead of forcing the seller to memorize every command.
+- The interactive list is sent only after the sender is resolved as a linked shop operator. Unlinked senders continue to receive the normal secure onboarding instructions.
+- Meta interactive list messages are service-window messages: the operator must have messaged the assistant within the preceding 24 hours. No unapproved marketing template is sent.
+
 ### Per-shop WhatsApp Business Platform onboarding
 - The seller dashboard has a separate Meta Embedded Signup panel for the customer-facing business number.
 - Embedded Signup is launched using Meta configuration ID and the current v5 session format (`extras: { version: "v5" }`).
