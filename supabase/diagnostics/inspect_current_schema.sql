@@ -150,3 +150,13 @@ select
     join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'public' and c.relname = 'public_shop_catalog'
   ) as public_catalog_uses_security_invoker;
+-- 11. Ensure API roles do not retain unnecessary table-level powers.
+-- RLS does not protect TRUNCATE, so this should be false for anon/authenticated.
+select
+  table_name,
+  has_table_privilege('anon', format('public.%I', table_name), 'TRUNCATE') as anon_can_truncate,
+  has_table_privilege('authenticated', format('public.%I', table_name), 'TRUNCATE') as authenticated_can_truncate,
+  has_table_privilege('anon', format('public.%I', table_name), 'TRIGGER') as anon_can_create_trigger,
+  has_table_privilege('authenticated', format('public.%I', table_name), 'TRIGGER') as authenticated_can_create_trigger
+from (values ('shops'), ('shop_categories'), ('products'), ('orders'), ('order_items')) as app_tables(table_name)
+order by table_name;
