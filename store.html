@@ -219,7 +219,7 @@ if(productsHasMore)button.hidden=false;
 }
 function updateStoreSeo(store){
 const pageUrl=location.href.split("#")[0];
-const clean=value=>String(value||"").replace(/\\s+/g," ").trim();
+const clean=value=>String(value||"").replace(/\s+/g," ").trim();
 const shopName=clean(store.shop_name)||"Duka la Mtandaoni";
 const description=clean(store.description)||("Angalia bidhaa za "+shopName+" na tuma oda kupitia WhatsApp. Duka la mtandaoni linalotumia Digital Business Setup Tanzania.");
 const pageTitle=shopName+" | Duka la Mtandaoni";
@@ -264,7 +264,7 @@ try{
 const {data:store,error}=await db.from("public_shop_catalog").select("*").eq("slug",slug).maybeSingle();
 if(error)throw error;
 if(!store){showNotFound();return}
-shop=store;document.title=store.shop_name+" | Digital Business Setup";
+shop=store;updateStoreSeo(store);
 document.getElementById("shopName").textContent=store.shop_name;
 document.getElementById("shopDescription").textContent=store.description||"";
 document.getElementById("shopAddress").textContent=store.address||"";
