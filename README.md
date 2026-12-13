@@ -117,8 +117,10 @@ These are release gates, not features claimed as completed by the automated brow
 
 ## WhatsApp Store Manager (in progress)
 
-The WhatsApp-first merchant experience is being developed on the
-`feat/whatsapp-store-manager-mvp` branch. The first engineering slice includes:
+The first WhatsApp Store Manager engineering slice has been merged into `main`,
+and its Supabase database foundation and Edge Functions have been deployed.
+The seller page is protected and remains gated until official Meta credentials
+and webhook setup are completed. The first slice includes:
 
 - Private, RLS-enabled WhatsApp operator, link-code, webhook-deduplication,
   command-session, audit and connection metadata tables.
