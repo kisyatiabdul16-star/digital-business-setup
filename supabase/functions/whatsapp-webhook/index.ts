@@ -170,7 +170,11 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "BIDHAA — bidhaa 10 za karibuni",
       "ODA — oda 5 za karibuni",
       "ONGEZA jina la bidhaa | bei — ongeza bidhaa",
-      "THIBITISHA msimbo — thibitisha bidhaa mpya",
+      "BEI jina la bidhaa | bei mpya — badilisha bei",
+      "THIBITISHA ODA rejea — kubali oda",
+      "KAMILISHA ODA rejea — kamilisha oda",
+      "GHAIRI ODA rejea — ghairi oda",
+      "THIBITISHA msimbo — thibitisha mabadiliko",
       "GHAIRI msimbo — kataa mabadiliko",
       "",
       "Mfano: ONGEZA Sukari 1kg | 3000",
@@ -255,28 +259,129 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     ].join("\n");
   }
 
+  const priceMatch = message.match(/^(?:BEI|PRICE)\s+(.{1,150}?)\s*\|\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)$/i);
+  if (priceMatch) {
+    const productName = priceMatch[1].trim();
+    const newPrice = Number(priceMatch[2].replace(/,/g, ""));
+    if (!Number.isFinite(newPrice) || newPrice <= 0) {
+      return "Bei mpya si sahihi. Mfano: BEI Sukari 1kg | 3500";
+    }
+    const confirmationCode = randomNumericCode(8);
+    const confirmationHash = await sha256(confirmationCode);
+    const result = await admin.rpc("whatsapp_manager_prepare_update_price", {
+      p_sender_hash: senderHash,
+      p_product_name: productName,
+      p_new_price: newPrice,
+      p_confirmation_hash: confirmationHash,
+    });
+    if (result.error) {
+      const detail = result.error.message || "";
+      if (detail.includes("Product not found")) return "Sijapata bidhaa hiyo. Tuma BIDHAA kuona majina sahihi.";
+      if (detail.includes("ambiguous")) return "Kuna bidhaa zaidi ya moja zenye jina hilo. Tumia jina la kipekee la bidhaa.";
+      if (detail.includes("Permission denied")) return "Huna ruhusa ya kubadilisha bei. Wasiliana na mmiliki wa duka.";
+      throw new Error("whatsapp_update_price_prepare_failed");
+    }
+    const draft = result.data;
+    return [
+      "THIBITISHA MABADILIKO YA BEI",
+      "Bidhaa: " + draft.product_name,
+      "Bei ya sasa: " + money(draft.old_price, currency),
+      "Bei mpya: " + money(draft.new_price, currency),
+      "",
+      "Kama taarifa ni sahihi, tuma: THIBITISHA " + confirmationCode,
+      "Msimbo unaisha ndani ya dakika 5. Tuma GHAIRI " + confirmationCode + " kuacha.",
+    ].join("\n");
+  }
+
+  const orderStatusMatch = message.match(/^(THIBITISHA|KAMILISHA|GHAIRI|CONFIRM|COMPLETE|CANCEL)\s+ODA\s+([A-Z0-9_-]{3,80})$/i);
+  if (orderStatusMatch) {
+    const verb = orderStatusMatch[1].toUpperCase();
+    const newStatus = (verb === "THIBITISHA" || verb === "CONFIRM")
+      ? "confirmed"
+      : (verb === "KAMILISHA" || verb === "COMPLETE")
+        ? "completed"
+        : "cancelled";
+    const confirmationCode = randomNumericCode(8);
+    const confirmationHash = await sha256(confirmationCode);
+    const result = await admin.rpc("whatsapp_manager_prepare_order_status", {
+      p_sender_hash: senderHash,
+      p_order_reference: orderStatusMatch[2],
+      p_new_status: newStatus,
+      p_confirmation_hash: confirmationHash,
+    });
+    if (result.error) {
+      const detail = result.error.message || "";
+      if (detail.includes("Order not found")) return "Sijapata oda hiyo kwenye duka lako. Tuma ODA kuona oda za karibuni.";
+      if (detail.includes("transition not allowed")) return "Hali ya sasa ya oda hairuhusu mabadiliko hayo.";
+      if (detail.includes("Permission denied")) return "Huna ruhusa ya kubadilisha hali ya oda.";
+      throw new Error("whatsapp_order_status_prepare_failed");
+    }
+    const draft = result.data;
+    return [
+      "THIBITISHA MABADILIKO YA ODA",
+      "Oda: " + draft.order_reference,
+      "Hali ya sasa: " + statusText(draft.old_status),
+      "Hali mpya: " + statusText(draft.new_status),
+      "",
+      "Tuma THIBITISHA " + confirmationCode + " kutekeleza.",
+      "Msimbo unaisha ndani ya dakika 5. Tuma GHAIRI " + confirmationCode + " kuacha.",
+    ].join("\n");
+  }
+
   const confirmMatch = message.match(/^(?:THIBITISHA|CONFIRM)\s+([0-9]{8})$/i);
   if (confirmMatch) {
     const confirmationHash = await sha256(confirmMatch[1]);
-    const result = await admin.rpc("whatsapp_manager_confirm_add_product", {
+
+    const addResult = await admin.rpc("whatsapp_manager_confirm_add_product", {
       p_sender_hash: senderHash,
       p_confirmation_hash: confirmationHash,
     });
-    if (result.error) throw new Error("whatsapp_product_confirm_failed");
-    if (!result.data || result.data.success !== true) {
-      if (result.data && result.data.reason === "confirmation_expired") {
-        return "Muda wa uthibitisho umeisha. Anzisha tena ombi la kuongeza bidhaa.";
-      }
-      if (result.data && result.data.reason === "permission_denied") {
-        return "Ruhusa yako imeondolewa. Wasiliana na mmiliki wa duka.";
-      }
-      if (result.data && result.data.reason === "duplicate_product") {
-        return "Bidhaa yenye jina hilo tayari imeongezwa. Hakuna mabadiliko yaliyofanyika.";
-      }
-      return "Msimbo si sahihi, umetumika au umeisha muda wake.";
+    if (addResult.error) throw new Error("whatsapp_product_confirm_failed");
+    if (addResult.data && addResult.data.success === true) {
+      return "Bidhaa imeongezwa.\n" + addResult.data.name + " — " + money(addResult.data.price, currency) +
+        "\nSasa inaonekana kwenye katalogi ya Khan Digital.";
     }
-    return "Bidhaa imeongezwa.\n" + result.data.name + " — " + money(result.data.price, currency) +
-      "\nSasa inaonekana kwenye katalogi ya Khan Digital.";
+    const addReason = addResult.data && addResult.data.reason;
+    if (addReason && addReason !== "confirmation_not_found") {
+      if (addReason === "confirmation_expired") return "Muda wa uthibitisho umeisha. Anzisha ombi jipya.";
+      if (addReason === "permission_denied") return "Ruhusa yako imeondolewa. Wasiliana na mmiliki wa duka.";
+      if (addReason === "duplicate_product") return "Bidhaa yenye jina hilo tayari imeongezwa. Hakuna mabadiliko yaliyofanyika.";
+      return "Ombi la kuongeza bidhaa halikuweza kutekelezwa.";
+    }
+
+    const priceResult = await admin.rpc("whatsapp_manager_confirm_update_price", {
+      p_sender_hash: senderHash,
+      p_confirmation_hash: confirmationHash,
+    });
+    if (priceResult.error) throw new Error("whatsapp_price_confirm_failed");
+    if (priceResult.data && priceResult.data.success === true) {
+      return "Bei imebadilishwa.\n" + priceResult.data.product_name +
+        "\nBei ya zamani: " + money(priceResult.data.old_price, currency) +
+        "\nBei mpya: " + money(priceResult.data.new_price, currency);
+    }
+    const priceReason = priceResult.data && priceResult.data.reason;
+    if (priceReason && priceReason !== "confirmation_not_found") {
+      if (priceReason === "confirmation_expired") return "Muda wa uthibitisho umeisha. Anzisha ombi jipya.";
+      if (priceReason === "permission_denied") return "Ruhusa yako imeondolewa. Wasiliana na mmiliki wa duka.";
+      if (priceReason === "product_changed") return "Bidhaa imebadilishwa sehemu nyingine. Angalia bei ya sasa kisha anzisha ombi jipya.";
+      return "Mabadiliko ya bei hayakutekelezwa.";
+    }
+
+    const orderResult = await admin.rpc("whatsapp_manager_confirm_order_status", {
+      p_sender_hash: senderHash,
+      p_confirmation_hash: confirmationHash,
+    });
+    if (orderResult.error) throw new Error("whatsapp_order_confirm_failed");
+    if (orderResult.data && orderResult.data.success === true) {
+      return "Hali ya oda imebadilishwa.\n" + orderResult.data.order_reference +
+        "\n" + statusText(orderResult.data.old_status) + " → " + statusText(orderResult.data.new_status);
+    }
+    const orderReason = orderResult.data && orderResult.data.reason;
+    if (orderReason === "confirmation_expired") return "Muda wa uthibitisho umeisha. Anzisha ombi jipya.";
+    if (orderReason === "permission_denied") return "Ruhusa yako imeondolewa. Wasiliana na mmiliki wa duka.";
+    if (orderReason === "order_changed") return "Hali ya oda imebadilishwa sehemu nyingine. Tuma ODA kuona hali ya sasa.";
+    if (orderReason === "order_not_found") return "Oda hiyo haipatikani tena.";
+    return "Msimbo si sahihi, umetumika au umeisha muda wake.";
   }
 
   const cancelMatch = message.match(/^(?:GHAIRI|CANCEL)\s+([0-9]{8})$/i);
@@ -292,7 +397,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       : "Msimbo haupo au tayari ulitumika.";
   }
 
-  return "Sijaelewa amri hiyo. Tuma MENYU kuona amri zinazopatikana. Mfano wa kuongeza bidhaa: ONGEZA jina la bidhaa | bei";
+  return "Sijaelewa amri hiyo. Tuma MENYU kuona huduma. Mifano: ONGEZA Sukari 1kg | 3000 au BEI Sukari 1kg | 3500.";
 }
 
 Deno.serve(async (req: Request) => {
