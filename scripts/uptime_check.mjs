@@ -4,6 +4,7 @@ const base = "https://kisyatiabdul16-star.github.io/digital-business-setup";
 const version = new Date().toISOString();
 const pages = [
   ["/", "text/html"],
+  ["/login.html", "text/html"],
   ["/about.html", "text/html"],
   ["/privacy.html", "text/html"],
   ["/terms.html", "text/html"],
