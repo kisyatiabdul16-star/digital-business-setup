@@ -199,6 +199,7 @@ try {
   dashboardPage.on("pageerror", error => pageErrors.push(error.message));
   await dashboardPage.route("**/npm/@supabase/supabase-js@2.120.0*", route => route.abort());
   await dashboardPage.addInitScript(() => {
+    localStorage.setItem("dbs-language", "sw");
     const fakeShop = {
       id: "00000000-0000-4000-8000-000000000001",
       owner_id: "00000000-0000-4000-8000-000000000002",
@@ -264,6 +265,7 @@ try {
   assert.equal((await dashboardPage.locator("#productList .product-item").count()), 123);
   await dashboardPage.locator("#language").selectOption("en");
   await dashboardPage.locator("#productList .product-item").nth(49).waitFor({ state: "visible" });
+  assert(await sellerLoadMore.isVisible(), "Language change did not reset seller pagination.");
   assert.equal((await sellerLoadMore.innerText()).trim(), "Load more products");
   await dashboardPage.close();
 
