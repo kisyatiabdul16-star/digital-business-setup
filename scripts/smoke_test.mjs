@@ -3,6 +3,8 @@ import { chromium } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 
 const baseUrl = "https://kisyatiabdul16-star.github.io/digital-business-setup";
+const cacheVersion = process.env.DBS_SMOKE_VERSION || Date.now().toString();
+const liveUrl = path => `${baseUrl}${path}${path.includes("?") ? "&" : "?"}v=${encodeURIComponent(cacheVersion)}`;
 const shopSlug = process.env.DBS_SMOKE_SHOP_SLUG || "khan-test-store-36a2d1a6";
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext();
@@ -14,7 +16,7 @@ page.on("pageerror", error => pageErrors.push(error.message));
 try {
   // Public storefront: verify the real Supabase-backed catalogue and cart.
   const storeResponse = await page.goto(
-    `${baseUrl}/store.html?shop=${encodeURIComponent(shopSlug)}`,
+    liveUrl(`/store.html?shop=${encodeURIComponent(shopSlug)}`),
     { waitUntil: "domcontentloaded" }
   );
   assert(storeResponse?.ok(), "Storefront HTTP response was not successful.");
@@ -149,7 +151,7 @@ try {
   assert(whatsappMessageCheck.includesOrderReference, "WhatsApp order text lost its order reference.");
 
   // An unknown shop slug must show a clear not-found state without a JS error.
-  await page.goto(`${baseUrl}/store.html?shop=dbs-smoke-shop-does-not-exist`, { waitUntil: "domcontentloaded" });
+  await page.goto(liveUrl("/store.html?shop=dbs-smoke-shop-does-not-exist"), { waitUntil: "domcontentloaded" });
   await page.locator("#notFound").waitFor({ state: "visible", timeout: 30000 });
 
   // Mobile-first check: the live storefront must fit a narrow phone viewport.
@@ -205,7 +207,7 @@ try {
   await storageFailurePage.close();
 
   // Authentication UI: verify bilingual recovery entry and password policy UX.
-  await page.goto(`${baseUrl}/index.html`, { waitUntil: "domcontentloaded" });
+  await page.goto(liveUrl("/index.html"), { waitUntil: "domcontentloaded" });
   await page.locator("#authForm").waitFor({ state: "visible" });
   assert.equal(await page.locator("#password").evaluate(input => input.minLength), 6);
   await page.locator("#switchBtn").click();
@@ -215,9 +217,9 @@ try {
   await page.locator("#recoveryRequestPanel").waitFor({ state: "visible" });
 
   // Protected seller pages must send unauthenticated visitors to sign-in.
-  await page.goto(`${baseUrl}/dashboard.html`, { waitUntil: "domcontentloaded" });
+  await page.goto(liveUrl("/dashboard.html"), { waitUntil: "domcontentloaded" });
   await page.waitForURL(/index\.html/, { timeout: 15000 });
-  await page.goto(`${baseUrl}/orders.html`, { waitUntil: "domcontentloaded" });
+  await page.goto(liveUrl("/orders.html"), { waitUntil: "domcontentloaded" });
   await page.waitForURL(/index\.html/, { timeout: 15000 });
 
   // Seller dashboard pagination UI with a deterministic mocked Supabase response.
