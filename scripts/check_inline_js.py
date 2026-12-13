@@ -6,8 +6,8 @@ import subprocess
 import tempfile
 import re
 
-PAGES = ("index.html", "dashboard.html", "orders.html", "store.html", "about.html", "privacy.html", "terms.html")
-SUPABASE_PAGES = {"index.html", "dashboard.html", "orders.html", "store.html"}
+PAGES = ("index.html", "login.html", "dashboard.html", "orders.html", "store.html", "about.html", "privacy.html", "terms.html")
+SUPABASE_PAGES = {"login.html", "dashboard.html", "orders.html", "store.html"}
 SUPABASE_JS_VERSION = "2.120.0"
 
 
