@@ -221,6 +221,7 @@ const translations = {
     loaded: "Taarifa za duka lako zimepatikana.",
     saved: "Hongera! Taarifa za duka zimehifadhiwa.",
     required: "Jaza jina la duka na namba ya WhatsApp.",
+    invalid_whatsapp: "Weka namba halali ya WhatsApp yenye tarakimu 8 hadi 15, pamoja na msimbo wa nchi. Mfano: 2557XXXXXXXX.",
     login_required: "Tafadhali ingia kwenye akaunti yako kwanza.",
     read_error: "Imeshindikana kusoma taarifa: ",
     save_error: "Hitilafu wakati wa kuhifadhi: ",
@@ -316,6 +317,7 @@ const translations = {
     loaded: "Your shop information has been loaded.",
     saved: "Congratulations! Your shop information has been saved.",
     required: "Enter your shop name and WhatsApp number.",
+    invalid_whatsapp: "Enter a valid WhatsApp number with 8 to 15 digits, including the country code. Example: 2557XXXXXXXX.",
     login_required: "Please log in to your account first.",
     read_error: "Unable to load information: ",
     save_error: "Error while saving: ",
@@ -561,6 +563,13 @@ form.addEventListener("submit", async event => {
 
   if (!shopName || !whatsapp) {
     message.textContent = t("required");
+    return;
+  }
+
+  const whatsappDigits = whatsapp.replace(/\D/g, "");
+  if (whatsappDigits.length < 8 || whatsappDigits.length > 15) {
+    message.textContent = t("invalid_whatsapp");
+    document.getElementById("whatsapp").focus();
     return;
   }
 
