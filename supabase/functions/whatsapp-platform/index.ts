@@ -233,6 +233,15 @@ async function handle(req: Request) {
       throw new Error("WHATSAPP_CONNECTION_STORE_FAILED");
     }
 
+    const v5SessionState = await admin.rpc("whatsapp_meta_store_v5_session_state", {
+      p_owner_id: user.id,
+      p_is_on_biz_app: body.is_on_biz_app === true,
+      p_primary_waac_id: body.primary_waac_id ? String(body.primary_waac_id) : null,
+    });
+    if (v5SessionState.error || v5SessionState.data !== true) {
+      console.warn("Could not persist Embedded Signup v5 coexistence state:", v5SessionState.error?.message || "not saved");
+    }
+
     if (hasCatalog && catalogs.length === 1) {
       const setResult = await admin.rpc("whatsapp_meta_set_catalog", {
         p_owner_id: user.id,
