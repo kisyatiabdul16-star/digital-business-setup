@@ -846,16 +846,18 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     if (!senderHashSecret) throw new Error("whatsapp_sender_hash_secret_missing");
     const phone = revokeMatch[1].replace(/\D/g, "");
     if (phone.length < 8 || phone.length > 15) return "Namba si sahihi.";
-    const revoked = await admin.rpc("whatsapp_manager_revoke_operator", {
-      p_sender_hash: senderHash,p_target_sender_hash: await hmac(senderHashSecret, phone),
-      p_request_id: crypto.randomUUID(),
+    const code = randomNumericCode(8);
+    const prepared = await admin.rpc("whatsapp_manager_prepare_operator_revoke", {
+      p_sender_hash:senderHash,p_target_sender_hash:await hmac(senderHashSecret,phone),
+      p_confirmation_hash:await sha256(code),
     });
-    if (revoked.error) {
-      if ((revoked.error.message || "").includes("Only shop owner")) return "Mmiliki pekee ndiye anayeweza kuondoa wafanyakazi.";
-      throw new Error("whatsapp_operator_revoke_failed");
+    if (prepared.error) {
+      if ((prepared.error.message || "").includes("Only shop owner")) return "Mmiliki pekee ndiye anayeweza kuondoa wafanyakazi.";
+      return "Sijaweza kupata mfanyakazi huyo hai. Namba ya mmiliki haiwezi kuondolewa.";
     }
-    return revoked.data ? "Ruhusa ya mfanyakazi imeondolewa. Namba hiyo haiwezi tena kusimamia duka." :
-      "Sijaweza kupata mfanyakazi huyo hai. Namba ya mmiliki haiwezi kuondolewa.";
+    return "THIBITISHA KUONDOA MFANYAKAZI\nJina: " + (prepared.data.display_name || "Mfanyakazi") +
+      "\nNafasi: " + prepared.data.operator_role +
+      "\nTuma THIBITISHA " + code + " ndani ya dakika 5 ili kuondoa ruhusa. Tuma GHAIRI " + code + " kuacha.";
   }
 
   const contextResult = await admin.rpc("whatsapp_manager_context", {
@@ -1425,6 +1427,19 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     if (availabilityReason === "confirmation_expired") return "Muda wa uthibitisho umeisha. Anzisha ombi jipya.";
     if (availabilityReason === "permission_denied") return "Ruhusa yako imeondolewa. Wasiliana na mmiliki wa duka.";
     if (availabilityReason === "product_changed") return "Hali ya bidhaa imebadilishwa sehemu nyingine. Tuma BIDHAA kuangalia hali ya sasa.";
+
+    const operatorRevokeResult = await admin.rpc("whatsapp_manager_confirm_operator_revoke", {
+      p_sender_hash:senderHash,p_confirmation_hash:confirmationHash,
+    });
+    if (operatorRevokeResult.error) throw new Error("whatsapp_operator_revoke_confirm_failed");
+    if (operatorRevokeResult.data?.success === true) {
+      return "Ruhusa ya " + String(operatorRevokeResult.data.display_name || "mfanyakazi") +
+        " imeondolewa. Namba hiyo haiwezi tena kusimamia duka.";
+    }
+    const operatorRevokeReason = operatorRevokeResult.data?.reason;
+    if (operatorRevokeReason === "confirmation_expired") return "Muda wa uthibitisho umeisha. Anzisha ombi jipya.";
+    if (operatorRevokeReason === "permission_denied") return "Ruhusa yako imeondolewa. Wasiliana na mmiliki wa duka.";
+    if (operatorRevokeReason === "operator_changed") return "Ruhusa ya mfanyakazi huyo imebadilika tayari.";
 
     const orderResult = await admin.rpc("whatsapp_manager_confirm_order_status", {
       p_sender_hash: senderHash,
