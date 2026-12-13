@@ -403,6 +403,10 @@ function applyLanguage() {
   });
 
   document.getElementById("language").value = currentLanguage;
+  const loadMoreButton = document.getElementById("loadMoreProducts");
+  if (loadMoreButton && !loadMoreButton.disabled) {
+    loadMoreButton.textContent = productsLoadFailed ? t("products_retry_more") : t("products_load_more");
+  }
   updateProductPriceLabel();
 
   if (existingShop) {
