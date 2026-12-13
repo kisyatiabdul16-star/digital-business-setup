@@ -489,9 +489,9 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
       " — " + money(order.total_amount, order.currency)
     );
     await sendShopText(phoneNumberId, connection.token, String(message.from),
-      "ODA ZAKO ZA KARIBUNI · " + connection.shop_name + "\\n\\n" +
-      lines.join("\\n") +
-      "\\n\\nHali ya oda huonyeshwa hapa baada ya duka kufanya uthibitisho au kukamilisha oda.");
+      "ODA ZAKO ZA KARIBUNI · " + connection.shop_name + "\n\n" +
+      lines.join("\n") +
+      "\n\nHali ya oda huonyeshwa hapa baada ya duka kufanya uthibitisho au kukamilisha oda.");
     await sendShopButtons(phoneNumberId, connection.token, String(message.from), "Ungependa kufanya nini sasa?", [
       { id: "KHAN_CATALOG", title: "Nunua tena" },
       { id: "KHAN_SHOP_HELP", title: "Pata msaada" },
@@ -504,7 +504,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
       phoneNumberId,
       connection.token,
       String(message.from),
-      "Msaada wa " + connection.shop_name + ":\\n1. Fungua katalogi kuona bidhaa.\\n2. Ongeza bidhaa kwenye kikapu cha WhatsApp.\\n3. Tuma kikapu kukamilisha oda.\\n4. Kwa tatizo la bidhaa au delivery, tuma ujumbe huu kwa duka."
+      "Msaada wa " + connection.shop_name + ":\n1. Fungua katalogi kuona bidhaa.\n2. Ongeza bidhaa kwenye kikapu cha WhatsApp.\n3. Tuma kikapu kukamilisha oda.\n4. Kwa tatizo la bidhaa au delivery, tuma ujumbe huu kwa duka."
     );
     return;
   }
@@ -526,7 +526,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
 }
 
 async function sendManagerMenu(recipient: string): Promise<void> {
-  if (!accessToken || !assistantPhoneNumberId || !/^v[0-9]+\\.[0-9]+$/.test(graphVersion)) {
+  if (!accessToken || !assistantPhoneNumberId || !/^v[0-9]+\.[0-9]+$/.test(graphVersion)) {
     throw new Error("whatsapp_manager_menu_sender_not_configured");
   }
 
@@ -961,12 +961,12 @@ Deno.serve(async (req: Request) => {
           ?String(message.interactive?.list_reply?.id||message.interactive?.button_reply?.id||"")
           :"";
         const managerPrompts: Record<string,string> = {
-          KM_ADD_PRODUCT:"Tuma bidhaa mpya kwa muundo huu:\\nONGEZA Jina la bidhaa | Bei\\nMfano: ONGEZA Sukari 1kg | 3000",
-          KM_CHANGE_PRICE:"Tuma mabadiliko ya bei kwa muundo huu:\\nBEI Jina la bidhaa | Bei mpya\\nMfano: BEI Sukari 1kg | 3500",
-          KM_CONFIRM_ORDER:"Tuma: THIBITISHA ODA REJEA\\nMfano: THIBITISHA ODA KD-12345",
-          KM_COMPLETE_ORDER:"Tuma: KAMILISHA ODA REJEA\\nMfano: KAMILISHA ODA KD-12345",
-          KM_CANCEL_ORDER:"Tuma: GHAIRI ODA REJEA\\nMfano: GHAIRI ODA KD-12345",
-          KM_HELP:"WhatsApp Manager\\n• Muhtasari: angalia biashara na oda.\\n• Bidhaa: tazama bidhaa zako.\\n• Oda: angalia oda za karibuni.\\n• Ongeza bidhaa: ONGEZA Jina | Bei.\\n• Badili bei: BEI Jina | Bei mpya.\\nMabadiliko yote nyeti yanahitaji uthibitisho wa mara moja unaoisha ndani ya dakika 5."
+          KM_ADD_PRODUCT:"Tuma bidhaa mpya kwa muundo huu:\nONGEZA Jina la bidhaa | Bei\nMfano: ONGEZA Sukari 1kg | 3000",
+          KM_CHANGE_PRICE:"Tuma mabadiliko ya bei kwa muundo huu:\nBEI Jina la bidhaa | Bei mpya\nMfano: BEI Sukari 1kg | 3500",
+          KM_CONFIRM_ORDER:"Tuma: THIBITISHA ODA REJEA\nMfano: THIBITISHA ODA KD-12345",
+          KM_COMPLETE_ORDER:"Tuma: KAMILISHA ODA REJEA\nMfano: KAMILISHA ODA KD-12345",
+          KM_CANCEL_ORDER:"Tuma: GHAIRI ODA REJEA\nMfano: GHAIRI ODA KD-12345",
+          KM_HELP:"WhatsApp Manager\n• Muhtasari: angalia biashara na oda.\n• Bidhaa: tazama bidhaa zako.\n• Oda: angalia oda za karibuni.\n• Ongeza bidhaa: ONGEZA Jina | Bei.\n• Badili bei: BEI Jina | Bei mpya.\nMabadiliko yote nyeti yanahitaji uthibitisho wa mara moja unaoisha ndani ya dakika 5."
         };
         const managerCommands: Record<string,string> = {
           KM_SUMMARY:"MUHTASARI",
