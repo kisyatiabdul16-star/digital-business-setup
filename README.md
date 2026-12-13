@@ -43,6 +43,7 @@ The shop URL uses a readable name prefix plus a 64-bit random suffix to reduce s
 | `dashboard.html` | Shop profile and product management |
 | `store.html?shop=<slug>` | Public customer catalogue, cart and WhatsApp checkout |
 | `orders.html` | Seller order management |
+| `whatsapp-manager.html` | Authenticated WhatsApp merchant-link setup (gated until Meta credentials are configured) |
 
 Shared styles are in `assets/css/dbs-design.css`. Static quality checks are in `scripts/check_inline_js.py` and run through the GitHub Actions workflow in `.github/workflows/dbs-quality.yml`.
 
@@ -128,7 +129,7 @@ and webhook setup are completed. The first slice includes:
 - A signed Meta webhook receiver with HMAC sender identity, duplicate-event
   protection, rate limiting and an allowlisted command router.
 - Read commands for shop summary, recent products and recent orders.
-- A confirmation-based product-add command.
+- Confirmation-based commands to add a product, update its price and transition an order status.
 
 The WhatsApp Assistant is **not live for merchants yet**. Meta Business Platform
 credentials, webhook subscription, business verification / app permissions and
