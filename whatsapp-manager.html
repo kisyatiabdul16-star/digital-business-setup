@@ -225,7 +225,9 @@ async function tryCompleteMetaSignup(){
       code:metaAuthCode,
       waba_id:metaSignupSession.waba_id,
       phone_number_id:metaSignupSession.phone_number_id,
-      business_id:metaSignupSession.business_id||null
+      business_id:metaSignupSession.business_id||null,
+      is_on_biz_app:metaSignupSession.is_on_biz_app===true,
+      primary_waac_id:metaSignupSession.primary_waac_ids[0]||null
     });
     renderMetaConnection(result.connection||{},result.catalogs||[]);
     if(result.catalog_sync){
