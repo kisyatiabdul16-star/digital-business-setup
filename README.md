@@ -32,6 +32,7 @@ Shared styles are in `assets/css/dbs-design.css`. Static quality checks are in `
 
 - **Frontend:** HTML, CSS and vanilla JavaScript
 - **Authentication and database:** Supabase Auth and PostgreSQL
+- **Schema reference:** `supabase/database.types.ts` is generated from the current live public schema; regenerate it after database migrations.
 - **Supabase browser SDK:** `@supabase/supabase-js` pinned to `2.120.0` across all pages
 - **Product images:** Supabase Storage
 - **Hosting:** GitHub Pages
