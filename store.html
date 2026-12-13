@@ -81,7 +81,7 @@ sw:{loading:"Inapakia duka...",notFound:"Duka halijapatikana",notFoundText:"Link
 en:{loading:"Loading shop...",notFound:"Shop not found",notFoundText:"This link is invalid or the shop is currently unavailable.",products:"Products",search:"Search products...",searchLabel:"Search products in this shop",noProducts:"No products are currently available.",cart:"Your cart",total:"Total",name:"Your name *",phone:"Your phone number *",note:"Order note / delivery location",place:"Send order via WhatsApp",add:"Add to cart",added:"Product added to cart.",empty:"Your cart is empty.",needItems:"Add at least one product to your cart.",sending:"Submitting order...",orderError:"Could not save the order: ",orderSuccess:"Order received. Opening WhatsApp...",share:"Share shop",shareDone:"Shop link copied.",shareFail:"Copy this shop link: ",currency:"TZS",poweredBy:"Powered by Digital Business Setup",loadProductsError:"Could not load products: ",loadShopError:"Could not load this shop. Please try again.",retryLoad:"Try again",missingWhatsApp:"The shop WhatsApp number is missing.",invalidWhatsApp:"The shop WhatsApp number is invalid. Ask the seller to check the number and country code.",retryUnavailable:"This browser cannot safely identify a retry. Please use a modern browser.",nameRequired:"Please enter your name.",invalidName:"Your name must contain at least 2 characters.",quantityLimit:"A product quantity cannot exceed 10,000.",itemLimit:"An order cannot contain more than 100 different products.",phoneRequired:"Please enter your phone number.",invalidPhone:"Enter a valid phone number with 8 to 15 digits, including the country code. Example: 2557XXXXXXXX.",savedOpenWhatsApp:"Order saved. Open WhatsApp for the shop number: ",loadMore:"Load more products",loadingMore:"Loading products...",retryMore:"Retry loading products",loadMoreError:"Could not load more products: ",searchLoaded:"Search covers loaded products. Load more to search additional products.",reduceQuantity:"Reduce quantity",increaseQuantity:"Increase quantity"}
 };
 function t(k){return (copy[language]||copy.sw)[k]||copy.sw[k]||k}
-function money(v){return Number(v).toLocaleString(language==="sw"?"sw-TZ":"en-US",{maximumFractionDigits:2})+" "+(shop?.currency||"TZS")}
+function money(v,currency){return Number(v).toLocaleString(language==="sw"?"sw-TZ":"en-US",{maximumFractionDigits:2})+" "+(currency||shop?.currency||"TZS")}
 function applyLanguage(){
 document.documentElement.lang=language;
 document.getElementById("languageBtn").textContent=language==="sw"?"English":"Kiswahili";
@@ -246,8 +246,15 @@ if(error)throw error;
 const order=Array.isArray(data)?data[0]:data;
 if(!order||!order.order_reference)throw new Error("Order reference was not returned.");
 const lines=items.map(item=>{const p=products.find(x=>x.id===item.product_id);return (p?.name||"Bidhaa")+" x"+item.quantity}).join("\n");
-const message="Habari "+shop.shop_name+", naomba kuagiza:\n"+lines+"\nJumla iliyothibitishwa: "+money(order.total_amount)+"\nJina: "+name+"\nSimu: "+phone+"\nMaelezo: "+(note||"-")+"\nNamba ya oda: "+order.order_reference;
-const waUrl="https://wa.me/"+wa+"?text="+encodeURIComponent(message);
+const orderWaDigits=String(order.whatsapp_phone||"").replace(/[^0-9]/g,"");
+const orderWa=orderWaDigits.length===10&&orderWaDigits.startsWith("0")?"255"+orderWaDigits.slice(1):orderWaDigits;
+if(orderWa.length<9||orderWa.length>15||orderWa.startsWith("0")){
+msg.className="error";msg.textContent=t("savedOpenWhatsApp")+String(order.whatsapp_phone||"");
+if(waWindow)waWindow.close();
+return;
+}
+const message="Habari "+shop.shop_name+", naomba kuagiza:\n"+lines+"\nJumla iliyothibitishwa: "+money(order.total_amount,order.currency)+"\nJina: "+name+"\nSimu: "+phone+"\nMaelezo: "+(note||"-")+"\nNamba ya oda: "+order.order_reference;
+const waUrl="https://wa.me/"+orderWa+"?text="+encodeURIComponent(message);
 msg.textContent=t("orderSuccess");
 try{
 const pending=JSON.parse(sessionStorage.getItem(pendingKey)||"null");
