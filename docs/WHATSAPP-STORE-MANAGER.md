@@ -52,7 +52,7 @@ The software and database endpoints are deployed, but **Meta credentials and acc
 1. Create a Meta developer app for the Khan Digital business, add WhatsApp and Facebook Login for Business.
 2. Complete Meta Business Verification and the Tech Provider / app verification path applicable to onboarding other businesses.
 3. Create a Facebook Login for Business configuration whose login variation is WhatsApp Embedded Signup. Select WhatsApp Cloud API and WhatsApp Business App coexistence where available. For a new launch, choose the v5 session version; the browser launch sends `extras: { version: "v5" }`.
-4. Configure the allowed website domain `kisyatiabd16-star.github.io`, valid OAuth redirect/domain settings required by the Meta configuration, and the correct app roles for test merchants.
+4. Configure the allowed website domain `kisyatiabdul16-star.github.io`, valid OAuth redirect/domain settings required by the Meta configuration, and the correct app roles for test merchants.
 5. Submit the app for Advanced Access / App Review for the permissions required by the approved solution. Core WhatsApp onboarding uses `whatsapp_business_management` and `whatsapp_business_messaging`. Catalogue connection and item sync additionally need `catalog_management`; request that access separately if it is not available in the Embedded Signup token.
 6. Save the app ID and Embedded Signup configuration ID. The app secret must remain server-side.
 
