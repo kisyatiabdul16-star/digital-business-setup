@@ -262,7 +262,8 @@ try {
   await sellerLoadMore.click();
   await dashboardPage.locator("#productList .product-item").nth(99).waitFor({ state: "visible" });
   assert.equal((await dashboardPage.locator("#productList .product-item").count()), 100);
-.waitFor({ state: "visible" });
+await sellerLoadMore.click();
+  await dashboardPage.locator("#productList .product-item").nth(122).waitFor({ state: "visible" });
   assert.equal((await dashboardPage.locator("#productList .product-item").count()), 123);
   await dashboardPage.locator("#language").selectOption("en");
   await dashboardPage.locator("#productList .product-item").nth(49).waitFor({ state: "visible" });
