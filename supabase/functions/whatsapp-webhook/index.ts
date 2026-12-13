@@ -817,6 +817,33 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
   if (currencyResult.error || !currencyResult.data) throw new Error("whatsapp_currency_lookup_failed");
   const currency = String(currencyResult.data);
 
+  const availabilityMatch = message.match(/^(FICHA|WEKA)\s+BIDHAA\s+(.{1,150})$/i);
+  if (availabilityMatch) {
+    const available = availabilityMatch[1].toUpperCase() === "WEKA";
+    const code = randomNumericCode(8);
+    const prepared = await admin.rpc("whatsapp_manager_prepare_product_availability", {
+      p_sender_hash:senderHash,p_product_name:availabilityMatch[2].trim(),
+      p_new_available:available,p_confirmation_hash:await sha256(code),
+    });
+    if (prepared.error) {
+      const detail = prepared.error.message || "";
+      if (detail.includes("Product not found")) return "Sijapata bidhaa hiyo kwenye duka lako. Tuma BIDHAA kuona orodha.";
+      if (detail.includes("Permission denied")) return "Huna ruhusa ya kubadili upatikanaji wa bidhaa.";
+      return "Ombi la kubadili bidhaa halikukubaliwa. Hakiki jina la bidhaa.";
+    }
+    if (prepared.data?.unchanged) return available
+      ? "Bidhaa hiyo tayari inapatikana."
+      : "Bidhaa hiyo tayari haionekani kwa wateja.";
+    return [
+      "THIBITISHA UPATIKANAJI WA BIDHAA",
+      "Bidhaa: " + prepared.data.product_name,
+      "Hali mpya: " + (available ? "INAPATIKANA" : "HAIPATIKANI / IMEFICHWA"),
+      "",
+      "Tuma THIBITISHA " + code + " kutekeleza.",
+      "Msimbo unaisha ndani ya dakika 5. Tuma GHAIRI " + code + " kuacha.",
+    ].join("\n");
+  }
+
   if (/^(DUKA|DUKA LANGU|SHOP)$/i.test(message)) {
     const profile = await admin.rpc("whatsapp_manager_shop_profile", { p_sender_hash: senderHash });
     if (profile.error) throw new Error("whatsapp_shop_profile_read_failed");
@@ -874,6 +901,8 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "MUHTASARI — muhtasari wa biashara",
       "RIPOTI — takwimu za oda, malipo na madeni za siku 7 zilizopita",
       "BIDHAA — bidhaa 10 za karibuni",
+      "FICHA BIDHAA jina — ficha bidhaa kwa wateja",
+      "WEKA BIDHAA jina — rudisha bidhaa kwenye katalogi",
       "ODA — oda 5 za karibuni",
       "DELIVERY ODA | hatua | courier | simu — simamia delivery",
       "STOCK — angalia stock, iliyohifadhiwa na inayopatikana",
@@ -1321,6 +1350,21 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     const shopProfileReason = shopProfileResult.data?.reason;
     if (shopProfileReason === "confirmation_expired") return "Muda wa uthibitisho umeisha. Anzisha ombi jipya.";
     if (shopProfileReason === "permission_denied") return "Ruhusa yako imeondolewa. Wasiliana na mmiliki wa duka.";
+
+    const availabilityResult = await admin.rpc("whatsapp_manager_confirm_product_availability", {
+      p_sender_hash:senderHash,p_confirmation_hash:confirmationHash,
+    });
+    if (availabilityResult.error) throw new Error("whatsapp_product_availability_confirm_failed");
+    if (availabilityResult.data?.success === true) {
+      await triggerCatalogSync(operator.shop_id);
+      return "UPATIKANAJI WA BIDHAA UMEBADILISHWA\nBidhaa: " + availabilityResult.data.product_name +
+        "\nHali: " + (availabilityResult.data.new_available ? "INAPATIKANA" : "IMEFICHWA KWA WATEJA") +
+        "\nUsawazishaji wa katalogi umeanzishwa.";
+    }
+    const availabilityReason = availabilityResult.data?.reason;
+    if (availabilityReason === "confirmation_expired") return "Muda wa uthibitisho umeisha. Anzisha ombi jipya.";
+    if (availabilityReason === "permission_denied") return "Ruhusa yako imeondolewa. Wasiliana na mmiliki wa duka.";
+    if (availabilityReason === "product_changed") return "Hali ya bidhaa imebadilishwa sehemu nyingine. Tuma BIDHAA kuangalia hali ya sasa.";
 
     const orderResult = await admin.rpc("whatsapp_manager_confirm_order_status", {
       p_sender_hash: senderHash,
