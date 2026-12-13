@@ -448,7 +448,7 @@ function makeSlug(name) {
     .replace(/^-|-$/g, "")
     .slice(0, 45);
 
-  return base + "-" + crypto.randomUUID().slice(0, 8);
+  return base + "-" + crypto.randomUUID().replace(/-/g, "").slice(0, 16);
 }
 
 function updatePublicShopLink() {
