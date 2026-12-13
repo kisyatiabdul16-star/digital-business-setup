@@ -38,6 +38,8 @@ The shop URL uses a readable name prefix plus a 64-bit random suffix to reduce s
 | --- | --- |
 | `index.html` | Seller registration, sign-in and password recovery |
 | `about.html` | Public information about Khan Digital, its Tanzania focus and Khan Developer |
+| `privacy.html` | Privacy policy for sellers and customers |
+| `terms.html` | Terms of use for sellers and customers |
 | `dashboard.html` | Shop profile and product management |
 | `store.html?shop=<slug>` | Public customer catalogue, cart and WhatsApp checkout |
 | `orders.html` | Seller order management |
@@ -151,6 +153,10 @@ The current GitHub Actions quality workflow checks the four application pages fo
 - New-tab links missing `noopener noreferrer`
 
 The Playwright browser smoke workflow additionally checks the live catalogue, cart quantity controls, client-side invalid-phone rejection, product search, language switching, unknown-shop handling, password recovery entry, password policy UI, and redirects from protected seller pages. The storefront loads products in 24-item pages and the seller dashboard loads products in 50-item pages, so neither side needs to download a very large catalogue before displaying the first products. It does not submit a real customer order or test authenticated seller changes. These checks do not replace accessibility testing with assistive technology or direct Supabase policy/RPC tests.
+
+## Public policies
+
+The public site includes a privacy policy and terms of use. The privacy page accurately identifies the current third-party providers and the Supabase Sydney region. Before a broad public launch, publish a formal privacy contact channel, define a detailed data-retention/deletion schedule, and review the policy and terms against applicable Tanzanian law.
 
 ## Current MVP boundaries
 
