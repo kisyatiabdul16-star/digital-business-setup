@@ -204,3 +204,14 @@ Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field
 - The product catalogue sync is triggered after confirmation so the availability change propagates to the connected WhatsApp catalogue.
 - Product archiving is intentionally reversible. Permanent deletion is not offered through WhatsApp because stock and order history must remain auditable.
 
+
+
+## WhatsApp product photo upload
+
+- After a product is created and its confirmation code succeeds, the owner or manager can send that product's photo directly to the official Khan Digital WhatsApp assistant within 30 minutes.
+- Accepted formats are JPEG, PNG and WEBP, up to 5 MB. The webhook downloads the media from Meta using the server-side assistant token, checks the MIME type and image signature, then uploads it into the shop's folder in the public `product-images` bucket.
+- The public image URL is written to the product only after the database confirms the sender, shop, product and pending image session. The catalogue sync is then queued.
+- Images are stored under a random filename scoped to the shop; raw WhatsApp sender numbers are not written into the storage path.
+- If the upload or database confirmation fails, the webhook attempts to remove the uploaded object to avoid orphaned files.
+- The product photo workflow is code-deployed; live image acceptance testing still requires the central Khan Digital WABA credentials and a connected owner WhatsApp account.
+
