@@ -51,9 +51,9 @@ try {
 
   // Protected seller pages must send unauthenticated visitors to sign-in.
   await page.goto(`${baseUrl}/dashboard.html`, { waitUntil: "domcontentloaded" });
-  await page.waitForURL(/index\\.html/, { timeout: 15000 });
+  await page.waitForURL(/index\.html/, { timeout: 15000 });
   await page.goto(`${baseUrl}/orders.html`, { waitUntil: "domcontentloaded" });
-  await page.waitForURL(/index\\.html/, { timeout: 15000 });
+  await page.waitForURL(/index\.html/, { timeout: 15000 });
 
   assert.deepEqual(pageErrors, [], `Browser JavaScript errors: ${pageErrors.join("; ")}`);
   console.log("PASS: storefront catalogue, cart, search, language, auth recovery, password UX, and seller-route protection.");
