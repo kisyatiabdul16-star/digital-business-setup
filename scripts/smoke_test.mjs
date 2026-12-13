@@ -32,12 +32,22 @@ try {
         "Authorization": "Bearer sb_publishable_K8BBuF6ZJgqDpha-ItDSOg_L13kax0b",
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({})
+      body: JSON.stringify({
+        p_shop_id: crypto.randomUUID(),
+        p_customer_name: "Automated Smoke Test",
+        p_customer_phone: "255712345678",
+        p_delivery_note: null,
+        p_items: [],
+        p_request_id: crypto.randomUUID()
+      })
     });
     return { status: response.status, body: await response.json() };
   });
-  assert.equal(edgeHealth.status, 400, "Public order Edge Function did not return the expected validation response.");
-  assert.match(edgeHealth.body.error || "", /identifiers/i, "Public order Edge Function returned an unexpected validation response.");
+  assert.equal(edgeHealth.status, 400, "Public order Edge Function did not reach the expected database validation response.");
+  assert(
+    !/rate limit|temporarily unavailable|unable to verify/i.test(edgeHealth.body.error || ""),
+    "Public order Edge Function failed before completing its rate-limit check: " + JSON.stringify(edgeHealth.body)
+  );
 
   const products = page.locator("#productGrid .product");
   await products.first().waitFor({ state: "visible", timeout: 60000 });
