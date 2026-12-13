@@ -264,7 +264,7 @@ try {
     failed: productsLoadFailed
   }));
   await sellerLoadMore.click();
-  await dashboardPage.waitForFunction(() => !productsLoading, { timeout: 20000 });
+  await dashboardPage.waitForFunction(() => !productsLoading, null, { timeout: 20000 });
   const paginationAfter = await dashboardPage.evaluate(() => ({
     offset: productsOffset,
     loading: productsLoading,
