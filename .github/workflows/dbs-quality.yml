@@ -46,3 +46,9 @@ jobs:
         run: node scripts/check_whatsapp_store_share.mjs
       - name: Check WhatsApp store QR
         run: node scripts/check_whatsapp_store_qr.mjs
+      - name: Check WhatsApp checkout Flow draft
+        run: node scripts/check_whatsapp_checkout_flow_draft.mjs
+      - name: Check WhatsApp checkout Flow webhook
+        run: node scripts/check_whatsapp_checkout_flow_webhook.mjs
+      - name: Check WhatsApp webhook claim leases
+        run: node scripts/check_whatsapp_webhook_claim_leases.mjs
