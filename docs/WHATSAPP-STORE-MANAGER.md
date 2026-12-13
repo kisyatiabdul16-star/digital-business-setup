@@ -235,3 +235,21 @@ Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field
 - Category assignment is reversible by assigning another category. Products and historical order snapshots are not deleted.
 - Catalogue sync is triggered after the confirmed category assignment.
 
+## Meta Embedded Signup operator preflight
+
+Before asking a merchant to connect, verify the platform app configuration in Meta:
+
+1. Create/select a Meta Business app and add the WhatsApp product.
+2. Configure Facebook Login for Business with the WhatsApp Embedded Signup v5 use case; keep the configuration ID server-side alongside the app ID and app secret.
+3. Add `kisyatiabdul16-star.github.io` to the Facebook Login for Business JavaScript SDK allowed domains and use the HTTPS GitHub Pages origin.
+4. Configure the required OAuth / JavaScript SDK settings and add any required redirect URIs exactly as Meta's current configuration screen specifies.
+5. During Development mode, add each test operator as an app role/tester where Meta requires it. A public GitHub Pages URL does not bypass Meta app-role restrictions.
+6. For onboarding external merchants, complete Meta's Tech Provider onboarding, App Review and Advanced Access for the permissions required by the integration. Catalog sync also requires catalog access; do not assume it is granted with messaging access.
+7. Configure `META_APP_ID`, `META_APP_SECRET`, and `META_EMBEDDED_SIGNUP_CONFIG_ID` in Supabase Edge Function Secrets. Never place the secret or business access tokens in browser code, GitHub, or chat.
+
+The WhatsApp Manager page now displays this preflight checklist and links to Meta Developer Apps, Business Settings and WhatsApp Manager. The button is enabled only when the server reports that its required Meta configuration is present. A successful popup alone is not acceptance: the backend must exchange the authorization code, validate the selected WABA and phone number, subscribe the webhook, and persist the connection. Confirm the resulting active WABA and run the live message/catalog/order tests before treating onboarding as complete.
+
+Official Meta resources:
+- [WhatsApp Business Platform overview](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview)
+- [Graph API WhatsApp Business Account reference](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-account)
+
