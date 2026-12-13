@@ -411,11 +411,20 @@ async function refreshMetaConnection(){
       }
     }else{
       $("metaConnectPanel").hidden=false;
+      const checks=result.config.prerequisites||{};
+      const missing=[];
+      if(!checks.appId)missing.push("META_APP_ID");
+      if(!checks.appSecret)missing.push("META_APP_SECRET");
+      if(!checks.embeddedSignupConfig)missing.push("META_EMBEDDED_SIGNUP_CONFIG_ID");
+      if(!checks.serverCredential)missing.push("Supabase server credential");
       $("metaStatus").textContent=result.config.configured
         ?"Meta Embedded Signup v5 iko tayari kwa kuunganisha namba ya biashara."
-        :"Usanidi wa Meta bado haujakamilika. App ID, Config ID na App Secret zinahitajika upande wa seva.";
+        :"Usanidi wa Meta haujakamilika. Bado hazijawekwa: "+(missing.join(", ")||"hakiki Supabase Secrets")+".";
       $("metaSetupHelp").hidden=result.config.configured;
       $("connectMetaWhatsApp").disabled=!result.config.configured;
+      if(!result.config.configured){
+        showMetaMessage("Hali ya usanidi wa seva: "+(missing.length?missing.join(" · "):"Taarifa hazijakamilika")+". Hizi ni majina ya mipangilio tu; thamani za siri hazionyeshwi.");
+      }
     }
   }catch(error){
     $("metaStatus").textContent="Imeshindikana kupakia hali ya Meta WhatsApp.";
