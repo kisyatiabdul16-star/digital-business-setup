@@ -351,3 +351,16 @@ Owners and managers can register suppliers and prepare purchase-order drafts fro
 Supplier records and purchase-order records are shop-scoped in the private schema. The order draft stores a product-name snapshot, requested quantity, unit cost, currency and generated reference. It does not send an order to a supplier, record a supplier payment, or change inventory. Drafts are visible only through owner/manager-gated webhook commands backed by service-role-only RPCs.
 
 **Receiving is intentionally not enabled yet.** Before stock can be increased, the next stage must add a confirmed receiving workflow that checks the purchase-order state, actual quantities, location, idempotency and the existing append-only inventory movement ledger. Do not manually mark a draft as received or change stock outside that flow.
+
+
+## Purchase-order submission and goods receiving
+
+Owners and managers can mark a draft as sent to the supplier only after actually sending it:
+
+- `PO TUMA PO-REFERENCE` — changes draft to submitted; it does not send a WhatsApp message to the supplier.
+- `LOCATIONS` — lists active stock locations.
+- `PO POKEA PO-REFERENCE | product name | quantity | location name` — records goods physically received.
+
+Receiving is transactional: it locks the purchase order and item, rejects quantities above the outstanding balance, validates the active location within the same shop, updates the inventory balance, appends an inventory movement linked to the purchase order and stores a unique receipt request. It enables inventory tracking for the received product. Partial receipts remain `partially_received`; the order becomes `received` only when all ordered units across its items have been received. Duplicate request IDs return the prior receipt without applying stock twice.
+
+Only owner/manager WhatsApp commands call these service-role-only RPCs. The receiving RPC does not create a supplier payment or mark a customer order paid. A receiving attempt must only be made after physically counting and checking the goods.
