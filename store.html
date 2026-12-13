@@ -139,9 +139,13 @@ document.getElementById("shopName").textContent=store.shop_name;
 document.getElementById("shopDescription").textContent=store.description||"";
 document.getElementById("shopAddress").textContent=store.address||"";
 if(store.logo_url){const logo=document.getElementById("shopLogo");logo.src=store.logo_url;logo.alt=store.shop_name;logo.hidden=false}
-const {data:list,error:productsError}=await db.from("products").select("id,name,description,price,image_url,is_available").eq("shop_id",store.id).eq("is_available",true).order("created_at",{ascending:false});
+const pageSize=500;let offset=0;products=[];
+while(true){
+const {data:list,error:productsError}=await db.from("products").select("id,name,description,price,image_url,is_available").eq("shop_id",store.id).eq("is_available",true).order("created_at",{ascending:false}).order("id",{ascending:false}).range(offset,offset+pageSize-1);
 if(productsError){document.getElementById("loading").textContent=t("loadProductsError")+productsError.message;return}
-products=list||[];
+const page=list||[];products.push(...page);offset+=page.length;
+if(page.length<pageSize)break;
+}
 document.getElementById("loading").hidden=true;document.getElementById("storeContent").hidden=false;
 applyLanguage();
 }catch(error){
