@@ -307,6 +307,15 @@ export type Database = {
       }
     }
     Functions: {
+      consume_public_order_rate_limit: {
+        Args: { p_ip_hash: string; p_shop_id: string }
+        Returns: {
+          allowed: boolean
+          daily_window_count: number
+          retry_after_seconds: number
+          short_window_count: number
+        }[]
+      }
       create_public_order: {
         Args: {
           p_customer_name: string
