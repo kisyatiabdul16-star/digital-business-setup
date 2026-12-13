@@ -582,7 +582,7 @@
       $("newPasswordLabel").textContent = t.newPassword;
       $("confirmPasswordLabel").textContent = t.confirmPassword;
       $("passwordUpdateBtn").textContent = t.updatePassword;
-      $("forgotPasswordBtn").hidden = isRegister;
+      $("forgotPasswordBtn").hidden = authView !== "auth" || isRegister;
     }
 
     $("languageBtn").addEventListener("click", () => {
