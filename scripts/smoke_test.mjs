@@ -290,7 +290,7 @@ try {
     shopLoaded: Boolean(existingShop),
     loadProductsType: typeof loadProducts
   }));
-  assert.equal(paginationAfter.count, 100, `Seller page 2 failed. Before: ${JSON.stringify(paginationBefore)} After: ${JSON.stringify(paginationAfter)}`);
+  assert.equal(paginationAfter.count, 100, `Seller page 2 failed. Before: ${JSON.stringify(paginationBefore)} After: ${JSON.stringify(paginationAfter)} Page errors: ${pageErrors.join("; ")}`);
   await sellerLoadMore.click();
   await dashboardPage.locator("#productList .product-item").nth(122).waitFor({ state: "visible" });
   assert.equal((await dashboardPage.locator("#productList .product-item").count()), 123);
