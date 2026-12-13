@@ -442,7 +442,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
       }
     }
     if (!courierReply && /^(COURIER|KAZI|KUBALI|NIMEPOKEA|NIMECHUKUA|NIKO\s+NJIANI|NIMEFIKISHA|IMESHINDIKANA)\b/i.test(incomingText)) {
-      courierReply = "HUDUMA ZA COURIER\\nKAZI — kuona kazi zako\\nKUBALI REJEA — kukubali kazi\\nNIMECHUKUA REJEA — kuchukua mzigo\\nNIKO NJIANI REJEA — kuanza safari\\nNIMEFIKISHA REJEA — kuthibitisha kufikisha\\nIMESHINDIKANA REJEA — kuripoti tatizo";
+      courierReply = "HUDUMA ZA COURIER\nKAZI — kuona kazi zako\nKUBALI REJEA — kukubali kazi\nNIMECHUKUA REJEA — kuchukua mzigo\nNIKO NJIANI REJEA — kuanza safari\nNIMEFIKISHA REJEA — kuthibitisha kufikisha\nIMESHINDIKANA REJEA — kuripoti tatizo";
     }
     if (courierReply) {
       await sendShopText(phoneNumberId, connection.token, String(message.from), courierReply);
