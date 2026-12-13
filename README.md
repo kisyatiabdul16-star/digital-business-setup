@@ -37,6 +37,7 @@ The shop URL uses a readable name prefix plus a 64-bit random suffix to reduce s
 | Page | Purpose |
 | --- | --- |
 | `index.html` | Seller registration, sign-in and password recovery |
+| `about.html` | Public information about Khan Digital, its Tanzania focus and Khan Developer |
 | `dashboard.html` | Shop profile and product management |
 | `store.html?shop=<slug>` | Public customer catalogue, cart and WhatsApp checkout |
 | `orders.html` | Seller order management |
