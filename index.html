@@ -402,10 +402,10 @@
 
           <section id="passwordUpdatePanel" hidden>
             <h2 id="newPasswordHeading">Choose a new password</h2>
-            <p class="intro" id="newPasswordIntro">Use at least 6 characters for your new password.</p>
+            <p class="intro" id="newPasswordIntro">Use at least 8 characters for your new password.</p>
             <form id="passwordUpdateForm">
               <label for="newPassword" id="newPasswordLabel">New password</label>
-              <input id="newPassword" type="password" minlength="6" autocomplete="new-password" required>
+              <input id="newPassword" type="password" minlength="8" autocomplete="new-password" required>
               <label for="confirmPassword" id="confirmPasswordLabel">Confirm new password</label>
               <input id="confirmPassword" type="password" minlength="6" autocomplete="new-password" required>
               <button class="submit" id="passwordUpdateBtn" type="submit">Update password</button>
@@ -491,7 +491,7 @@
           exists: "An account with this email may already exist. Try signing in.",
           credentials: "Incorrect email or password.",
           network: "Connection problem. Check your internet and try again.",
-          weak: "Your password is too weak. Use at least 6 characters.",
+          weak: "Your password is too weak. Use at least 8 characters.",
           generic: "Something went wrong. Please try again."
         }
       },
@@ -523,7 +523,7 @@
         backToLogin: "Rudi kuingia",
         resetEmailSent: "Ikiwa akaunti yenye barua pepe hii ipo, kiungo cha kubadilisha nenosiri kimetumwa. Angalia inbox yako.",
         newPasswordHeading: "Chagua nenosiri jipya",
-        newPasswordIntro: "Tumia angalau herufi 6 kwa nenosiri lako jipya.",
+        newPasswordIntro: "Tumia angalau herufi 8 kwa nenosiri lako jipya.",
         newPassword: "Nenosiri jipya",
         confirmPassword: "Thibitisha nenosiri jipya",
         updatePassword: "Hifadhi nenosiri jipya",
@@ -542,7 +542,7 @@
           exists: "Huenda akaunti yenye barua pepe hii tayari ipo. Jaribu kuingia.",
           credentials: "Barua pepe au nenosiri si sahihi.",
           network: "Tatizo la muunganisho. Angalia intaneti ujaribu tena.",
-          weak: "Nenosiri ni dhaifu. Tumia angalau herufi 6.",
+          weak: "Nenosiri ni dhaifu. Tumia angalau herufi 8.",
           generic: "Hitilafu imetokea. Tafadhali jaribu tena."
         }
       }
@@ -574,6 +574,8 @@
       $("emailLabel").textContent = t.email;
       $("passwordLabel").textContent = t.password;
       $("password").placeholder = t.passwordPlaceholder;
+      $("password").minLength = isRegister ? 8 : 6;
+      $("password").autocomplete = isRegister ? "new-password" : "current-password";
       $("submitBtn").textContent = isRegister ? t.register : t.signIn;
       $("switchText").textContent = isRegister ? t.haveAccount : t.noAccount;
       $("switchBtn").textContent = isRegister ? t.login : t.create;
@@ -719,6 +721,12 @@
       const email = $("email").value.trim();
       const password = $("password").value;
       const button = $("submitBtn");
+
+      if (isRegister && password.length < 8) {
+        showMessage(t.errors.weak, "error");
+        $("password").focus();
+        return;
+      }
 
       button.disabled = true;
       button.textContent = t.waiting;
