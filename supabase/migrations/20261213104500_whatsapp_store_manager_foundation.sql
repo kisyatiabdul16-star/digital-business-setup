@@ -278,7 +278,7 @@ AS $function$
 DECLARE v_bucket timestamptz; v_count integer;
 BEGIN
   IF p_sender_hash IS NULL OR p_sender_hash !~ '^[0-9a-f]{64}$' THEN RETURN false; END IF;
-  v_bucket := pg_catalog.to_timestamp(pg_catalog.floor(pg_catalog.extract(epoch FROM pg_catalog.now())/600)*600);
+  v_bucket := pg_catalog.to_timestamp(pg_catalog.floor(pg_catalog.date_part('epoch', pg_catalog.now())/600)*600);
   INSERT INTO private.whatsapp_sender_rate_limits(sender_hash,window_started_at,request_count)
   VALUES(p_sender_hash,v_bucket,1)
   ON CONFLICT(sender_hash,window_started_at)
