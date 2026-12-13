@@ -431,7 +431,14 @@
     const SUPABASE_URL = "https://mrtfagryspzupulbutra.supabase.co";
     const SUPABASE_KEY = "sb_publishable_K8BBuF6ZJgqDpha-ItDSOg_L13kax0b";
 
-    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: {
+        flowType: "pkce",
+        detectSessionInUrl: true,
+        persistSession: true,
+        autoRefreshToken: true
+      }
+    });
 
     let language = localStorage.getItem("dbs-language") || "sw";
     let isRegister = false;
@@ -472,6 +479,7 @@
         passwordMismatch: "The passwords do not match.",
         passwordUpdated: "Your password has been updated. You can now sign in.",
         recoveryError: "Could not start password recovery. Please try again.",
+        recoveryLinkInvalid: "This password reset link is invalid or has expired. Request a new link to continue.",
         show: "Show",
         hide: "Hide",
         secure: "🔒 Secure account authentication",
@@ -522,6 +530,7 @@
         passwordMismatch: "Nenosiri ulizoingiza hazifanani.",
         passwordUpdated: "Nenosiri limebadilishwa. Sasa unaweza kuingia.",
         recoveryError: "Imeshindikana kuanza mchakato wa kubadilisha nenosiri. Jaribu tena.",
+        recoveryLinkInvalid: "Kiungo hiki cha kubadilisha nenosiri si sahihi au muda wake umeisha. Omba kiungo kipya uendelee.",
         show: "Onyesha",
         hide: "Ficha",
         secure: "🔒 Usalama wa akaunti yako",
@@ -661,7 +670,9 @@
       try {
         const { error } = await supabase.auth.updateUser({ password });
         if (error) throw error;
-        await supabase.auth.signOut();
+        const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+        if (signOutError) console.warn("Password updated, but local sign-out failed:", signOutError);
+        window.history.replaceState({}, document.title, window.location.pathname);
         $("passwordUpdateForm").reset();
         $("authForm").reset();
         isRegister = false;
@@ -683,8 +694,16 @@
       }
     });
 
-    if (new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery") {
-      setAuthView("update");
+    const callbackParams = new URLSearchParams(window.location.search);
+    const callbackHash = new URLSearchParams(window.location.hash.slice(1));
+    const callbackError =
+      callbackParams.get("error_description") ||
+      callbackHash.get("error_description");
+
+    if (callbackError) {
+      setAuthView("recovery");
+      showMessage(translations[language].recoveryLinkInvalid, "error");
+      window.history.replaceState({}, document.title, window.location.pathname);
     }
 
     $("showPassword").addEventListener("click", () => {
