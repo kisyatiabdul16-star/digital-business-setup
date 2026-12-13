@@ -26,6 +26,7 @@ class PageParser(HTMLParser):
         self.inline_scripts = []
         self._capture_script = False
         self._script_has_src = False
+        self._script_type = ""
         self._script_parts = []
 
     def handle_starttag(self, tag, attrs):
@@ -69,6 +70,7 @@ class PageParser(HTMLParser):
         if tag == "script":
             self._capture_script = True
             self._script_has_src = bool(attrs.get("src"))
+            self._script_type = (attrs.get("type") or "").strip().lower()
             self._script_parts = []
 
     def handle_data(self, data):
@@ -80,10 +82,15 @@ class PageParser(HTMLParser):
             self._label_depth -= 1
         if tag.lower() == "script" and self._capture_script:
             source = "".join(self._script_parts)
-            if source.strip() and not self._script_has_src:
+            if (
+                source.strip()
+                and not self._script_has_src
+                and self._script_type not in ("application/ld+json", "application/json", "application/schema+json")
+            ):
                 self.inline_scripts.append(source)
             self._capture_script = False
             self._script_has_src = False
+            self._script_type = ""
             self._script_parts = []
 
 
