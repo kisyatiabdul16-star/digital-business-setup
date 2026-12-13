@@ -17,6 +17,20 @@ DBS helps a business establish a shareable online catalogue without needing to b
 
 The interface supports Kiswahili and English. The initial market focus is Tanzania, with a lightweight web experience that can be opened from a phone.
 
+## Multi-user SaaS model
+
+DBS is a shared multi-tenant application: each registered seller signs in with an individual Supabase Auth account, creates one shop, and manages only that shop's profile, products, images and orders. The database enforces one shop per owner account, and Row Level Security scopes seller data by `auth.uid()`. Anonymous visitors can read only active public shop/catalogue data and available products; order creation is routed through the rate-limited `public-order` Edge Function. A customer does not need a seller account to browse or place an order.
+
+The shop URL uses a readable name prefix plus a 64-bit random suffix to reduce slug collisions as more sellers register. A single seller account currently owns one shop; multiple branches or multiple shops per seller are not part of this release.
+
+### Capacity and rollout
+
+- GitHub Pages serves the static frontend; Supabase Auth, Postgres, Storage and Edge Functions serve shared backend workloads.
+- The database has indexes for shop-scoped product/order pagination. Keep queries paginated and image uploads bounded (5 MB).
+- Watch Supabase database size, egress, storage, Edge Function invocations, Auth email quotas, database connections and slow queries as usage grows. Use Supavisor pooling for server-side connection bursts; do not open direct Postgres connections from browsers.
+- Free-tier quotas are useful for a controlled pilot, not a promise of unlimited scale. Supabase currently lists Free at 500 MB database, 1 GB file storage, 5 GB egress and 500,000 Edge Function invocations; Pro starts at $25/month and includes larger quotas. Check live billing/usage before a public campaign.
+- For a broad public launch, configure custom SMTP, Auth CAPTCHA, backups/restore testing and operational monitoring. Increase compute only when measured usage requires it.
+
 ## Current application
 
 | Page | Purpose |
