@@ -253,6 +253,7 @@ const translations = {
     product_description_placeholder: "Maelezo mafupi ya bidhaa...",
     product_price_label: "Bei",
     product_image_cleanup_error: "Bidhaa imefutwa, lakini picha haikuweza kuondolewa: ",
+    old_image_cleanup_error: "Bidhaa imesasishwa, lakini picha ya zamani haikuweza kuondolewa: ",
     product_invalid_price: "Weka bei sahihi iliyo zaidi ya sifuri.",
     product_invalid_image: "Chagua picha ya JPG, PNG au WEBP isiyozidi 5 MB.",
     edit: "Hariri",
@@ -353,6 +354,7 @@ const translations = {
     product_description_placeholder: "A short product description...",
     product_price_label: "Price",
     product_image_cleanup_error: "Product deleted, but its image could not be removed: ",
+    old_image_cleanup_error: "Product was updated, but the old image could not be removed: ",
     product_invalid_price: "Enter a valid price greater than zero.",
     product_invalid_image: "Choose a JPG, PNG or WEBP image no larger than 5 MB.",
     edit: "Edit",
@@ -851,7 +853,7 @@ productForm.addEventListener("submit", async event => {
 
     resetProductForm();
     productMessage.textContent = oldImageCleanupError
-      ? t("product_image_cleanup_error") + oldImageCleanupError.message
+      ? t("old_image_cleanup_error") + oldImageCleanupError.message
       : t("product_saved");
     await loadProducts();
     await loadOverview();
