@@ -51,9 +51,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:28px 12px}
 <h2 id="cartTitle">Kikapu chako</h2><div id="cartItems"></div>
 <div class="total"><span id="totalLabel">Jumla</span><span id="cartTotal">0</span></div>
 <form id="orderForm">
-<div class="field"><label for="customerName" id="nameLabel">Jina lako *</label><input id="customerName" required maxlength="120"></div>
-<div class="field"><label for="customerPhone" id="phoneLabel">Namba yako ya simu *</label><input id="customerPhone" required maxlength="30" inputmode="tel"></div>
-<div class="field"><label for="deliveryNote" id="noteLabel">Maelezo ya oda / eneo la kufikishiwa</label><textarea id="deliveryNote" rows="3" maxlength="1000"></textarea></div>
+<div class="field"><label for="customerName" id="nameLabel">Jina lako *</label><input id="customerName" required minlength="2" maxlength="100"></div>
+<div class="field"><label for="customerPhone" id="phoneLabel">Namba yako ya simu *</label><input id="customerPhone" required minlength="9" maxlength="20" inputmode="tel"></div>
+<div class="field"><label for="deliveryNote" id="noteLabel">Maelezo ya oda / eneo la kufikishiwa</label><textarea id="deliveryNote" rows="3" maxlength="500"></textarea></div>
 <button id="placeOrder" type="submit" style="width:100%">Tuma oda kupitia WhatsApp</button>
 <p id="orderMessage" class="muted" role="status" aria-live="polite"></p>
 </form>
@@ -172,7 +172,7 @@ const name=document.getElementById("customerName").value.trim(),phone=document.g
 if(!name){msg.textContent=t("nameRequired");document.getElementById("customerName").focus();return}
 if(!phone){msg.textContent=t("phoneRequired");document.getElementById("customerPhone").focus();return}
 const customerPhoneDigits=phone.replace(/\D/g,"");
-if(customerPhoneDigits.length<8||customerPhoneDigits.length>15){msg.textContent=t("invalidPhone");document.getElementById("customerPhone").focus();return}
+if(phone.length<9||phone.length>20||customerPhoneDigits.length<8||customerPhoneDigits.length>15){msg.textContent=t("invalidPhone");document.getElementById("customerPhone").focus();return}
 const waDigits=String(shop.phone_whatsapp||"").replace(/[^0-9]/g,"");const wa=waDigits.length===10&&waDigits.startsWith("0")?"255"+waDigits.slice(1):waDigits;
 if(!wa){msg.textContent=t("missingWhatsApp");return}
 if(wa.length<8||wa.length>15||wa.startsWith("0")){msg.textContent=t("invalidWhatsApp");return}
