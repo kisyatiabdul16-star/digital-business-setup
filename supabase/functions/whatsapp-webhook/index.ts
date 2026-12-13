@@ -714,6 +714,8 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       if (detail.includes("Cancelled order")) return "Oda iliyoghairiwa haiwezi kuingizwa kwenye deni.";
       if (detail.includes("Order not found")) return "Sijapata rejea hiyo ya oda kwenye duka lako.";
       if (detail.includes("Credit exceeds")) return "Deni haliwezi kuzidi jumla ya oda.";
+      if (detail.includes("Order is not confirmed or completed")) return "Oda lazima iwe imethibitishwa au imekamilika kabla ya kusajili deni.";
+      if (detail.includes("Order payment is not unpaid")) return "Oda hii ina hali nyingine ya malipo; hakikisha haijaanzishwa au kuthibitishwa malipo kabla ya kuisajili kama deni.";
       if (detail.includes("Permission denied")) return "Mmiliki au meneja pekee ndiye anayeweza kusajili deni.";
       throw new Error("whatsapp_customer_credit_add_failed");
     }
