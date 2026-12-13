@@ -879,6 +879,49 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
   if (currencyResult.error || !currencyResult.data) throw new Error("whatsapp_currency_lookup_failed");
   const currency = String(currencyResult.data);
 
+  if (/^MAKUNDI$/i.test(message)) {
+    const listed = await admin.rpc("whatsapp_manager_categories", { p_sender_hash: senderHash });
+    if (listed.error) throw new Error("whatsapp_category_list_failed");
+    const rows = Array.isArray(listed.data) ? listed.data : [];
+    if (!rows.length) return "Bado hujaweka makundi. Tuma ONGEZA KUNDI Jina la kundi kuanza.";
+    return "MAKUNDI YA DUKA\n" + rows.map((row: any,index: number) =>
+      String(index+1) + ". " + row.category_name + " — " + row.product_count + " bidhaa"
+    ).join("\n");
+  }
+
+  const createCategoryMatch = message.match(/^ONGEZA\s+KUNDI\s+(.{2,60})$/i);
+  if (createCategoryMatch) {
+    const created = await admin.rpc("whatsapp_manager_create_category", {
+      p_sender_hash:senderHash,p_name:createCategoryMatch[1].trim(),p_request_id:crypto.randomUUID(),
+    });
+    if (created.error) {
+      if ((created.error.message || "").includes("Permission denied")) return "Mmiliki au meneja pekee ndiye anayeweza kuongeza kundi.";
+      return "Jina la kundi halijakubaliwa. Tumia herufi 2 hadi 60.";
+    }
+    if (created.data?.reason === "category_exists") return "Kundi hilo tayari lipo: " + created.data.category_name;
+    return "Kundi limeongezwa: " + created.data.category_name + ". Sasa unaweza kuweka bidhaa ndani yake.";
+  }
+
+  const assignCategoryMatch = message.match(/^WEKA\s+KUNDI\s+(.{1,150}?)\s*\|\s*(.{2,60})$/i);
+  if (assignCategoryMatch) {
+    const code = randomNumericCode(8);
+    const prepared = await admin.rpc("whatsapp_manager_prepare_product_category", {
+      p_sender_hash:senderHash,p_product_name:assignCategoryMatch[1].trim(),
+      p_category_name:assignCategoryMatch[2].trim(),p_confirmation_hash:await sha256(code),
+    });
+    if (prepared.error) {
+      const detail = prepared.error.message || "";
+      if (detail.includes("Product not found")) return "Sijapata bidhaa hiyo kwenye duka lako.";
+      if (detail.includes("Category not found")) return "Sijapata kundi hilo. Tuma MAKUNDI au ONGEZA KUNDI jina.";
+      if (detail.includes("Permission denied")) return "Huna ruhusa ya kubadili kundi la bidhaa.";
+      return "Taarifa za bidhaa au kundi si sahihi.";
+    }
+    if (prepared.data?.unchanged) return "Bidhaa hiyo tayari ipo kwenye kundi hilo.";
+    return "THIBITISHA KUNDI LA BIDHAA\nBidhaa: " + prepared.data.product_name +
+      "\nKundi jipya: " + prepared.data.category_name +
+      "\nTuma THIBITISHA " + code + " kutekeleza ndani ya dakika 5. Tuma GHAIRI " + code + " kuacha.";
+  }
+
   const availabilityMatch = message.match(/^(FICHA|WEKA)\s+BIDHAA\s+(.{1,150})$/i);
   if (availabilityMatch) {
     const available = availabilityMatch[1].toUpperCase() === "WEKA";
@@ -963,6 +1006,9 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "MUHTASARI — muhtasari wa biashara",
       "RIPOTI — takwimu za oda, malipo na madeni za siku 7 zilizopita",
       "BIDHAA — bidhaa 10 za karibuni",
+      "MAKUNDI — angalia makundi ya bidhaa",
+      "ONGEZA KUNDI jina — tengeneza kundi",
+      "WEKA KUNDI bidhaa | kundi — pangia bidhaa kundi kwa uthibitisho",
       "FICHA BIDHAA jina — ficha bidhaa kwa wateja",
       "WEKA BIDHAA jina — rudisha bidhaa kwenye katalogi",
       "ODA — oda 5 za karibuni",
@@ -1440,6 +1486,20 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     if (operatorRevokeReason === "confirmation_expired") return "Muda wa uthibitisho umeisha. Anzisha ombi jipya.";
     if (operatorRevokeReason === "permission_denied") return "Ruhusa yako imeondolewa. Wasiliana na mmiliki wa duka.";
     if (operatorRevokeReason === "operator_changed") return "Ruhusa ya mfanyakazi huyo imebadilika tayari.";
+
+    const categoryResult = await admin.rpc("whatsapp_manager_confirm_product_category", {
+      p_sender_hash:senderHash,p_confirmation_hash:confirmationHash,
+    });
+    if (categoryResult.error) throw new Error("whatsapp_product_category_confirm_failed");
+    if (categoryResult.data?.success === true) {
+      await triggerCatalogSync(operator.shop_id);
+      return "KUNDI LA BIDHAA LIMEBADILISHWA\n" + categoryResult.data.product_name +
+        " → " + categoryResult.data.category_name + ". Usawazishaji wa katalogi umeanzishwa.";
+    }
+    const categoryReason = categoryResult.data?.reason;
+    if (categoryReason === "confirmation_expired") return "Muda wa uthibitisho umeisha. Anzisha ombi jipya.";
+    if (categoryReason === "permission_denied") return "Ruhusa yako imeondolewa. Wasiliana na mmiliki wa duka.";
+    if (categoryReason === "product_changed" || categoryReason === "category_changed") return "Bidhaa au kundi limebadilishwa sehemu nyingine. Angalia taarifa za sasa kisha jaribu tena.";
 
     const orderResult = await admin.rpc("whatsapp_manager_confirm_order_status", {
       p_sender_hash: senderHash,
