@@ -128,7 +128,7 @@ function statusText(value: string): string {
 
 async function handleCommand(senderHash: string, input: string): Promise<string> {
   const message = cleanText(input);
-  const linkMatch = message.match(/^(?:UNGANISHA|LINK)\s+([0-9]{8})$/i);
+  const linkMatch = message.match(/^(?:UNGANISHA|LINK)\s+([0-9]{10})$/i);
 
   if (linkMatch) {
     const codeHash = await sha256(linkMatch[1]);
