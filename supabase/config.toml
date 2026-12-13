@@ -1,0 +1,4 @@
+project_id = "mrtfagryspzupulbutra"
+
+[functions.public-order]
+verify_jwt = false
