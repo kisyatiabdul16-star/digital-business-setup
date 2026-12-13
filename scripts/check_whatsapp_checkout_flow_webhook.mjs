@@ -7,6 +7,7 @@ const followup = await readFile(new URL("../supabase/migrations/20261213191000_w
 const perShop = await readFile(new URL("../supabase/migrations/20261213192000_whatsapp_checkout_flow_per_shop.sql", import.meta.url), "utf8");
 const paymentPreference = await readFile(new URL("../supabase/migrations/20261213193000_order_checkout_payment_preference.sql", import.meta.url), "utf8");
 const cleanup = await readFile(new URL("../supabase/migrations/20261213194000_whatsapp_checkout_flow_failed_send_cleanup.sql", import.meta.url), "utf8");
+const validation = await readFile(new URL("../supabase/migrations/20261213195000_harden_checkout_flow_input_validation.sql", import.meta.url), "utf8");
 
 assert.match(webhook, /connection\.checkout_flow_id/);
 assert.match(webhook, /type:\s*"flow"/);
@@ -20,6 +21,10 @@ assert.match(webhook, /flowData/);
 assert.match(cleanup, /SET status = /);
 assert.match(cleanup, /sender_hash = p_sender_hash/);
 assert.match(cleanup, /TO service_role/);
+assert.match(validation, /p_payment_preference IS NULL/);
+assert.match(validation, /p_sender_hash !~/);
+assert.match(validation, /checkout_payment_preference=p_payment_preference/);
+assert.match(validation, /TO service_role/);
 assert.match(webhook, /p_sender_hash:\s*senderHash/);
 assert.match(webhook, /p_phone_number_id:\s*phoneNumberId/);
 assert.match(webhook, /p_order_id:\s*String\(checkout\?\.order_id/);
