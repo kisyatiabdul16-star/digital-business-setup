@@ -78,14 +78,14 @@ The application currently relies on these database objects:
 - Do not grant `TRUNCATE`, `TRIGGER` or `REFERENCES` to `anon` or `authenticated` on application tables unless a reviewed feature explicitly needs them.
 - Never place a Supabase `service_role` key or any other secret in frontend code, GitHub Pages, or this repository.
 - Storage write/delete policies must restrict sellers to their own shop folder.
-- Configure Supabase Auth to require at least 8 password characters and enable leaked-password protection before public launch. The frontend now enforces 8 characters for new registrations and password resets while preserving sign-in for existing accounts; the current project advisor reports leaked-password protection is disabled, and the server-side settings still need to be changed in Supabase Dashboard.
+- Configure Supabase Auth under **Authentication → Sign In / Providers → Email**. Set a minimum of at least 8 characters; the frontend already enforces 8 for new registrations and password resets while preserving sign-in for existing accounts. Enable **Prevent use of leaked passwords** if the Supabase plan supports it (Supabase documents this as Pro plan and above). On a Free plan, this switch is unavailable; keep the 8+ character minimum and choose stronger character requirements, and expect the leaked-password advisor warning to remain until the project is upgraded. The current project advisor reports leaked-password protection is disabled.
 
 **Database migration tracking:** Incremental live hardening migrations are now recorded in Supabase, including public-catalog view security, least-privilege grants, query indexes and the order rate limiter. The latest rate-limit migration is also committed under `supabase/migrations/`. However, the complete baseline SQL migration history is not yet maintained in this repository. Treat this as an outstanding release-engineering task: export and review the actual database definitions before attempting to recreate the project in another Supabase environment. Do not infer a production schema from this README alone.
 ## Manual release gates
 
 Before accepting the first paying business, complete these checks in the Supabase Dashboard and with a real test seller account:
 
-1. In **Authentication → Settings → Password Security**, set the minimum password length to 8 and enable leaked-password protection.
+1. In **Authentication → Sign In / Providers → Email**, set the minimum password length to at least 8. Enable **Prevent use of leaked passwords** if the project is on Pro or above; on Free, choose stronger character requirements instead because leaked-password protection is plan-gated.
 2. In **Authentication → URL Configuration**, allow `https://kisyatiabdul16-star.github.io/digital-business-setup/` as a redirect URL.
 3. Complete one real email registration, sign-in, password-recovery and password-update cycle using a test mailbox.
 4. Sign in as a test seller and verify shop setup, product create/edit/availability/delete, image upload, and order status changes.
