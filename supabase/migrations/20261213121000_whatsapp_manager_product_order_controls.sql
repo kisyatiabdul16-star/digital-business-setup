@@ -186,7 +186,7 @@ BEGIN
   END IF;
 
   IF p_order_reference IS NULL OR pg_catalog.char_length(pg_catalog.btrim(p_order_reference)) NOT BETWEEN 3 AND 80
-    OR p_new_status NOT IN ('confirmed','completed','cancelled')
+    OR p_new_status IS NULL OR p_new_status NOT IN ('confirmed','completed','cancelled')
     OR p_confirmation_hash IS NULL OR p_confirmation_hash !~ '^[0-9a-f]{64}$' THEN
     RAISE EXCEPTION 'Invalid order status request';
   END IF;
