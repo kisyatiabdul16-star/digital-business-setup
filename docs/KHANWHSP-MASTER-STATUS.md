@@ -1,0 +1,70 @@
+# KhanWHSP — Master implementation status
+
+Last reviewed: 13 December 2026.
+
+This document distinguishes implemented code, database verification, live WhatsApp acceptance and external provider dependencies. "Implemented" does not mean a production WABA or payment provider has passed live testing.
+
+## Product contract
+
+KhanWHSP is the WhatsApp-first business operating system within Khan Digital. Customers browse and order in WhatsApp; merchants manage daily operations in WhatsApp. Web pages remain supporting surfaces for account creation and Meta connection setup until the WhatsApp-native onboarding path is complete.
+
+## Implemented and deployed foundations
+
+| Area | Current implementation |
+|---|---|
+| Customer commerce | Native WhatsApp catalogue message/cart order intake, server-calculated prices, availability checks and idempotent order creation |
+| Customer follow-up | Delivery-location capture, recent order tracking and customer credit statement scoped to the sender and shop |
+| Merchant commands | Interactive manager menu, summary, product list, order list, stock, order state changes and seven-day business report |
+| Products | Add product, change price, hide/restore availability, product categories and WhatsApp image upload |
+| Shop profile | Read/update shop name, description, public phone, address and currency with confirmation; currency is owner-only |
+| Inventory | Location-aware balances, reservations, releases, movements and stock adjustments |
+| Customer credit | Append-only credit ledger, debt creation against eligible unpaid orders, cash repayment recording and customer self-service |
+| Delivery | Separate fulfillment lifecycle and append-only event ledger; manager changes require confirmation |
+| Courier | Courier self-registration, assignment, acceptance, pickup, in-transit, delivered and failed states |
+| Staff | Owner-issued manager/staff invitation codes bound to the invited WhatsApp sender; one-time acceptance and confirmed revocation |
+| Security | Private tables with RLS and direct API grants revoked; privileged RPCs execute only as service_role; shop and sender scoping |
+| Operations | Rate limits, webhook signature verification, duplicate event handling, retry-safe catalog sync and CI contract checks |
+
+## Verified in this implementation pass
+
+- Supabase migrations for staff, shop profile, product availability, product photos, product categories, operator revocation confirmation and remaining foreign-key indexes were applied.
+- Transactional SQL checks passed for staff invite creation, wrong-number rejection, single-use acceptance and revocation.
+- Transactional SQL checks passed for shop-profile confirmation, product availability change, product category creation/assignment, product-image session creation and image metadata attachment.
+- Test transactions were rolled back; no QA operator, invite, product image session or category records remain.
+- Supabase performance advisor currently reports no warning-level performance issues.
+- New WhatsApp management RPCs are not executable by anon or authenticated; service_role is the only granted executor.
+- GitHub DBS Quality Checks run #329 passed.
+- WhatsApp webhook is deployed and ACTIVE at version 25.
+
+## Still incomplete / blocked by external setup
+
+### Meta and WhatsApp
+- No active merchant WABA connection is currently recorded.
+- Meta App ID, App Secret and Embedded Signup Config ID must be configured in Supabase secrets.
+- Meta Business Verification, Tech Provider review, App Review and required Advanced Access remain external approvals.
+- The central Khan Digital WhatsApp number must be activated, subscribed to the webhook and tested.
+- A controlled merchant must complete Embedded Signup and attach a Commerce Catalog before end-to-end acceptance can pass.
+- WhatsApp Flows must be created/published on the WABA and any dynamic endpoint must implement Meta's encrypted request/response protocol.
+- Native WhatsApp-only seller account/shop creation remains incomplete; current owner account/shop creation and Meta Embedded Signup still have transitional web steps.
+
+### Payments
+- Payment intent and strict provider verification foundations exist.
+- AzamPay checkout is not enabled. Merchant credentials, the current Tanzania API contract and authenticated callback/signature details are required.
+- Cash received manually by a merchant is recorded as manual cash; customer claims or screenshots never mark an order as provider-paid.
+- Live sandbox and production payment acceptance tests remain pending.
+
+### Logistics and customer operations
+- Courier dispatch is currently merchant-assigned; automatic matching by area, distance, capacity and price is not implemented.
+- Live GPS tracking, courier proof-of-delivery media and courier payout settlement are not implemented.
+- Automatic customer notifications outside the WhatsApp service window require approved templates and opt-in handling.
+- Returns/refunds, supplier purchasing, expense tracking, payroll, tax accounting and multi-warehouse procurement are future modules, not claimed as complete.
+
+## Security findings still requiring attention
+
+- Supabase Auth leaked-password protection is disabled. Enable it in the Supabase Dashboard under Authentication password security.
+- Supabase flags `public.seller_update_order_status(uuid,text)` because it is a SECURITY DEFINER function callable by authenticated users. Its current body explicitly checks `auth.uid()`, locks the target order, verifies shop ownership and restricts allowed status transitions; anon execution is false. It is retained for the optional web order workflow and should remain under review rather than being blindly removed.
+- Private schemas intentionally have RLS enabled with no direct API policies because direct table grants are revoked and narrow service-role RPCs provide access.
+
+## Release rule
+
+Do not label KhanWHSP production-ready until a real merchant WABA is connected and customer, merchant, courier and payment acceptance tests pass using real WhatsApp events and provider sandbox callbacks. Code deployment alone is not proof of a live working service.
