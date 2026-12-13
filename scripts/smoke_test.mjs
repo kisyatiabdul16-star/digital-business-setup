@@ -151,7 +151,7 @@ try {
   const storageFailurePage = await context.newPage();
   const orderRpcRequests = [];
   storageFailurePage.on("request", request => {
-    if (request.url().includes("/rest/v1/rpc/create_public_order")) orderRpcRequests.push(request.url());
+    if (request.url().includes("/functions/v1/public-order")) orderRpcRequests.push(request.url());
   });
   await storageFailurePage.addInitScript(() => {
     const originalSetItem = Storage.prototype.setItem;
@@ -175,7 +175,7 @@ try {
     const message = document.querySelector("#orderMessage")?.textContent || "";
     return message.includes("Kifaa hiki hakiwezi") || message.includes("cannot safely identify a retry");
   });
-  assert.equal(orderRpcRequests.length, 0, "Checkout called the order RPC without a persisted retry key.");
+  assert.equal(orderRpcRequests.length, 0, "Checkout called the public order endpoint without a persisted retry key.");
   await storageFailurePage.close();
 
   // Authentication UI: verify bilingual recovery entry and password policy UX.
