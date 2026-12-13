@@ -68,7 +68,14 @@ try {
     "About page Open Graph URL is missing or incorrect.");
   assert(!aboutHtml.includes("kisyatiabd16-star.github.io"),
     "About page contains an incorrect GitHub Pages owner URL.");
-  const aboutJsonLd = JSON.parse(aboutHtml.match(/<script type="application\\/ld\\+json">([\\s\\S]*?)<\\/script>/i)?.[1] || "null");
+  const aboutJsonLdStart = aboutHtml.indexOf('<script type="application/ld+json">');
+  const aboutJsonLdEnd = aboutHtml.indexOf("</script>", aboutJsonLdStart);
+  assert(aboutJsonLdStart >= 0 && aboutJsonLdEnd > aboutJsonLdStart,
+    "About page JSON-LD script block is missing.");
+  const aboutJsonLd = JSON.parse(aboutHtml.slice(
+    aboutJsonLdStart + '<script type="application/ld+json">'.length,
+    aboutJsonLdEnd
+  ));
   assert(aboutJsonLd, "About page structured data is invalid JSON.");
   assert(aboutJsonLd["@graph"].some(item => item["@type"] === "WebPage" && item.url === baseUrl + "/about.html"),
     "About page structured data URL is missing or incorrect.");
