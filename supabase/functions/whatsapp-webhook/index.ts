@@ -843,7 +843,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     const courierPhone = deliveryMatch[4]?.trim() || null;
     const confirmationCode = randomNumericCode(8);
     const confirmationHash = await sha256(confirmationCode);
-    const normalizedCourierPhone = courierPhone ? courierPhone.replace(/\\D/g, "") : "";
+    const normalizedCourierPhone = courierPhone ? courierPhone.replace(/\D/g, "") : "";
     const courierSenderHash = status === "assigned" && normalizedCourierPhone
       ? await hmac(senderHashSecret, normalizedCourierPhone)
       : null;
@@ -856,7 +856,8 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       const detail = result.error.message || "";
       if (detail.includes("Order not found")) return "Sijapata oda hiyo kwenye duka lako.";
       if (detail.includes("transition not allowed")) return "Hatua hiyo hairuhusiwi kutoka hali ya sasa ya delivery.";
-      if (detail.includes("Courier name required")) return "Taja jina la courier. Mfano: DELIVERY KD-12345 | assigned | Juma | 255712345678";\n      if (detail.includes("Courier must register")) return "Courier lazima ajisajili kwanza kupitia WhatsApp ya duka: COURIER JIUNGE | Jina | Eneo | Aina ya chombo.";
+      if (detail.includes("Courier name required")) return "Taja jina la courier. Mfano: DELIVERY KD-12345 | assigned | Juma | 255712345678";
+      if (detail.includes("Courier must register")) return "Courier lazima ajisajili kwanza kupitia WhatsApp ya duka: COURIER JIUNGE | Jina | Eneo | Aina ya chombo.";
       if (detail.includes("Permission denied")) return "Mmiliki au meneja pekee ndiye anayeweza kusimamia delivery.";
       return "Taarifa za delivery si sahihi. Tuma DELIVERY kuona muundo.";
     }
