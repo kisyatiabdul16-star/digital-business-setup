@@ -459,7 +459,7 @@ async function loadOverview(){
   try {
     const [ordersResult, pendingResult, completedResult, productsResult] = await Promise.all([
       db.from("orders").select("id",{count:"exact",head:true}).eq("shop_id",existingShop.id),
-      db.from("orders").select("id",{count:"exact",head:true}).eq("shop_id",existingShop.id).in("status",["pending","confirmed"]),
+      db.from("orders").select("id",{count:"exact",head:true}).eq("shop_id",existingShop.id).eq("status","pending"),
       db.from("orders").select("id",{count:"exact",head:true}).eq("shop_id",existingShop.id).eq("status","completed"),
       db.from("products").select("id",{count:"exact",head:true}).eq("shop_id",existingShop.id).eq("is_available",true)
     ]);
