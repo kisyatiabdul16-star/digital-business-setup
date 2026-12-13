@@ -174,28 +174,30 @@ The Playwright browser smoke workflow additionally checks the live catalogue, ca
 
 The public site includes a privacy policy and terms of use. The privacy page accurately identifies the current third-party providers and the Supabase Sydney region. Before a broad public launch, publish a formal privacy contact channel, define a detailed data-retention/deletion schedule, and review the policy and terms against applicable Tanzanian law.
 
-## Current MVP boundaries
+## Current implementation boundaries
 
-Included:
-- Seller authentication and password recovery
-- Shop profile setup
-- Product catalogue management with 50-item seller pagination and image uploads
-- Public catalogue with 24-item pagination and product search
-- Shopping cart and database-backed order creation
-- WhatsApp order handoff
-- Seller order review and status updates
+### Implemented foundations (database/code deployed; live acceptance still required)
+- Seller authentication, shop profile, product catalogue, images, public catalogue, cart and order creation
+- WhatsApp customer catalogue/order intake, delivery-location capture and customer order tracking
+- WhatsApp merchant commands for orders, products, prices, stock, customer credit, business reports and shop profile
+- Inventory balances, reservations, releases and append-only stock movements
+- Staff invitations, role-scoped management and confirmed revocation
+- Product availability controls, categories and WhatsApp product-image upload
+- Delivery fulfillment lifecycle, courier registration/assignment and courier status updates
+- Payment-intent and callback-integrity foundations with provider transaction uniqueness and strict verification gates
 - Kiswahili and English interface
 
-Not currently part of the MVP:
-- Online card/mobile-money payment collection
-- Subscription billing
-- Inventory and stock reservation
-- Delivery tracking
-- Multi-user staff accounts
-- Native Android/iOS applications
-- Live multi-merchant WhatsApp Business Platform onboarding and catalogue synchronization (software implementation is committed and deployed; merchant launch is pending Meta Tech Provider verification, App Review, credentials and real WABA acceptance tests)
+### Not yet live or not yet implemented
+- A live multi-merchant WhatsApp Business Platform rollout: Meta approvals, credentials, central assistant activation, merchant WABA connections and real WhatsApp acceptance tests are still pending
+- Published WhatsApp Flows and a verified encrypted data-exchange endpoint
+- Live mobile-money/card checkout: AzamPay credentials, current provider contract, authenticated callback integration and sandbox acceptance are still pending
+- Native WhatsApp-only seller account/shop onboarding; transitional web setup remains
+- Automated courier matching, GPS tracking, proof-of-delivery media and courier payout settlement
+- Approved-template customer notifications outside the WhatsApp service window
+- Returns/refunds workflow, supplier purchasing, expenses, payroll, tax accounting and multi-warehouse procurement
+- Subscription billing and native Android/iOS applications
 
-These features should be introduced only after the core catalogue and order workflow has been validated with real businesses.
+A deployed foundation is not a live service. Do not claim any of these workflows production-ready until real WhatsApp events, provider callbacks and end-to-end acceptance tests pass.
 
 ## Product direction
 
