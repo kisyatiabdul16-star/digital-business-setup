@@ -1147,9 +1147,9 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
   }
 
 
-  if (/^SUPPLIER\\s+ONGEZA\\s+/i.test(message)) {
+  if (/^SUPPLIER\s+ONGEZA\s+/i.test(message)) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Usajili wa supplier unaruhusiwa kwa mmiliki au meneja pekee.";
-    const parts = message.replace(/^SUPPLIER\\s+ONGEZA\\s+/i,"").split("|").map((part:string)=>part.trim());
+    const parts = message.replace(/^SUPPLIER\s+ONGEZA\s+/i,"").split("|").map((part:string)=>part.trim());
     if (parts.length < 1 || parts.length > 3 || parts[0].length < 2) return "Tumia: SUPPLIER ONGEZA jina | simu | maelezo";
     const created = await admin.rpc("whatsapp_create_supplier", {
       p_shop_id:operator.shop_id,p_supplier_name:parts[0],p_contact_phone:parts[1] || null,p_notes:parts[2] || null,
@@ -1158,7 +1158,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       if ((created.error.message || "").includes("Invalid supplier phone")) return "Namba ya supplier si sahihi.";
       return "Supplier hakuweza kuhifadhiwa. Hakiki jina, simu na maelezo.";
     }
-    return "SUPPLIER AMEHIFADHIWA ✓\\nJina: "+created.data.supplier_name+"\\nSasa unaweza kuandaa draft ya manunuzi: PO ANZA supplier | bidhaa | kiasi | gharama ya kipande.";
+    return "SUPPLIER AMEHIFADHIWA ✓\nJina: "+created.data.supplier_name+"\nSasa unaweza kuandaa draft ya manunuzi: PO ANZA supplier | bidhaa | kiasi | gharama ya kipande.";
   }
 
   if (/^SUPPLIERS$/i.test(message)) {
@@ -1166,10 +1166,10 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     const snapshot=await admin.rpc("whatsapp_purchase_order_snapshot",{p_shop_id:operator.shop_id});
     if(snapshot.error) throw new Error("supplier_snapshot_failed");
     const suppliers=Array.isArray(snapshot.data?.suppliers)?snapshot.data.suppliers:[];
-    return suppliers.length ? "SUPPLIERS WA DUKA\\n"+suppliers.map((s:any,i:number)=>(i+1)+". "+s.name+(s.phone?" — "+s.phone:"")).join("\\n") : "Bado hujasajili supplier. Tuma: SUPPLIER ONGEZA jina | simu | maelezo";
+    return suppliers.length ? "SUPPLIERS WA DUKA\n"+suppliers.map((s:any,i:number)=>(i+1)+". "+s.name+(s.phone?" — "+s.phone:"")).join("\n") : "Bado hujasajili supplier. Tuma: SUPPLIER ONGEZA jina | simu | maelezo";
   }
 
-  const poCreateMatch=message.match(/^PO\\s+ANZA\\s+(.{2,120}?)\\s*\\|\\s*(.{2,160}?)\\s*\\|\\s*([0-9]{1,10})\\s*\\|\\s*([0-9]{1,12}(?:\\.[0-9]{1,2})?)$/i);
+  const poCreateMatch=message.match(/^PO\s+ANZA\s+(.{2,120}?)\s*\|\s*(.{2,160}?)\s*\|\s*([0-9]{1,10})\s*\|\s*([0-9]{1,12}(?:\.[0-9]{1,2})?)$/i);
   if(poCreateMatch) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kuandaa manunuzi kunaruhusiwa kwa mmiliki au meneja pekee.";
     const created=await admin.rpc("whatsapp_create_purchase_order_by_name",{
@@ -1187,18 +1187,18 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     return ["DRAFT YA MANUNUZI IMETENGENEZWA ✓","Rejea: "+po.order_reference,"Supplier: "+poCreateMatch[1].trim(),
       "Bidhaa: "+po.product_name,"Kiasi: "+po.quantity,"Gharama ya kipande: "+po.unit_cost+" "+po.currency,
       "Jumla ya makadirio: "+po.total_cost+" "+po.currency,"Hali: DRAFT",
-      "Hii bado si oda iliyotumwa kwa supplier na haijabadilisha stock."].join("\\n");
+      "Hii bado si oda iliyotumwa kwa supplier na haijabadilisha stock."].join("\n");
   }
 
-  if (/^PO\\s+TUMA\\s+([A-Z0-9-]{3,40})$/i.test(message)) {
+  if (/^PO\s+TUMA\s+([A-Z0-9-]{3,40})$/i.test(message)) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kutuma purchase order kunaruhusiwa kwa mmiliki au meneja pekee.";
-    const ref=message.match(/^PO\\s+TUMA\\s+([A-Z0-9-]{3,40})$/i)![1];
+    const ref=message.match(/^PO\s+TUMA\s+([A-Z0-9-]{3,40})$/i)![1];
     const result=await admin.rpc("whatsapp_submit_purchase_order",{p_shop_id:operator.shop_id,p_order_reference:ref,p_actor_user_id:operator.user_id || null});
     if(result.error) {
       if((result.error.message||"").includes("Only draft")) return "Oda hii tayari imeshatumwa au imepokelewa. Angalia MANUNUZI.";
       return "Oda haijabadilishwa kuwa imetumwa. Hakiki rejea yake.";
     }
-    return "PURCHASE ORDER IMETHIBITISHWA KUWA IMETUMWA ✓\\nRejea: "+result.data.reference+"\\nSasa bidhaa zikifika tumia: PO POKEA "+result.data.reference+" | jina la bidhaa | kiasi | location. Tumia amri hii tu baada ya kuituma kweli kwa supplier.";
+    return "PURCHASE ORDER IMETHIBITISHWA KUWA IMETUMWA ✓\nRejea: "+result.data.reference+"\nSasa bidhaa zikifika tumia: PO POKEA "+result.data.reference+" | jina la bidhaa | kiasi | location. Tumia amri hii tu baada ya kuituma kweli kwa supplier.";
   }
 
   if (/^LOCATIONS$/i.test(message)) {
@@ -1206,10 +1206,10 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     const snapshot=await admin.rpc("whatsapp_purchase_order_snapshot",{p_shop_id:operator.shop_id});
     if(snapshot.error) throw new Error("purchase_location_snapshot_failed");
     const locations=Array.isArray(snapshot.data?.locations)?snapshot.data.locations:[];
-    return locations.length ? "LOCATIONS ZA STOCK\\n"+locations.map((name:string,i:number)=>(i+1)+". "+name).join("\\n") : "Hakuna location hai ya stock. Tengeneza location kupitia mfumo wa inventory kwanza.";
+    return locations.length ? "LOCATIONS ZA STOCK\n"+locations.map((name:string,i:number)=>(i+1)+". "+name).join("\n") : "Hakuna location hai ya stock. Tengeneza location kupitia mfumo wa inventory kwanza.";
   }
 
-  const receiveMatch=message.match(/^PO\\s+POKEA\\s+([A-Z0-9-]{3,40})\\s*\\|\\s*(.{1,160}?)\\s*\\|\\s*([0-9]{1,10})\\s*\\|\\s*(.{1,120})$/i);
+  const receiveMatch=message.match(/^PO\s+POKEA\s+([A-Z0-9-]{3,40})\s*\|\s*(.{1,160}?)\s*\|\s*([0-9]{1,10})\s*\|\s*(.{1,120})$/i);
   if(receiveMatch) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kupokea bidhaa kunaruhusiwa kwa mmiliki au meneja pekee.";
     const result=await admin.rpc("whatsapp_receive_purchase_order",{
@@ -1228,7 +1228,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     return ["GOODS RECEIPT IMEFANIKIWA ✓","Rejea ya manunuzi: "+result.data.reference,"Bidhaa: "+result.data.product,
       "Imepokelewa sasa: "+result.data.quantity_received_now,"Jumla iliyopokelewa: "+result.data.quantity_received_total+"/"+result.data.quantity_ordered,
       "Iliyobaki: "+result.data.remaining,"Location: "+result.data.location,"Stock iliyopo: "+result.data.on_hand,
-      "Hali ya manunuzi: "+result.data.status.toUpperCase(),"Inventory ledger imeandikwa."].join("\\n");
+      "Hali ya manunuzi: "+result.data.status.toUpperCase(),"Inventory ledger imeandikwa."].join("\n");
   }
 
   if (/^(MANUNUZI|PURCHASE ORDERS)$/i.test(message)) {
@@ -1236,7 +1236,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     const snapshot=await admin.rpc("whatsapp_purchase_order_snapshot",{p_shop_id:operator.shop_id});
     if(snapshot.error) throw new Error("purchase_order_snapshot_failed");
     const rows=Array.isArray(snapshot.data?.orders)?snapshot.data.orders:[];
-    return rows.length ? "MANUNUZI YA DUKA\\n"+rows.slice(0,10).map((po:any)=>po.reference+" · "+po.status.toUpperCase()+"\\n"+po.supplier+" — "+po.product+"\\n"+po.quantity_received+"/"+po.quantity_ordered+" received · "+po.unit_cost+" "+po.currency).join("\\n\\n") : "Bado hakuna draft ya manunuzi. Tumia PO ANZA supplier | bidhaa | kiasi | gharama ya kipande.";
+    return rows.length ? "MANUNUZI YA DUKA\n"+rows.slice(0,10).map((po:any)=>po.reference+" · "+po.status.toUpperCase()+"\n"+po.supplier+" — "+po.product+"\n"+po.quantity_received+"/"+po.quantity_ordered+" received · "+po.unit_cost+" "+po.currency).join("\n\n") : "Bado hakuna draft ya manunuzi. Tumia PO ANZA supplier | bidhaa | kiasi | gharama ya kipande.";
   }
 
   if (/^(MENYU|MENU|MSAADA|HELP)$/i.test(message)) {
