@@ -28,16 +28,36 @@ try {
   assert(productName.length > 0, "First catalogue product has no name.");
 
   await products.first().locator("button").click();
-  await page.locator("#cartItems .cart-row").waitFor({ state: "visible" });
+  const cartRow = page.locator("#cartItems .cart-row").first();
+  await cartRow.waitFor({ state: "visible" });
   assert(
     (await page.locator("#cartItems").innerText()).includes(productName),
     "Adding a product did not update the cart."
   );
 
+  // Quantity changes must update the cart and remove the row at zero.
+  await cartRow.locator(".qty button").nth(1).click();
+  assert.equal((await cartRow.locator(".qty b").innerText()).trim(), "2");
+  await cartRow.locator(".qty button").nth(0).click();
+  assert.equal((await cartRow.locator(".qty b").innerText()).trim(), "1");
+  await cartRow.locator(".qty button").nth(0).click();
+  await page.locator("#cartItems .cart-row").waitFor({ state: "detached" });
+
+  // Client-side phone validation must stop invalid orders before any RPC call.
+  await products.first().locator("button").click();
+  await page.locator("#customerName").fill("Browser Test");
+  await page.locator("#customerPhone").fill("invalid-abc12");
+  await page.locator("#placeOrder").click();
+  await page.locator("#orderMessage").getByText(/namba halali/i).waitFor({ state: "visible" });
+
   await page.locator("#languageBtn").click();
   assert.equal((await page.locator("#cartTitle").innerText()).trim(), "Your cart");
   await page.locator("#search").fill(productName);
   assert((await products.count()) >= 1, "Catalogue search hid the matching product.");
+
+  // An unknown shop slug must show a clear not-found state without a JS error.
+  await page.goto(`${baseUrl}/store.html?shop=dbs-smoke-shop-does-not-exist`, { waitUntil: "domcontentloaded" });
+  await page.locator("#notFound").waitFor({ state: "visible", timeout: 30000 });
 
   // Authentication UI: verify bilingual recovery entry and password policy UX.
   await page.goto(`${baseUrl}/index.html`, { waitUntil: "domcontentloaded" });
@@ -56,7 +76,7 @@ try {
   await page.waitForURL(/index\.html/, { timeout: 15000 });
 
   assert.deepEqual(pageErrors, [], `Browser JavaScript errors: ${pageErrors.join("; ")}`);
-  console.log("PASS: storefront catalogue, cart, search, language, auth recovery, password UX, and seller-route protection.");
+  console.log("PASS: storefront catalogue, cart quantity changes, invalid-phone rejection, search, language, unknown-shop handling, auth recovery, password UX, and seller-route protection.");
 } finally {
   await browser.close();
 }
