@@ -226,7 +226,7 @@ const pageTitle=shopName+" | Duka la Mtandaoni";
 document.title=pageTitle;
 const setMeta=(selector,attribute,value)=>{
 let node=document.querySelector(selector);
-if(!node){node=document.createElement("meta");const parts=selector.match(/\\[(name|property)="([^"]+)"\\]/);if(parts)node.setAttribute(parts[1],parts[2]);document.head.appendChild(node)}
+if(!node){node=document.createElement("meta");const key=selector.includes("[property=")?"property":"name";const metaName=selector.slice(selector.indexOf('"')+1,selector.lastIndexOf('"'));node.setAttribute(key,metaName);document.head.appendChild(node)}
 node.setAttribute(attribute,value);
 };
 setMeta('meta[name="description"]',"content",description.slice(0,300));
