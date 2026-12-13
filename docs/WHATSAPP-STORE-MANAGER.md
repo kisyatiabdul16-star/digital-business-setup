@@ -337,3 +337,17 @@ select public.whatsapp_smart_reorder_snapshot('SHOP_UUID', 30, 14);
 The forecast uses paid, non-cancelled order item quantities from the previous 30 days and current available stock for products with inventory tracking enabled. It estimates average daily units, days of stock cover, and the quantity required to reach a 14-day target cover. The lookback can be set from 7 to 90 days and the target cover from 3 to 60 days. Products without paid sales history are labelled as insufficient history and are not assigned an invented demand forecast.
 
 In WhatsApp, an owner or manager can send `REORDER`. It is a recommendation only: it does not create a purchase order, contact a supplier, change stock, or spend money. The merchant must verify supplier lead time, minimum order quantity, cash availability and real demand before purchasing. The RPC is SECURITY DEFINER with a fixed empty search_path and EXECUTE restricted to service_role; the webhook performs owner/manager role gating before calling it.
+
+
+## Suppliers and purchase-order drafts
+
+Owners and managers can register suppliers and prepare purchase-order drafts from WhatsApp:
+
+- `SUPPLIER ONGEZA jina | simu | maelezo`
+- `SUPPLIERS`
+- `PO ANZA supplier | bidhaa | kiasi | gharama ya kipande`
+- `MANUNUZI`
+
+Supplier records and purchase-order records are shop-scoped in the private schema. The order draft stores a product-name snapshot, requested quantity, unit cost, currency and generated reference. It does not send an order to a supplier, record a supplier payment, or change inventory. Drafts are visible only through owner/manager-gated webhook commands backed by service-role-only RPCs.
+
+**Receiving is intentionally not enabled yet.** Before stock can be increased, the next stage must add a confirmed receiving workflow that checks the purchase-order state, actual quantities, location, idempotency and the existing append-only inventory movement ledger. Do not manually mark a draft as received or change stock outside that flow.
