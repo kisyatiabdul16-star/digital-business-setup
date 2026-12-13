@@ -350,6 +350,19 @@ await sellerLoadMore.click();
   assert(await sellerLoadMore.isVisible(), "Language change did not reset seller pagination.");
   assert.equal((await sellerLoadMore.innerText()).trim(), "Load more products");
 
+  // Reload every page after the language change resets the visible page size.
+  while (await sellerLoadMore.isVisible()) {
+    const beforeCount = await dashboardPage.locator("#productList .product-item").count();
+    await sellerLoadMore.click();
+    await dashboardPage.waitForFunction(
+      before => document.querySelectorAll("#productList .product-item").length > before ||
+        document.querySelector("#loadMoreProducts").hidden,
+      beforeCount
+    );
+  }
+  assert.equal((await dashboardPage.locator("#productList .product-item").count()), 123,
+    "Seller pagination did not restore all products after changing language.");
+
   // Seller workspace must remain usable on a narrow phone viewport.
   await dashboardPage.setViewportSize({ width: 390, height: 844 });
   await dashboardPage.waitForTimeout(150);
