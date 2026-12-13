@@ -36,7 +36,7 @@ KhanWHSP is the WhatsApp-first business operating system within Khan Digital. Cu
 - Payment callback RPC is executable only by service_role; anon and authenticated execution are false.
 - Supabase performance advisor currently reports no warning-level performance issues.
 - New WhatsApp management RPCs are not executable by anon or authenticated; service_role is the only granted executor.
-- GitHub DBS Quality Checks run #336 passed after the payment integrity migration.
+- GitHub DBS Quality Checks run #340 passed with the payment integrity contract check included.
 - WhatsApp webhook is deployed and ACTIVE at version 25.
 
 ## Still incomplete / blocked by external setup
