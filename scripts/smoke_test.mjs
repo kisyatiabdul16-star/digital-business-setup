@@ -85,6 +85,43 @@ try {
       })))
   );
 
+  const whatsappMessageCheck = await page.evaluate(() => {
+    const previousProducts = products;
+    const previousShop = shop;
+    const previousLanguage = language;
+    try {
+      shop = { shop_name: "DBS Long Order Test" };
+      language = "en";
+      products = Array.from({ length: 100 }, (_, index) => ({
+        id: `test-product-${index}`,
+        name: `Long product name ${index} ${"description ".repeat(5)}`
+      }));
+      const message = buildWhatsAppMessage(
+        products.map(product => ({ product_id: product.id, quantity: 10000 })),
+        {
+          total_amount: "999999999999.99",
+          currency: "TZS",
+          order_reference: "DBS-20261213-1234567890ABCDEF"
+        },
+        "Customer ".repeat(10),
+        "0761708986",
+        "Delivery note ".repeat(40)
+      );
+      return {
+        encodedLength: encodeURIComponent(message).length,
+        includesOmissionNotice: message.includes("more items are saved"),
+        includesOrderReference: message.includes("DBS-20261213-1234567890ABCDEF")
+      };
+    } finally {
+      products = previousProducts;
+      shop = previousShop;
+      language = previousLanguage;
+    }
+  });
+  assert(whatsappMessageCheck.encodedLength <= 1750, "WhatsApp order text exceeds safe URL length.");
+  assert(whatsappMessageCheck.includesOmissionNotice, "Long WhatsApp order omitted items without a notice.");
+  assert(whatsappMessageCheck.includesOrderReference, "WhatsApp order text lost its order reference.");
+
   // An unknown shop slug must show a clear not-found state without a JS error.
   await page.goto(`${baseUrl}/store.html?shop=dbs-smoke-shop-does-not-exist`, { waitUntil: "domcontentloaded" });
   await page.locator("#notFound").waitFor({ state: "visible", timeout: 30000 });
