@@ -12,16 +12,19 @@ assert.match(source, /await sendManagerMenu\(sender\)/);
 assert.match(source, /whatsapp_manager_prepare_add_product/);
 assert.match(source, /whatsapp_manager_prepare_update_price/);
 assert.match(source, /whatsapp_manager_prepare_order_status/);
+assert.match(source, /whatsapp_inventory_set_stock/);
+assert.match(source, /whatsapp_inventory_adjust_stock/);
+assert.match(source, /whatsapp_inventory_products/);
 assert.match(source, /x-hub-signature-256/);
 assert.match(source, /whatsapp_record_webhook_event/);
 
 const ids = [...source.matchAll(/id: "(KM_[A-Z_]+)"/g)].map((match) => match[1]);
-assert.equal(ids.length, 9, "The manager list should contain exactly nine actions.");
+assert.equal(ids.length, 10, "The manager list should contain exactly ten actions.");
 assert.equal(new Set(ids).size, ids.length, "Manager menu row IDs must be unique.");
 for (const required of [
   "KM_SUMMARY", "KM_PRODUCTS", "KM_ORDERS", "KM_ADD_PRODUCT",
   "KM_CHANGE_PRICE", "KM_CONFIRM_ORDER", "KM_COMPLETE_ORDER",
-  "KM_CANCEL_ORDER", "KM_HELP",
+  "KM_CANCEL_ORDER", "KM_STOCK", "KM_HELP",
 ]) {
   assert.ok(ids.includes(required), `Missing manager menu action: ${required}`);
 }
