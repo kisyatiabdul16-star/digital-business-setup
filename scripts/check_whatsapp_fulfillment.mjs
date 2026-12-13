@@ -8,6 +8,7 @@ const docs = readFileSync("docs/WHATSAPP-STORE-MANAGER.md", "utf8");
 for (const token of [
   "whatsapp_manager_prepare_fulfillment",
   "whatsapp_manager_confirm_fulfillment",
+  "whatsapp_customer_delivery_tracking",
   "DELIVERY",
   "preparing",
   "ready_for_pickup",
@@ -30,6 +31,7 @@ for (const token of [
   "update_fulfillment",
 ]) assert.ok(migration.toLowerCase().includes(token.toLowerCase()), `Migration missing security/lifecycle contract: ${token}`);
 
+assert.ok(migration.includes("whatsapp_customer_delivery_tracking"), "Customer delivery tracking RPC missing");
 assert.ok(docs.includes("## WhatsApp delivery and fulfillment"), "Delivery documentation missing");
 assert.ok(docs.includes("not_started → preparing"), "Delivery transition documentation missing");
 console.log("WhatsApp delivery fulfillment contract checks passed.");
