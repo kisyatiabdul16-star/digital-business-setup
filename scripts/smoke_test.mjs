@@ -257,11 +257,17 @@ try {
   assert.equal((await dashboardPage.locator("#productList .product-item").count()), 50);
   assert.equal((await dashboardPage.locator("#productCount").innerText()).trim(), "123");
   const sellerLoadMore = dashboardPage.locator("#loadMoreProducts");
+  await sellerLoadMore.evaluate(button => {
+    window.__dbsLoadMoreClicks = 0;
+    button.addEventListener("click", () => window.__dbsLoadMoreClicks++, { once: true });
+  });
   const paginationBefore = await dashboardPage.evaluate(() => ({
     offset: productsOffset,
     loading: productsLoading,
     hasMore: productsHasMore,
-    failed: productsLoadFailed
+    failed: productsLoadFailed,
+    disabled: document.querySelector("#loadMoreProducts").disabled,
+    hidden: document.querySelector("#loadMoreProducts").hidden
   }));
   await sellerLoadMore.click();
   await dashboardPage.waitForFunction(() => !productsLoading, null, { timeout: 20000 });
@@ -271,7 +277,11 @@ try {
     hasMore: productsHasMore,
     failed: productsLoadFailed,
     count: document.querySelectorAll("#productList .product-item").length,
-    message: document.querySelector("#productMessage")?.textContent
+    message: document.querySelector("#productMessage")?.textContent,
+    disabled: document.querySelector("#loadMoreProducts").disabled,
+    hidden: document.querySelector("#loadMoreProducts").hidden,
+    buttonText: document.querySelector("#loadMoreProducts").textContent,
+    clicks: window.__dbsLoadMoreClicks
   }));
   assert.equal(paginationAfter.count, 100, `Seller page 2 failed. Before: ${JSON.stringify(paginationBefore)} After: ${JSON.stringify(paginationAfter)}`);
   await sellerLoadMore.click();
