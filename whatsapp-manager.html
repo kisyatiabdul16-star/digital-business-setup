@@ -191,11 +191,21 @@ function captureMetaSignupMessage(event){
     $("connectMetaWhatsApp").disabled=false;
     return;
   }
+  if(data.event==="ERROR"){
+    metaCancelled=true;
+    showMetaMessage("Meta imeripoti hitilafu ya onboarding: "+String(payload.error_message||payload.error_code||"unknown error")+
+      (payload.session_id?" · Session: "+String(payload.session_id):""));
+    $("connectMetaWhatsApp").disabled=false;
+    return;
+  }
   if(data.event==="FINISH"||data.event==="FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING"){
     metaSignupSession={
-      waba_id:String(payload.waba_id||payload.wabaId||""),
+      waba_id:String(payload.waba_id||payload.wabaId||
+        (Array.isArray(payload.messaging_account_ids)?payload.messaging_account_ids[0]:"")||""),
       phone_number_id:String(payload.phone_number_id||payload.phoneNumberId||""),
-      business_id:String(payload.business_id||payload.businessId||"")
+      business_id:String(payload.business_id||payload.businessId||""),
+      is_on_biz_app:payload.is_on_biz_app===true,
+      primary_waac_ids:Array.isArray(payload.primary_waac_ids)?payload.primary_waac_ids:[]
     };
     tryCompleteMetaSignup();
   }
@@ -261,7 +271,7 @@ async function startEmbeddedSignup(){
       config_id:metaConfig.configId,
       response_type:"code",
       override_default_response_type:true,
-      extras:{feature:"app_only_install",version:4,sessionInfoVersion:4}
+      extras:{version:"v5"}
     });
   }catch(error){
     $("connectMetaWhatsApp").disabled=false;
