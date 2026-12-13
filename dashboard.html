@@ -689,7 +689,7 @@ let productsLoadFailed = false;
 const PRODUCTS_PAGE_SIZE = 50;
 
 document.getElementById("loadMoreProducts").addEventListener("click", () => {
-  loadProducts(productsOffset > 0);
+  loadProducts(productsOffset === 0);
 });
 
 async function loadProducts(reset = true) {
