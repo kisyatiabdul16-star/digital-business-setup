@@ -1,4 +1,4 @@
-# Digital Business Setup (DBS)
+# Khan Digital (DBS)
 
 A lightweight, mobile-first storefront platform for small businesses. Sellers manage a simple online catalogue; customers browse products and submit orders through WhatsApp.
 
@@ -6,20 +6,20 @@ A lightweight, mobile-first storefront platform for small businesses. Sellers ma
 
 ## Product purpose
 
-DBS helps a business establish a shareable online catalogue without needing to build or maintain its own website. The product is designed around a practical workflow:
+Khan Digital helps a business establish a shareable online catalogue without needing to build or maintain its own website. The product is designed around a practical workflow:
 
 1. A seller creates an account and configures a shop.
 2. The seller adds products, prices, descriptions and optional images.
-3. DBS publishes a public shop link that can be shared with customers.
+3. Khan Digital publishes a public shop link that can be shared with customers.
 4. Customers browse the catalogue, add products to a cart and submit an order.
-5. DBS records the order in Supabase with a `DBS-` reference and opens WhatsApp with the order summary.
+5. Khan Digital records the order in Supabase with a `DBS-` reference and opens WhatsApp with the order summary.
 6. The seller reviews and updates the order from the dashboard.
 
 The interface supports Kiswahili and English. The initial market focus is Tanzania, with a lightweight web experience that can be opened from a phone.
 
 ## Multi-user SaaS model
 
-DBS is a shared multi-tenant application: each registered seller signs in with an individual Supabase Auth account, creates one shop, and manages only that shop's profile, products, images and orders. The database enforces one shop per owner account, and Row Level Security scopes seller data by `auth.uid()`. Anonymous visitors can read only active public shop/catalogue data and available products; order creation is routed through the rate-limited `public-order` Edge Function. A customer does not need a seller account to browse or place an order.
+Khan Digital is a shared multi-tenant application: each registered seller signs in with an individual Supabase Auth account, creates one shop, and manages only that shop's profile, products, images and orders. The database enforces one shop per owner account, and Row Level Security scopes seller data by `auth.uid()`. Anonymous visitors can read only active public shop/catalogue data and available products; order creation is routed through the rate-limited `public-order` Edge Function. A customer does not need a seller account to browse or place an order.
 
 The shop URL uses a readable name prefix plus a 64-bit random suffix to reduce slug collisions as more sellers register. A single seller account currently owns one shop; multiple branches or multiple shops per seller are not part of this release.
 
@@ -102,7 +102,7 @@ Before accepting the first paying business, complete these checks in the Supabas
 
 1. In **Authentication → Settings**, verify **Allow new users to sign up** is enabled. In **Authentication → Sign In / Providers → Email**, set the minimum password length to at least 8 and enable email confirmations. Enable **Prevent use of leaked passwords** if the project is on Pro or above; on Free, choose stronger character requirements instead because leaked-password protection is plan-gated.
 2. In **Authentication → URL Configuration**, allow `https://kisyatiabdul16-star.github.io/digital-business-setup/` as a redirect URL.
-3. Configure a custom SMTP provider and Auth CAPTCHA before promoting DBS broadly. Supabase's built-in email sender has a low default sending limit; custom SMTP is needed for dependable public onboarding at higher signup volume.
+3. Configure a custom SMTP provider and Auth CAPTCHA before promoting Khan Digital broadly. Supabase's built-in email sender has a low default sending limit; custom SMTP is needed for dependable public onboarding at higher signup volume.
 4. Complete real email registration, sign-in, password-recovery and password-update cycles with test mailboxes, then verify a newly registered seller can create a shop without seeing another seller's data.
 5. Sign in as a test seller and verify shop setup, product create/edit/availability/delete, image upload, and order status changes.
 6. Place one clearly identified test order from the public catalogue and verify that WhatsApp opens with the server-confirmed total, phone destination and `DBS-` order reference. Remove or mark the test record afterward.
