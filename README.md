@@ -1,2 +1,134 @@
-# digital-business-setup
-Digital Business Setup and WhatsApp Catalogue Platform
+# Digital Business Setup (DBS)
+
+A lightweight, mobile-first storefront platform for small businesses. Sellers manage a simple online catalogue; customers browse products and submit orders through WhatsApp.
+
+**Live site:** https://kisyatiabdul16-star.github.io/digital-business-setup/
+
+## Product purpose
+
+DBS helps a business establish a shareable online catalogue without needing to build or maintain its own website. The product is designed around a practical workflow:
+
+1. A seller creates an account and configures a shop.
+2. The seller adds products, prices, descriptions and optional images.
+3. DBS publishes a public shop link that can be shared with customers.
+4. Customers browse the catalogue, add products to a cart and submit an order.
+5. DBS records the order in Supabase and opens WhatsApp with the order summary.
+6. The seller reviews and updates the order from the dashboard.
+
+The interface supports Kiswahili and English. The initial market focus is Tanzania, with a lightweight web experience that can be opened from a phone.
+
+## Current application
+
+| Page | Purpose |
+| --- | --- |
+| `index.html` | Seller registration, sign-in and password recovery |
+| `dashboard.html` | Shop profile and product management |
+| `store.html?shop=<slug>` | Public customer catalogue, cart and WhatsApp checkout |
+| `orders.html` | Seller order management |
+
+Shared styles are in `assets/css/dbs-design.css`. Static quality checks are in `scripts/check_inline_js.py` and run through the GitHub Actions workflow in `.github/workflows/dbs-quality.yml`.
+
+## Technology
+
+- **Frontend:** HTML, CSS and vanilla JavaScript
+- **Authentication and database:** Supabase Auth and PostgreSQL
+- **Product images:** Supabase Storage
+- **Hosting:** GitHub Pages
+- **Order communication:** WhatsApp click-to-chat
+
+There is no frontend build step at present. The HTML pages load the Supabase JavaScript client from its CDN.
+
+## Supabase integration
+
+The frontend uses the Supabase project URL and a **publishable key**. A publishable key is intended for browser use when database permissions and Row Level Security (RLS) are correctly configured.
+
+The application currently relies on these database objects:
+
+- `shops`
+- `shop_categories`
+- `products`
+- `orders`
+- `order_items`
+- `public_shop_catalog` view
+- `create_public_order(...)` RPC
+- `seller_update_order_status(...)` RPC
+- `product-images` Storage bucket
+
+### Required security principles
+
+- Keep Row Level Security enabled on exposed tables.
+- Public visitors should read only active shop catalogue information and available products.
+- Sellers should access only their own shop data and orders.
+- Order creation must go through the database RPC, which validates products and calculates prices on the server.
+- Never place a Supabase `service_role` key or any other secret in frontend code, GitHub Pages, or this repository.
+- Storage write/delete policies must restrict sellers to their own shop folder.
+
+**Database migration tracking:** The live Supabase schema has been provisioned and tested during development, but the complete SQL migration history is not yet maintained in this repository. Treat this as an outstanding release-engineering task: export and review the actual database definitions before attempting to recreate the project in another Supabase environment. Do not infer a production schema from this README alone.
+
+## Local development
+
+Because this is a static site, the pages can be served with any local HTTP server. For example, from the repository root:
+
+```bash
+python -m http.server 8000
+```
+
+Then open:
+
+- http://localhost:8000/
+- http://localhost:8000/dashboard.html
+- http://localhost:8000/orders.html
+- http://localhost:8000/store.html?shop=<your-shop-slug>
+
+A local server is recommended over opening files directly, particularly for authentication redirects and browser security features.
+
+## Deployment
+
+The production site is hosted through GitHub Pages from this repository. Changes pushed to the configured publishing branch trigger the Pages workflow.
+
+After a change:
+1. Confirm the GitHub Actions quality workflow passes.
+2. Confirm the GitHub Pages build and deployment workflow succeeds.
+3. Verify the changed flow in a real browser and test its Supabase interactions.
+
+A successful static quality check or Pages deployment confirms neither full browser functionality nor live database behavior.
+
+## Automated quality checks
+
+The current GitHub Actions quality workflow checks the four application pages for:
+
+- Inline JavaScript syntax errors (using Node.js syntax checking)
+- Duplicate HTML IDs
+- Missing accessible names on form controls
+- Labels and `aria-labelledby` references to missing IDs
+- Images without `alt` attributes
+- New-tab links missing `noopener noreferrer`
+
+These are static checks. They do not replace browser end-to-end tests, accessibility testing with assistive technology, or direct Supabase policy/RPC tests.
+
+## Current MVP boundaries
+
+Included:
+- Seller authentication and password recovery
+- Shop profile setup
+- Product catalogue management and image uploads
+- Public catalogue and product search
+- Shopping cart and database-backed order creation
+- WhatsApp order handoff
+- Seller order review and status updates
+- Kiswahili and English interface
+
+Not currently part of the MVP:
+- Online card/mobile-money payment collection
+- Subscription billing
+- Inventory and stock reservation
+- Delivery tracking
+- Multi-user staff accounts
+- Native Android/iOS applications
+- WhatsApp Business API automation
+
+These features should be introduced only after the core catalogue and order workflow has been validated with real businesses.
+
+## Product direction
+
+The guiding principle is **simple for the seller and customer, reliable behind the scenes**. Prioritize fast loading, clear product information, secure ownership boundaries and a dependable order workflow before adding complex features.
