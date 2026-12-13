@@ -290,3 +290,14 @@ select public.whatsapp_inventory_reconciliation_snapshot(null);
 ```
 
 Pass a shop UUID to scope the snapshot to one shop. It compares each balance against the append-only movement ledger and checks tracked order/product reservation, cancellation release, and completion stock-commit movements. It returns anomaly counts and up to 50 examples without customer phone/name data. The function does not modify balances, orders, or movement history. Investigate discrepancies before any manual correction; never edit the append-only ledger.
+
+
+## Order exception and recovery queue
+
+Operators can inspect delivery and order exceptions with the service-role-only read endpoint:
+
+```sql
+select public.whatsapp_order_exception_queue(null);
+```
+
+Pass a shop UUID to scope the queue. It highlights failed or returned deliveries, pending/confirmed orders older than 30 minutes, confirmed orders missing delivery location after 15 minutes, and expired delivery-location sessions. Each candidate includes a safe suggested next action and order/payment/delivery context, but excludes customer phone numbers and names. This is an investigation queue only: it does not change order/payment status, retry a delivery, release or deduct stock, or contact a customer. Resolve each case through the existing authenticated merchant confirmation flow and verified payment/inventory lifecycles.
