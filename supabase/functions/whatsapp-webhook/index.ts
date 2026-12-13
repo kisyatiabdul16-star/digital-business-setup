@@ -78,6 +78,7 @@ const assistantPhoneNumberId = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID") || "";
 const senderHashSecret = Deno.env.get("WHATSAPP_SENDER_HASH_SECRET") || "";
 const graphVersion = Deno.env.get("META_GRAPH_API_VERSION") || Deno.env.get("WHATSAPP_GRAPH_API_VERSION") || "v27.0";
 const assistantDisplayNumber = Deno.env.get("WHATSAPP_ASSISTANT_DISPLAY_NUMBER") || "";
+const checkoutFlowId = Deno.env.get("WHATSAPP_CHECKOUT_FLOW_ID") || "";
 
 async function sendText(recipient: string, body: string): Promise<void> {
   if (!accessToken || !assistantPhoneNumberId || !/^v[0-9]+\.[0-9]+$/.test(graphVersion)) {
@@ -212,6 +213,55 @@ async function sendShopButtons(
     const detail = await response.text().catch(() => "");
     console.error("Merchant WhatsApp quick replies failed:", response.status, detail.slice(0, 400));
     throw new Error("merchant_whatsapp_buttons_send_failed");
+  }
+}
+
+async function sendShopCheckoutFlow(
+  phoneNumberId: string,
+  token: string,
+  recipient: string,
+  shopName: string,
+  flowToken: string,
+): Promise<void> {
+  if (!checkoutFlowId || !/^[0-9]{5,40}$/.test(phoneNumberId) || !/^[A-Za-z0-9_-]{8,256}$/.test(checkoutFlowId)) {
+    throw new Error("whatsapp_checkout_flow_not_configured");
+  }
+  const response = await fetch(
+    "https://graph.facebook.com/" + graphVersion + "/" + phoneNumberId + "/messages",
+    {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: recipient,
+        type: "interactive",
+        interactive: {
+          type: "flow",
+          body: { text: "Kamilisha taarifa za oda yako ya " + shopName + " hapa ndani ya WhatsApp." },
+          action: {
+            name: "flow",
+            parameters: {
+              flow_message_version: "3",
+              flow_token: flowToken,
+              flow_id: checkoutFlowId,
+              flow_cta: "Kamilisha oda",
+              flow_action: "navigate",
+              flow_action_payload: { screen: "CHECKOUT_DETAILS" },
+            },
+          },
+        },
+      }),
+      signal: AbortSignal.timeout(20000),
+    },
+  );
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    console.error("WhatsApp checkout Flow send failed:", response.status, detail.slice(0, 400));
+    throw new Error("merchant_whatsapp_checkout_flow_send_failed");
   }
 }
 
@@ -452,27 +502,119 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
 
   const eventType = String(message.type || "unknown");
   let responseText = "";
+  if (eventType === "interactive" && String(message.interactive?.type || "") === "nfm_reply") {
+    let submitted: any;
+    try {
+      submitted = JSON.parse(String(message.interactive?.nfm_reply?.response_json || ""));
+    } catch {
+      await sendShopText(phoneNumberId, connection.token, String(message.from),
+        "Majibu ya fomu hayakusomeka. Tafadhali fungua tena hatua ya kukamilisha oda.");
+      return;
+    }
+    const flowToken = String(submitted?.flow_token || "");
+    const customerName = String(submitted?.customer_name || "").trim();
+    const deliveryArea = String(submitted?.delivery_area || "").trim();
+    const deliveryAddress = String(submitted?.delivery_address || "").trim();
+    const deliveryNote = String(submitted?.delivery_note || "").trim();
+    const paymentPreference = String(submitted?.payment_preference || "");
+    if (!flowToken || customerName.length < 2 || customerName.length > 100 ||
+        deliveryArea.length < 2 || deliveryArea.length > 120 ||
+        deliveryAddress.length < 3 || deliveryAddress.length > 300 ||
+        deliveryNote.length > 150 ||
+        !["mobile_money_prompt", "cash_on_delivery"].includes(paymentPreference)) {
+      await sendShopText(phoneNumberId, connection.token, String(message.from),
+        "Taarifa za fomu hazijakamilika au si sahihi. Tafadhali wasilisha fomu tena.");
+      return;
+    }
+    const completed = await admin.rpc("whatsapp_complete_checkout_flow", {
+      p_phone_number_id: phoneNumberId,
+      p_sender_hash: senderHash,
+      p_flow_token: flowToken,
+      p_customer_name: customerName,
+      p_delivery_area: deliveryArea,
+      p_delivery_address: deliveryAddress,
+      p_delivery_note: deliveryNote || null,
+      p_payment_preference: paymentPreference,
+    });
+    if (completed.error) {
+      console.error("WhatsApp checkout Flow completion rejected:", completed.error.message);
+      await sendShopText(phoneNumberId, connection.token, String(message.from),
+        "Fomu hii imeisha muda wake, tayari imetumika au haihusiani na oda yako. Tafadhali omba duka likutumie hatua mpya ya checkout.");
+      return;
+    }
+    const checkout = Array.isArray(completed.data) ? completed.data[0] : completed.data;
+    await sendShopText(phoneNumberId, connection.token, String(message.from),
+      "TAARIFA ZA ODA ZIMEHIFADHIWA\nOda: " + String(checkout?.order_reference || "") +
+      "\nJina: " + customerName +
+      "\nEneo: " + deliveryArea +
+      "\nMalipo: " + (paymentPreference === "cash_on_delivery"
+        ? "Taslimu wakati wa kupokea"
+        : "Umechagua Mobile Money, lakini malipo ya simu bado hayajawezeshwa. Usitume fedha mpaka duka likupe njia rasmi.") +
+      "\n\nTuma eneo lako la ramani kwa kitufe kitakachofuata ili kurahisisha delivery.");
+    const locationSession = await admin.rpc("whatsapp_begin_order_delivery_location", {
+      p_shop_id: connection.shop_id,
+      p_order_id: String((await admin.rpc("whatsapp_customer_recent_orders", {
+        p_phone_number_id: phoneNumberId, p_customer_phone: String(message.from),
+      })).data?.[0]?.order_id || ""),
+      p_phone_number_id: phoneNumberId,
+      p_sender_hash: senderHash,
+    });
+    if (locationSession.error) {
+      console.warn("Post-checkout delivery location session was not opened:", locationSession.error.message);
+    } else {
+      try {
+        await sendShopLocationRequest(phoneNumberId, connection.token, String(message.from), connection.shop_name);
+      } catch (error) {
+        console.warn("Post-checkout location request failed:", String(error));
+      }
+    }
+    return;
+  }
+
   if (eventType === "order") {
     const orderResult = await createOrderFromWhatsApp(message, value, connection);
     await sendShopText(phoneNumberId, connection.token, String(message.from), orderResult.text);
     if (orderResult.orderId) {
-      const session = await admin.rpc("whatsapp_begin_order_delivery_location", {
-        p_shop_id: connection.shop_id,
-        p_order_id: orderResult.orderId,
-        p_phone_number_id: phoneNumberId,
-        p_sender_hash: senderHash,
-      });
-      if (session.error) {
-        console.error("WhatsApp delivery location session failed:", session.error.message);
-        await sendShopText(phoneNumberId, connection.token, String(message.from),
-          "Oda yako imehifadhiwa. Kwa sasa hatujaweza kufungua ombi la eneo; tafadhali wasiliana na duka kupitia mazungumzo haya ili kupanga delivery.");
-      } else {
-        try {
-          await sendShopLocationRequest(phoneNumberId, connection.token, String(message.from), connection.shop_name);
-        } catch (error) {
-          console.error("WhatsApp delivery location request could not be sent:", String(error));
+      let flowSent = false;
+      if (checkoutFlowId) {
+        const flowSession = await admin.rpc("whatsapp_create_checkout_flow_session", {
+          p_phone_number_id: phoneNumberId,
+          p_sender_hash: senderHash,
+          p_order_id: orderResult.orderId,
+        });
+        if (!flowSession.error) {
+          const flowData = Array.isArray(flowSession.data) ? flowSession.data[0] : flowSession.data;
+          if (flowData?.flow_token) {
+            try {
+              await sendShopCheckoutFlow(phoneNumberId, connection.token, String(message.from), connection.shop_name, String(flowData.flow_token));
+              flowSent = true;
+            } catch (error) {
+              console.error("WhatsApp checkout Flow could not be sent:", String(error));
+            }
+          }
+        } else {
+          console.error("WhatsApp checkout Flow session failed:", flowSession.error.message);
+        }
+      }
+      if (!flowSent) {
+        const locationSession = await admin.rpc("whatsapp_begin_order_delivery_location", {
+          p_shop_id: connection.shop_id,
+          p_order_id: orderResult.orderId,
+          p_phone_number_id: phoneNumberId,
+          p_sender_hash: senderHash,
+        });
+        if (locationSession.error) {
+          console.error("WhatsApp delivery location session failed:", locationSession.error.message);
           await sendShopText(phoneNumberId, connection.token, String(message.from),
-            "Oda yako imehifadhiwa. Ombi la kutuma eneo halijafanikiwa; tafadhali tuma ujumbe kwa duka ili kupanga delivery.");
+            "Oda yako imehifadhiwa. Kwa sasa hatujaweza kufungua ombi la eneo; tafadhali wasiliana na duka ili kupanga delivery.");
+        } else {
+          try {
+            await sendShopLocationRequest(phoneNumberId, connection.token, String(message.from), connection.shop_name);
+          } catch (error) {
+            console.error("WhatsApp delivery location request could not be sent:", String(error));
+            await sendShopText(phoneNumberId, connection.token, String(message.from),
+              "Oda yako imehifadhiwa. Ombi la kutuma eneo halijafanikiwa; tafadhali tuma ujumbe kwa duka ili kupanga delivery.");
+          }
         }
       }
     }
