@@ -13,7 +13,7 @@ assert.match(migration,/'purchase_order',v_po\.id/);
 assert.match(migration,/SECURITY DEFINER SET search_path=''/);
 assert.match(migration,/REVOKE ALL ON FUNCTION public\.whatsapp_receive_purchase_order/);
 assert.match(migration,/GRANT EXECUTE ON FUNCTION public\.whatsapp_receive_purchase_order.*TO service_role/);
-assert.ok(webhook.includes("PO\s+TUMA"));
+assert.ok(webhook.includes("PO\\s+TUMA"));
 assert.match(webhook,/whatsapp_submit_purchase_order/);
 assert.match(webhook,/whatsapp_receive_purchase_order/);
 assert.match(webhook,/PO POKEA rejea/);
