@@ -659,20 +659,31 @@ async function loadProducts() {
   if (!existingShop) return;
   productMessage.textContent = t("products_loading");
   try {
-  const { data, error } = await db
-    .from("products")
-    .select("*")
-    .eq("shop_id", existingShop.id)
-    .order("created_at", { ascending: false });
+  const pageSize = 500;
+  const data = [];
+  let offset = 0;
+  while (true) {
+    const { data: page, error } = await db
+      .from("products")
+      .select("*")
+      .eq("shop_id", existingShop.id)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(offset, offset + pageSize - 1);
 
-  if (error) {
-    productMessage.textContent = t("product_error") + error.message;
-    return;
+    if (error) {
+      productMessage.textContent = t("product_error") + error.message;
+      return;
+    }
+    const rows = page || [];
+    data.push(...rows);
+    offset += rows.length;
+    if (rows.length < pageSize) break;
   }
 
   productList.replaceChildren();
-  document.getElementById("productCount").textContent = String((data || []).length);
-  if (!data || data.length === 0) {
+  document.getElementById("productCount").textContent = String(data.length);
+  if (data.length === 0) {
     productMessage.textContent = t("products_empty");
     return;
   }
