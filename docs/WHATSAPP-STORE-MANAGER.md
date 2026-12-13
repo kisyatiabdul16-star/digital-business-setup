@@ -102,14 +102,18 @@ Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field
 
 ## What is not yet complete
 
-- No Meta App ID, App Secret or Embedded Signup Config ID has been configured in Supabase in this release. Therefore no real merchant has completed Embedded Signup through this page yet.
-- Meta Business Verification / Tech Provider review and App Review / Advanced Access are external approvals and cannot be completed by this code deployment.
-- No real WABA, business phone number, Commerce Catalog or Meta system-user token has been linked for end-to-end testing.
+- No Meta App ID, App Secret or Embedded Signup Config ID has been configured in Supabase. No real merchant has completed Embedded Signup through this page.
+- Meta Business Verification / Tech Provider review and App Review / Advanced Access are external approvals and cannot be completed by a code deployment.
+- There are currently zero active WABA connections. No real business phone number, Commerce Catalog or Meta system-user token is linked for end-to-end testing.
 - WhatsApp stock quantities, reservations, releases and stock movements are implemented; live WABA acceptance tests remain pending.
-- Native WhatsApp-first merchant registration/store creation is not yet complete; the existing dashboard-issued link code is a transitional dependency.
-- Customer credit ledger foundations are implemented for order-linked debt and merchant-recorded cash repayments. Automated mobile-money debt reconciliation, customer self-service statements, staff permission refinement and scheduled reports remain follow-up work.
+- Native WhatsApp-first merchant registration/store creation is not yet complete; the existing dashboard-issued link code remains a transitional dependency.
+- Customer credit statements, merchant debt ledger and seven-day reports are implemented in code; provider-verified mobile-money debt reconciliation remains pending.
+- Courier registration, merchant assignment, courier acceptance and courier status updates are implemented. Area and vehicle are recorded, but automatic courier matching/dispatch by geography is not yet implemented.
+- Customer delivery-stage lookup is implemented. Automatic customer push notifications outside the WhatsApp service window and live courier GPS tracking remain pending.
+- The payment lifecycle and strict provider-result verification foundation are implemented. AzamPay checkout remains deliberately disabled until the merchant account, sandbox/live credentials and authoritative callback/signature contract are supplied and tested. See [AzamPay developer resources](https://azampay.com/developers).
+- WhatsApp Flows have not yet been created/published for a WABA. The current customer path uses native WhatsApp catalog/cart messages and location sharing; an in-chat dynamic checkout Flow still requires Flow provisioning and endpoint encryption/key configuration.
 - This does not inject a shop into someone's private WhatsApp Chats simply because they saved a number. Customers find a shop by opening the business profile/catalogue or by initiating a chat, a shared store link or an allowed discovery surface.
-- Mobile-money collection, automated courier push notifications, live courier GPS tracking, subscriptions and broad marketing campaigns remain follow-up work; customer delivery-stage lookup is implemented.
+- Subscriptions, broad marketing campaigns and automatic multi-provider courier dispatch remain follow-up work.
 
 ## Acceptance tests before public launch
 
