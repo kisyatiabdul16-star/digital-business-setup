@@ -52,4 +52,4 @@ This checklist separates code that is already deployed from third-party onboardi
 
 ## Current verified boundary
 
-The application code and database foundations for catalog ordering, inventory, debt ledger, business reports, delivery fulfillment and courier WhatsApp commands are deployed. This does not mean live WhatsApp, Flows or payment-provider acceptance is complete: the project currently has zero active merchant WABA connections, and AzamPay credentials/callback specifications have not been supplied.
+The application code and database foundations for catalog ordering, inventory, debt ledger, business reports, delivery fulfillment, courier commands, staff invitations/revocation, shop profile changes, product availability, categories and WhatsApp product-photo upload are deployed. This does not mean live WhatsApp, Flows or payment-provider acceptance is complete: the project currently has zero active merchant WABA connections, and AzamPay credentials/callback specifications have not been supplied.
