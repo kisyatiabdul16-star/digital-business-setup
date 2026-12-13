@@ -68,6 +68,22 @@ button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#64748b}
   <h2>Unganisha namba ya biashara ya duka</h2>
   <p class="muted">Hii ndiyo namba ambayo wateja wataitumia kuwasiliana na duka lako, kuona katalogi ya WhatsApp na kutuma oda. Haibadilishi namba yako binafsi unayotumia kuwasiliana na Khan Digital Assistant.</p>
   <div id="metaStatus" class="status" role="status" aria-live="polite">Inakagua usanidi wa Meta...</div>
+  <div class="status" id="metaPreflight">
+    <h3 style="margin:0 0 8px">Kabla ya kujaribu kuunganisha</h3>
+    <ol style="margin:0;padding-left:22px">
+      <li><strong>Meta App:</strong> tengeneza/teua app ya aina Business na ongeza bidhaa ya WhatsApp.</li>
+      <li><strong>Facebook Login for Business:</strong> tengeneza configuration ya WhatsApp Embedded Signup v5 na nakili Configuration ID.</li>
+      <li><strong>Website domain:</strong> ruhusu <code>kisyatiabdul16-star.github.io</code> kwenye JavaScript SDK allowed domains; tumia HTTPS.</li>
+      <li><strong>Seva salama:</strong> weka App ID, App Secret na Configuration ID kwenye Supabase Edge Function Secrets pekee.</li>
+      <li><strong>Uidhinishaji:</strong> ukiwa App Mode = Development, akaunti ya kujaribu lazima iwe app role/tester au iwe na ruhusa inayofaa. Kwa wateja halisi, kamilisha Tech Provider onboarding, App Review na Advanced Access.</li>
+    </ol>
+    <div class="actions">
+      <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener noreferrer">Meta Developer Apps</a>
+      <a href="https://business.facebook.com/settings/" target="_blank" rel="noopener noreferrer">Meta Business Settings</a>
+      <a href="https://business.facebook.com/wa/manage/" target="_blank" rel="noopener noreferrer">WhatsApp Manager</a>
+    </div>
+    <p class="muted" style="margin-bottom:0">Usiweke App Secret, access token, PIN au OTP kwenye ukurasa huu, GitHub, au mazungumzo. Meta ndiyo inayopaswa kukuonyesha na kuthibitisha namba yako.</p>
+  </div>
   <div id="metaSetupHelp" hidden>
     <p class="muted">Meta App ID, Embedded Signup Config ID na App Secret vinahitajika kwenye upande wa seva. Ukurasa huu hautaonyesha wala kuhifadhi App Secret.</p>
   </div>
