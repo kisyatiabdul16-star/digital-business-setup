@@ -12,7 +12,7 @@ DBS helps a business establish a shareable online catalogue without needing to b
 2. The seller adds products, prices, descriptions and optional images.
 3. DBS publishes a public shop link that can be shared with customers.
 4. Customers browse the catalogue, add products to a cart and submit an order.
-5. DBS records the order in Supabase and opens WhatsApp with the order summary.
+5. DBS records the order in Supabase with a `DBS-` reference and opens WhatsApp with the order summary.
 6. The seller reviews and updates the order from the dashboard.
 
 The interface supports Kiswahili and English. The initial market focus is Tanzania, with a lightweight web experience that can be opened from a phone.
@@ -112,7 +112,7 @@ The current GitHub Actions quality workflow checks the four application pages fo
 - Images without `alt` attributes
 - New-tab links missing `noopener noreferrer`
 
-These are static checks. They do not replace browser end-to-end tests, accessibility testing with assistive technology, or direct Supabase policy/RPC tests.
+The Playwright browser smoke workflow additionally checks the live catalogue, cart quantity controls, client-side invalid-phone rejection, product search, language switching, unknown-shop handling, password recovery entry, password policy UI, and redirects from protected seller pages. It does not submit a real customer order or test authenticated seller changes. These checks do not replace accessibility testing with assistive technology or direct Supabase policy/RPC tests.
 
 ## Current MVP boundaries
 
@@ -120,7 +120,7 @@ Included:
 - Seller authentication and password recovery
 - Shop profile setup
 - Product catalogue management and image uploads
-- Public catalogue and product search
+- Public catalogue with 24-item pagination and product search
 - Shopping cart and database-backed order creation
 - WhatsApp order handoff
 - Seller order review and status updates
