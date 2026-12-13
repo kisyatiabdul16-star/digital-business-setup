@@ -77,6 +77,18 @@ The application currently relies on these database objects:
 - Configure Supabase Auth to require at least 8 password characters and enable leaked-password protection before public launch. The frontend now enforces 8 characters for new registrations and password resets while preserving sign-in for existing accounts; the current project advisor reports leaked-password protection is disabled, and the server-side settings still need to be changed in Supabase Dashboard.
 
 **Database migration tracking:** Incremental live hardening migrations are now recorded in Supabase, including public-catalog view security, least-privilege grants and query indexes. However, the complete baseline SQL migration history is not yet maintained in this repository. Treat this as an outstanding release-engineering task: export and review the actual database definitions before attempting to recreate the project in another Supabase environment. Do not infer a production schema from this README alone.
+## Manual release gates
+
+Before accepting the first paying business, complete these checks in the Supabase Dashboard and with a real test seller account:
+
+1. In **Authentication → Settings → Password Security**, set the minimum password length to 8 and enable leaked-password protection.
+2. In **Authentication → URL Configuration**, allow `https://kisyatiabdul16-star.github.io/digital-business-setup/` as a redirect URL.
+3. Complete one real email registration, sign-in, password-recovery and password-update cycle using a test mailbox.
+4. Sign in as a test seller and verify shop setup, product create/edit/availability/delete, image upload, and order status changes.
+5. Place one clearly identified test order from the public catalogue and verify that WhatsApp opens with the server-confirmed total, phone destination and `DBS-` order reference. Remove or mark the test record afterward.
+
+These are release gates, not features claimed as completed by the automated browser smoke test.
+
 
 ## Local development
 
