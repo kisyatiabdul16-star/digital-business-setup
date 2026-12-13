@@ -268,3 +268,14 @@ Official Meta resources:
 - The RPC does not change payment or order state, retry provider calls, or mark anything paid. Reconciliation is an audit signal; any correction must follow provider evidence and the existing verified-payment transition.
 - Execute it only from a trusted server-side service-role context. Never expose the RPC to browser clients, merchants, or customers. `select public.whatsapp_payment_reconciliation_snapshot(null);` is the all-shops operational check.
 - A stale pending intent is an investigation candidate, not proof that the customer did not pay. Check the provider's authoritative transaction status before any manual resolution.
+
+
+## Payment recovery queue
+
+Operations can inspect aged unpaid orders and failed or stale payment attempts through the service-role-only read endpoint:
+
+```sql
+select public.whatsapp_payment_recovery_queue(null);
+```
+
+Pass a shop UUID to scope the queue to one shop. The response is read-only, limited to 100 oldest candidates, and excludes customer phone numbers and names. It distinguishes stale intents, failed/cancelled attempts, and old unpaid orders without an intent. AzamPay candidates are flagged for provider-status verification only when credentials and provider access are available; manual payment candidates require review and must never be auto-verified. This queue does not retry charges, cancel orders, release inventory, or mark orders paid. Payment is marked paid only through the verified provider callback lifecycle.
