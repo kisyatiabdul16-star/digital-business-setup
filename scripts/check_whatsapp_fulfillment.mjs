@@ -1,0 +1,35 @@
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+
+const webhook = readFileSync("supabase/functions/whatsapp-webhook/index.ts", "utf8");
+const migration = readFileSync("supabase/migrations/20261213163836_whatsapp_delivery_fulfillment_engine.sql", "utf8");
+const docs = readFileSync("docs/WHATSAPP-STORE-MANAGER.md", "utf8");
+
+for (const token of [
+  "whatsapp_manager_prepare_fulfillment",
+  "whatsapp_manager_confirm_fulfillment",
+  "DELIVERY",
+  "preparing",
+  "ready_for_pickup",
+  "assigned",
+  "picked_up",
+  "in_transit",
+  "delivered",
+  "failed",
+  "returned",
+  "confirmationHash",
+]) assert.ok(webhook.includes(token), `Webhook missing delivery contract: ${token}`);
+
+for (const token of [
+  "private.whatsapp_order_fulfillments",
+  "private.whatsapp_fulfillment_events",
+  "enable row level security",
+  "append-only",
+  "revoke all on function public.whatsapp_manager_prepare_fulfillment",
+  "grant execute on function public.whatsapp_manager_confirm_fulfillment(text,text) to service_role",
+  "update_fulfillment",
+]) assert.ok(migration.toLowerCase().includes(token.toLowerCase()), `Migration missing security/lifecycle contract: ${token}`);
+
+assert.ok(docs.includes("## WhatsApp delivery and fulfillment"), "Delivery documentation missing");
+assert.ok(docs.includes("not_started → preparing"), "Delivery transition documentation missing");
+console.log("WhatsApp delivery fulfillment contract checks passed.");
