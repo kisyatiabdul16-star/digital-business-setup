@@ -111,7 +111,7 @@ const loadMessage=document.getElementById("productLoadMessage");
 if(productsHasMore&&term&&!filtered.length)loadMessage.textContent=t("searchLoaded");
 else if(!productsHasMore)loadMessage.textContent="";
 filtered.forEach(p=>{
-const card=document.createElement("article");card.className="product";
+const card=document.createElement("article");card.className="product";card.dataset.productId=p.id;
 if(p.image_url){const img=document.createElement("img");img.src=p.image_url;img.alt=p.name;img.loading="lazy";card.appendChild(img)}
 else{const placeholder=document.createElement("div");placeholder.className="no-image";placeholder.textContent="DBS";card.appendChild(placeholder)}
 const body=document.createElement("div");body.className="product-body";
