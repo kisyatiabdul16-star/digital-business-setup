@@ -99,11 +99,12 @@ The application currently relies on these database objects:
 
 Before accepting the first paying business, complete these checks in the Supabase Dashboard and with a real test seller account:
 
-1. In **Authentication → Sign In / Providers → Email**, set the minimum password length to at least 8. Enable **Prevent use of leaked passwords** if the project is on Pro or above; on Free, choose stronger character requirements instead because leaked-password protection is plan-gated.
+1. In **Authentication → Settings**, verify **Allow new users to sign up** is enabled. In **Authentication → Sign In / Providers → Email**, set the minimum password length to at least 8 and enable email confirmations. Enable **Prevent use of leaked passwords** if the project is on Pro or above; on Free, choose stronger character requirements instead because leaked-password protection is plan-gated.
 2. In **Authentication → URL Configuration**, allow `https://kisyatiabdul16-star.github.io/digital-business-setup/` as a redirect URL.
-3. Complete one real email registration, sign-in, password-recovery and password-update cycle using a test mailbox.
-4. Sign in as a test seller and verify shop setup, product create/edit/availability/delete, image upload, and order status changes.
-5. Place one clearly identified test order from the public catalogue and verify that WhatsApp opens with the server-confirmed total, phone destination and `DBS-` order reference. Remove or mark the test record afterward.
+3. Configure a custom SMTP provider and Auth CAPTCHA before promoting DBS broadly. Supabase's built-in email sender has a low default sending limit; custom SMTP is needed for dependable public onboarding at higher signup volume.
+4. Complete real email registration, sign-in, password-recovery and password-update cycles with test mailboxes, then verify a newly registered seller can create a shop without seeing another seller's data.
+5. Sign in as a test seller and verify shop setup, product create/edit/availability/delete, image upload, and order status changes.
+6. Place one clearly identified test order from the public catalogue and verify that WhatsApp opens with the server-confirmed total, phone destination and `DBS-` order reference. Remove or mark the test record afterward.
 
 These are release gates, not features claimed as completed by the automated browser smoke test.
 
