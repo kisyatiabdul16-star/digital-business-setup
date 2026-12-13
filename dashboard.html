@@ -918,7 +918,6 @@ productForm.addEventListener("submit", async event => {
     }
 
     const payload = {
-      shop_id: existingShop.id,
       name,
       description: description || null,
       price,
@@ -928,7 +927,7 @@ productForm.addEventListener("submit", async event => {
 
     const result = editingProduct
       ? await db.from("products").update(payload).eq("id", editingProduct.id).eq("shop_id", existingShop.id).select().single()
-      : await db.from("products").insert(payload).select().single();
+      : await db.from("products").insert({ ...payload, shop_id: existingShop.id }).select().single();
 
     if (result.error) throw result.error;
 
