@@ -279,3 +279,14 @@ select public.whatsapp_payment_recovery_queue(null);
 ```
 
 Pass a shop UUID to scope the queue to one shop. The response is read-only, limited to 100 oldest candidates, and excludes customer phone numbers and names. It distinguishes stale intents, failed/cancelled attempts, and old unpaid orders without an intent. AzamPay candidates are flagged for provider-status verification only when credentials and provider access are available; manual payment candidates require review and must never be auto-verified. This queue does not retry charges, cancel orders, release inventory, or mark orders paid. Payment is marked paid only through the verified provider callback lifecycle.
+
+
+## Inventory reconciliation
+
+Operators can inspect inventory balance and order-lifecycle consistency using the service-role-only, read-only snapshot:
+
+```sql
+select public.whatsapp_inventory_reconciliation_snapshot(null);
+```
+
+Pass a shop UUID to scope the snapshot to one shop. It compares each balance against the append-only movement ledger and checks tracked order/product reservation, cancellation release, and completion stock-commit movements. It returns anomaly counts and up to 50 examples without customer phone/name data. The function does not modify balances, orders, or movement history. Investigate discrepancies before any manual correction; never edit the append-only ledger.
