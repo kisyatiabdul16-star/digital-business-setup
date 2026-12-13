@@ -178,7 +178,7 @@ Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field
 - The shop owner can invite a manager or staff member from the central Khan Digital WhatsApp assistant using `ONGEZA MFANYAKAZI Jina | Simu | manager/staff`.
 - The invite is bound to the invited WhatsApp number using a keyed HMAC. The owner shares the one-time eight-digit code with that person; the invited person must send `JIUNGE CODE` to the official Khan Digital assistant from the exact invited number.
 - Invitations expire after 15 minutes, are single-use, and cannot be accepted from a different phone number.
-- `WAFANYAKAZI` lists the shop team with role, status and a non-reversible short identity hint. `ONDOA MFANYAKAZI Simu` revokes access. Only the shop owner can invite or revoke operators.
+- `WAFANYAKAZI` lists the shop team with role, status and a non-reversible short identity hint. `ONDOA MFANYAKAZI Simu` prepares a revocation that requires a one-time confirmation code before access is removed. Only the shop owner can invite or revoke operators.
 - Staff do not need to create a web account to receive WhatsApp operator access. Their operator record has no fabricated Supabase Auth user ID; audit records distinguish their sender hash and role.
 - Existing RPC role checks continue to restrict sensitive actions (pricing, order transitions, debt/financial entries and delivery assignment) to the roles explicitly allowed by each function.
 - The staff invitation flow is implemented in code and database. It still requires the central Khan Digital WhatsApp number and secrets to be active before a live acceptance test can be run.
