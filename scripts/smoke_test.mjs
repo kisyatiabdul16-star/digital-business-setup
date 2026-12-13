@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import AxeBuilder from "@axe-core/playwright";
 
 const baseUrl = "https://kisyatiabdul16-star.github.io/digital-business-setup";
 const shopSlug = process.env.DBS_SMOKE_SHOP_SLUG || "khan-test-store-36a2d1a6";
@@ -69,6 +70,16 @@ try {
   assert.equal((await page.locator("#cartTitle").innerText()).trim(), "Your cart");
   await page.locator("#search").fill(productName);
   assert((await products.count()) >= 1, "Catalogue search hid the matching product.");
+
+  const accessibility = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  assert.equal(
+    accessibility.violations.length,
+    0,
+    "Storefront accessibility violations: " +
+      JSON.stringify(accessibility.violations.map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.length })))
+  );
 
   // An unknown shop slug must show a clear not-found state without a JS error.
   await page.goto(`${baseUrl}/store.html?shop=dbs-smoke-shop-does-not-exist`, { waitUntil: "domcontentloaded" });
