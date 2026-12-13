@@ -564,7 +564,7 @@ async function sendManagerMenu(recipient: string): Promise<void> {
                 { id: "KM_CONFIRM_ORDER", title: "Thibitisha oda", description: "Kubali oda kwa kutumia rejea yake." },
                 { id: "KM_COMPLETE_ORDER", title: "Kamilisha oda", description: "Weka oda kuwa imekamilika." },
                 { id: "KM_CANCEL_ORDER", title: "Ghairi oda", description: "Ghairi oda kwa kutumia rejea yake." },
-                { id: "KM_HELP", title: "Msaada", description: "Pata mifano ya kutumia WhatsApp Manager." },
+                { id: "KM_CREDIT", title: "Deni & malipo", description: "Angalia madeni na sajili malipo ya taslimu." },
               ],
             }],
           },
@@ -679,6 +679,72 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     return "ODA ZA KARIBUNI\n" + orders.map((order: any) =>
       order.reference + " · " + statusText(order.status) + " · " + money(order.total, order.currency)
     ).join("\n");
+  }
+
+  if (/^DENI$/i.test(message)) {
+    const result = await admin.rpc("whatsapp_customer_credit_summary", { p_sender_hash: senderHash });
+    if (result.error) throw new Error("whatsapp_customer_credit_summary_failed");
+    const rows = Array.isArray(result.data) ? result.data : [];
+    if (rows.length === 0) return "Hakuna deni lililobaki kwa sasa.";
+    return "MADENI YA WATEJA\n" + rows.map((item: any, index: number) =>
+      String(index + 1) + ". " + item.customer_name + " — " + money(item.outstanding, item.currency)
+    ).join("\n");
+  }
+
+  const creditAddMatch = message.match(/^DENI\s+ONGEZA\s+(.{2,100}?)\s*\|\s*([+0-9() .-]{8,20})\s*\|\s*([A-Za-z0-9_-]{3,80})\s*\|\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)$/i);
+  if (creditAddMatch) {
+    if (!senderHashSecret) throw new Error("whatsapp_sender_hash_secret_missing");
+    const customerName = creditAddMatch[1].trim();
+    const customerPhone = creditAddMatch[2].trim();
+    const normalizedPhone = customerPhone.replace(/\D/g, "");
+    const amount = Number(creditAddMatch[4].replace(/,/g, ""));
+    if (!Number.isSafeInteger(amount) || amount <= 0 || normalizedPhone.length < 8 || normalizedPhone.length > 15) {
+      return "Taarifa za deni si sahihi. Mfano: DENI ONGEZA Asha | 255712345678 | KD-12345 | 20000";
+    }
+    const phoneHash = await hmac(senderHashSecret, "customer-credit:" + normalizedPhone);
+    const result = await admin.rpc("whatsapp_customer_credit_add", {
+      p_sender_hash: senderHash, p_customer_phone_hash: phoneHash, p_customer_phone: customerPhone,
+      p_customer_name: customerName, p_order_reference: creditAddMatch[3], p_amount: amount,
+      p_request_id: crypto.randomUUID(), p_note: "Mkopo wa oda " + creditAddMatch[3],
+    });
+    if (result.error) {
+      const detail = result.error.message || "";
+      if (detail.includes("Customer phone does not match")) return "Namba ya simu haifanani na namba iliyotumika kuweka oda hiyo.";
+      if (detail.includes("Paid order")) return "Oda hii tayari imelipwa; haiwezi kugeuzwa kuwa deni.";
+      if (detail.includes("Cancelled order")) return "Oda iliyoghairiwa haiwezi kuingizwa kwenye deni.";
+      if (detail.includes("Order not found")) return "Sijapata rejea hiyo ya oda kwenye duka lako.";
+      if (detail.includes("Credit exceeds")) return "Deni haliwezi kuzidi jumla ya oda.";
+      if (detail.includes("Permission denied")) return "Mmiliki au meneja pekee ndiye anayeweza kusajili deni.";
+      throw new Error("whatsapp_customer_credit_add_failed");
+    }
+    if (result.data?.duplicate) return "Deni la oda hii tayari limesajiliwa.";
+    return "DENI LIMEHIFADHIWA\nMteja: " + result.data.customer_name +
+      "\nRejea: " + result.data.order_reference +
+      "\nDeni lote: " + money(result.data.balance, result.data.currency);
+  }
+
+  const creditPaymentMatch = message.match(/^DENI\s+LIPA\s+([+0-9() .-]{8,20})\s*\|\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)$/i);
+  if (creditPaymentMatch) {
+    if (!senderHashSecret) throw new Error("whatsapp_sender_hash_secret_missing");
+    const normalizedPhone = creditPaymentMatch[1].replace(/\D/g, "");
+    const amount = Number(creditPaymentMatch[2].replace(/,/g, ""));
+    if (!Number.isSafeInteger(amount) || amount <= 0 || normalizedPhone.length < 8 || normalizedPhone.length > 15) {
+      return "Malipo si sahihi. Mfano: DENI LIPA 255712345678 | 5000";
+    }
+    const phoneHash = await hmac(senderHashSecret, "customer-credit:" + normalizedPhone);
+    const result = await admin.rpc("whatsapp_customer_credit_cash_payment", {
+      p_sender_hash: senderHash, p_customer_phone_hash: phoneHash, p_amount: amount,
+      p_request_id: crypto.randomUUID(), p_note: "Malipo ya taslimu yaliyothibitishwa na mfanyabiashara",
+    });
+    if (result.error) {
+      const detail = result.error.message || "";
+      if (detail.includes("Customer credit account not found")) return "Sijapata akaunti ya deni kwa namba hiyo.";
+      if (detail.includes("exceeds outstanding")) return "Malipo yanazidi deni lililobaki.";
+      if (detail.includes("Permission denied")) return "Mmiliki au meneja pekee ndiye anayeweza kusajili malipo.";
+      throw new Error("whatsapp_customer_credit_payment_failed");
+    }
+    if (result.data?.duplicate) return "Malipo haya tayari yamesajiliwa.";
+    return "MALIPO YA TASLIMU YAMESAJILIWA\nDeni lililobaki: " + money(result.data.balance, result.data.currency);
   }
 
   if (/^(STOCK|HIFADHI|STOCK YANGU)$/i.test(message)) {
@@ -1036,7 +1102,7 @@ Deno.serve(async (req: Request) => {
           KM_CONFIRM_ORDER:"Tuma: THIBITISHA ODA REJEA\nMfano: THIBITISHA ODA KD-12345",
           KM_COMPLETE_ORDER:"Tuma: KAMILISHA ODA REJEA\nMfano: KAMILISHA ODA KD-12345",
           KM_CANCEL_ORDER:"Tuma: GHAIRI ODA REJEA\nMfano: GHAIRI ODA KD-12345",
-          KM_HELP:"WhatsApp Manager\n• Muhtasari: angalia biashara na oda.\n• Bidhaa: tazama bidhaa zako.\n• Oda: angalia oda za karibuni.\n• Stock: tuma STOCK kuona kiasi kilichopo.\n• Weka stock: WEKA STOCK Jina | Kiasi.\n• Ongeza stock: ONGEZA STOCK Jina | Kiasi.\n• Punguza stock: PUNGUZA STOCK Jina | Kiasi.\n• Ongeza bidhaa: ONGEZA Jina | Bei.\n• Badili bei: BEI Jina | Bei mpya.\nMabadiliko yote nyeti yanahitaji uthibitisho wa mara moja unaoisha ndani ya dakika 5."
+          KM_CREDIT:"Deni na malipo ya wateja\n• Tuma DENI kuona madeni yaliyobaki.\n• DENI ONGEZA Jina | Simu | Rejea ya Oda | Kiasi huweka deni la oda isiyolipwa.\n• DENI LIPA Simu | Kiasi husajili fedha taslimu ulizopokea.\n• Malipo ya simu yanahitaji uthibitisho wa mtoa huduma.\n\nWhatsApp Manager\n• Muhtasari: angalia biashara na oda.\n• Bidhaa: tazama bidhaa zako.\n• Oda: angalia oda za karibuni.\n• Stock: tuma STOCK kuona kiasi kilichopo.\n• Weka stock: WEKA STOCK Jina | Kiasi.\n• Ongeza stock: ONGEZA STOCK Jina | Kiasi.\n• Punguza stock: PUNGUZA STOCK Jina | Kiasi.\n• Ongeza bidhaa: ONGEZA Jina | Bei.\n• Badili bei: BEI Jina | Bei mpya.\nMabadiliko yote nyeti yanahitaji uthibitisho wa mara moja unaoisha ndani ya dakika 5."
         };
         const managerCommands: Record<string,string> = {
           KM_SUMMARY:"MUHTASARI",
