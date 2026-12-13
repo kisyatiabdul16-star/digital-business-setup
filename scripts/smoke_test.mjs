@@ -62,6 +62,16 @@ try {
   const aboutHtml = await aboutResponse.text();
   assert(aboutHtml.includes("<title>Kuhusu Khan Digital | Khan Digital Tanzania</title>"),
     "About page title is missing or incorrect.");
+  assert(aboutHtml.includes('<link rel="canonical" href="' + baseUrl + '/about.html">'),
+    "About page canonical URL is missing or incorrect.");
+  assert(aboutHtml.includes('<meta property="og:url" content="' + baseUrl + '/about.html">'),
+    "About page Open Graph URL is missing or incorrect.");
+  assert(!aboutHtml.includes("kisyatiabd16-star.github.io"),
+    "About page contains an incorrect GitHub Pages owner URL.");
+  const aboutJsonLd = JSON.parse(aboutHtml.match(/<script type="application\\/ld\\+json">([\\s\\S]*?)<\\/script>/i)?.[1] || "null");
+  assert(aboutJsonLd, "About page structured data is invalid JSON.");
+  assert(aboutJsonLd["@graph"].some(item => item["@type"] === "WebPage" && item.url === baseUrl + "/about.html"),
+    "About page structured data URL is missing or incorrect.");
   assert(/<meta[^>]+name="description"/i.test(aboutHtml), "About page description is missing.");
   assert(aboutHtml.includes('"name": "Khan Developer"'), "About page does not identify Khan Developer.");
   assert(aboutHtml.includes('"@type": "WebPage"'), "About page WebPage structured data is missing.");
