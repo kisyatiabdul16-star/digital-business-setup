@@ -361,7 +361,7 @@ const translations = {
   }
 };
 
-let currentLanguage = localStorage.getItem("khan-language") || "sw";
+let currentLanguage = localStorage.getItem("dbs-language") || "sw";
 
 if (!translations[currentLanguage]) {
   currentLanguage = "sw";
@@ -405,7 +405,7 @@ document.getElementById("currency").addEventListener("change", updateProductPric
 
 document.getElementById("language").addEventListener("change", event => {
   currentLanguage = event.target.value;
-  localStorage.setItem("khan-language", currentLanguage);
+  localStorage.setItem("dbs-language", currentLanguage);
   applyLanguage();
 });
 
