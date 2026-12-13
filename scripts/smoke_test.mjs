@@ -257,9 +257,23 @@ try {
   assert.equal((await dashboardPage.locator("#productList .product-item").count()), 50);
   assert.equal((await dashboardPage.locator("#productCount").innerText()).trim(), "123");
   const sellerLoadMore = dashboardPage.locator("#loadMoreProducts");
+  const paginationBefore = await dashboardPage.evaluate(() => ({
+    offset: productsOffset,
+    loading: productsLoading,
+    hasMore: productsHasMore,
+    failed: productsLoadFailed
+  }));
   await sellerLoadMore.click();
-  await dashboardPage.locator("#productList .product-item").nth(99).waitFor({ state: "visible" });
-  assert.equal((await dashboardPage.locator("#productList .product-item").count()), 100);
+  await dashboardPage.waitForFunction(() => !productsLoading, { timeout: 20000 });
+  const paginationAfter = await dashboardPage.evaluate(() => ({
+    offset: productsOffset,
+    loading: productsLoading,
+    hasMore: productsHasMore,
+    failed: productsLoadFailed,
+    count: document.querySelectorAll("#productList .product-item").length,
+    message: document.querySelector("#productMessage")?.textContent
+  }));
+  assert.equal(paginationAfter.count, 100, `Seller page 2 failed. Before: ${JSON.stringify(paginationBefore)} After: ${JSON.stringify(paginationAfter)}`);
   await sellerLoadMore.click();
   await dashboardPage.locator("#productList .product-item").nth(122).waitFor({ state: "visible" });
   assert.equal((await dashboardPage.locator("#productList .product-item").count()), 123);
