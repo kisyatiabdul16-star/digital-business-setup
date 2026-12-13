@@ -183,3 +183,14 @@ Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field
 - Existing RPC role checks continue to restrict sensitive actions (pricing, order transitions, debt/financial entries and delivery assignment) to the roles explicitly allowed by each function.
 - The staff invitation flow is implemented in code and database. It still requires the central Khan Digital WhatsApp number and secrets to be active before a live acceptance test can be run.
 
+
+
+## WhatsApp shop profile management
+
+- Owners and managers can send `DUKA` to view the shop name, description, public WhatsApp number, address, currency and public store link.
+- They can propose profile changes using `BADILI DUKA JINA | thamani`, `BADILI DUKA MAELEZO | thamani`, `BADILI DUKA ANWANI | thamani`, or `BADILI DUKA SIMU | thamani`.
+- Currency changes use `BADILI DUKA SARAFU | TZS` or `USD` and are restricted to the owner because currency affects how future transactions are presented.
+- Every profile change requires a one-time confirmation code that expires after five minutes. The server validates field-specific limits and supported currencies before applying the change.
+- Existing order totals and currency snapshots are not rewritten when the shop profile changes. This only changes the shop's current profile and currency for future activity.
+- The shop's public slug is not automatically changed when its display name changes, preserving existing shared links.
+
