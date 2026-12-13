@@ -70,7 +70,7 @@ try {
   assert(legalNavigation.includes("./privacy.html") && legalNavigation.includes("./terms.html"),
     "Homepage must expose privacy and terms links, including on mobile layouts.");
 
-  for (const privatePath of ["/dashboard.html", "/orders.html"]) {
+  for (const privatePath of ["/login.html", "/dashboard.html", "/orders.html"]) {
     const privateResponse = await page.request.get(liveUrl(privatePath));
     assert(privateResponse.ok(), privatePath + " is not publicly reachable.");
     assert(/<meta[^>]+name=["']robots["'][^>]+content=["'][^"']*noindex/i.test(await privateResponse.text()),
@@ -323,7 +323,7 @@ try {
 
   // Protected seller pages must send unauthenticated visitors to sign-in.
   await page.goto(liveUrl("/dashboard.html"), { waitUntil: "domcontentloaded" });
-  await page.waitForURL(/index\.html/, { timeout: 15000 });
+  await page.waitForURL(/login\.html/, { timeout: 15000 });
   await page.goto(liveUrl("/orders.html"), { waitUntil: "domcontentloaded" });
   await page.waitForURL(/index\.html/, { timeout: 15000 });
 
