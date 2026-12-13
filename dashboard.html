@@ -221,7 +221,7 @@ const translations = {
     loaded: "Taarifa za duka lako zimepatikana.",
     saved: "Hongera! Taarifa za duka zimehifadhiwa.",
     required: "Jaza jina la duka na namba ya WhatsApp.",
-    invalid_whatsapp: "Weka namba halali ya WhatsApp yenye tarakimu 8 hadi 15, pamoja na msimbo wa nchi. Mfano: 2557XXXXXXXX.",
+    invalid_whatsapp: "Weka namba halali ya WhatsApp yenye tarakimu 9 hadi 15, pamoja na msimbo wa nchi. Mfano: 2557XXXXXXXX.",
     login_required: "Tafadhali ingia kwenye akaunti yako kwanza.",
     read_error: "Imeshindikana kusoma taarifa: ",
     save_error: "Hitilafu wakati wa kuhifadhi: ",
@@ -318,7 +318,7 @@ const translations = {
     loaded: "Your shop information has been loaded.",
     saved: "Congratulations! Your shop information has been saved.",
     required: "Enter your shop name and WhatsApp number.",
-    invalid_whatsapp: "Enter a valid WhatsApp number with 8 to 15 digits, including the country code. Example: 2557XXXXXXXX.",
+    invalid_whatsapp: "Enter a valid WhatsApp number with 9 to 15 digits, including the country code. Example: 2557XXXXXXXX.",
     login_required: "Please log in to your account first.",
     read_error: "Unable to load information: ",
     save_error: "Error while saving: ",
@@ -572,7 +572,7 @@ form.addEventListener("submit", async event => {
   const normalizedWhatsApp = whatsappDigits.length === 10 && whatsappDigits.startsWith("0")
     ? "255" + whatsappDigits.slice(1)
     : whatsappDigits;
-  if (normalizedWhatsApp.length < 8 || normalizedWhatsApp.length > 15 || normalizedWhatsApp.startsWith("0")) {
+  if (normalizedWhatsApp.length < 9 || normalizedWhatsApp.length > 15 || normalizedWhatsApp.startsWith("0")) {
     message.textContent = t("invalid_whatsapp");
     document.getElementById("whatsapp").focus();
     return;
