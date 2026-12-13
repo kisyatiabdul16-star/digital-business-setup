@@ -108,8 +108,7 @@ const term=(document.getElementById("search").value||"").toLowerCase();
 const filtered=products.filter(p=>(p.name+" "+(p.description||"")).toLowerCase().includes(term));
 document.getElementById("noProducts").hidden=filtered.length!==0||productsHasMore;
 const loadMessage=document.getElementById("productLoadMessage");
-if(productsHasMore&&term&&!filtered.length)loadMessage.textContent=t("searchLoaded");
-else if(!productsHasMore)loadMessage.textContent="";
+loadMessage.textContent=productsHasMore&&term&&!filtered.length?t("searchLoaded"):"";
 filtered.forEach(p=>{
 const card=document.createElement("article");card.className="product";card.dataset.productId=p.id;
 if(p.image_url){const img=document.createElement("img");img.src=p.image_url;img.alt=p.name;img.loading="lazy";card.appendChild(img)}
