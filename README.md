@@ -144,7 +144,7 @@ Server-only Edge Function secrets required for the Assistant are:
 - `WHATSAPP_VERIFY_TOKEN`
 - `WHATSAPP_APP_SECRET`
 - `WHATSAPP_SENDER_HASH_SECRET`
-- `WHATSAPP_GRAPH_API_VERSION`
+- `WHATSAPP_GRAPH_API_VERSION` (currently `v27.0`; re-check Meta docs when deploying)
 - Optional display value: `WHATSAPP_ASSISTANT_DISPLAY_NUMBER`
 
 Never place these values in GitHub files, frontend JavaScript or a chat message.
