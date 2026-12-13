@@ -69,6 +69,7 @@ The application currently relies on these database objects:
 - Order creation must go through the database RPC, which validates products and calculates prices on the server; new references use the `DBS-` prefix.
 - Checkout uses the WhatsApp destination and currency returned by the server for the saved order, and it fails closed if a retry identifier cannot be persisted in session storage.
 - `create_public_order(...)` is intentionally executable by `anon` because customers do not sign in. It must remain narrowly validated, idempotent, use a fixed empty `search_path`, and calculate totals from database prices. Do not expose other write RPCs to anonymous users.
+- The public order RPC is not yet protected by an application-level CAPTCHA or per-client rate limit. Add edge-level bot protection before broad public rollout; keep this visible as a launch risk for limited pilots.
 - `seller_update_order_status(...)` is authenticated-only and must verify that the caller owns the order's shop before changing status.
 - The public shop catalogue view uses `security_invoker`; anonymous access is limited by column grants and an active-shop RLS policy.
 - Seller write grants are column-scoped: owners cannot change shop ownership/status, product ownership, primary IDs, or creation timestamps through the Data API.
