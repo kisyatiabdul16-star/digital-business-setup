@@ -31,8 +31,13 @@ try {
   assert(seo.description.length >= 80, "Homepage meta description is missing or too short.");
   assert(/index,follow/i.test(seo.robots), "Homepage robots directive must allow indexing.");
   assert.equal(seo.canonical, baseUrl + "/", "Homepage canonical URL is incorrect.");
-  const appData = JSON.parse(seo.structuredData);
+  const structuredData = JSON.parse(seo.structuredData);
+  const graph = Array.isArray(structuredData["@graph"]) ? structuredData["@graph"] : [structuredData];
+  const appData = graph.find(item => item["@type"] === "SoftwareApplication");
+  assert(appData, "SoftwareApplication structured data is missing.");
   assert.equal(appData.name, "Khan Digital", "SoftwareApplication structured data has the wrong name.");
+  assert.equal(appData.developer?.name, "Khan Developer", "SoftwareApplication developer identity is missing.");
+  assert.equal(appData.creator?.name, "Khan Developer", "SoftwareApplication creator identity is missing.");
 
   const robotsResponse = await page.request.get(liveUrl("/robots.txt"));
   assert(robotsResponse.ok(), "robots.txt is not publicly reachable.");
