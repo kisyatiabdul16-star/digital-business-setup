@@ -109,7 +109,7 @@ Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field
 - Native WhatsApp-first merchant registration/store creation is not yet complete; the existing dashboard-issued link code is a transitional dependency.
 - Customer credit ledger foundations are implemented for order-linked debt and merchant-recorded cash repayments. Automated mobile-money debt reconciliation, customer self-service statements, staff permission refinement and scheduled reports remain follow-up work.
 - This does not inject a shop into someone's private WhatsApp Chats simply because they saved a number. Customers find a shop by opening the business profile/catalogue or by initiating a chat, a shared store link or an allowed discovery surface.
-- Mobile-money collection, delivery tracking, subscriptions and broad marketing campaigns are not part of this release.
+- Mobile-money collection, automated courier push notifications, live courier GPS tracking, subscriptions and broad marketing campaigns remain follow-up work; customer delivery-stage lookup is implemented.
 
 ## Acceptance tests before public launch
 
