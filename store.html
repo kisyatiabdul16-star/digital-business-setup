@@ -161,7 +161,7 @@ if(!name){msg.textContent=t("nameRequired");document.getElementById("customerNam
 if(!phone){msg.textContent=t("phoneRequired");document.getElementById("customerPhone").focus();return}
 const customerPhoneDigits=phone.replace(/\D/g,"");
 if(customerPhoneDigits.length<8||customerPhoneDigits.length>15){msg.textContent=t("invalidPhone");document.getElementById("customerPhone").focus();return}
-const wa=String(shop.phone_whatsapp||"").replace(/[^0-9]/g,"");
+const waDigits=String(shop.phone_whatsapp||"").replace(/[^0-9]/g,"");const wa=waDigits.length===10&&waDigits.startsWith("0")?"255"+waDigits.slice(1):waDigits;
 if(!wa){msg.textContent=t("missingWhatsApp");return}
 const button=document.getElementById("placeOrder");
 orderSubmitting=true;button.disabled=true;
