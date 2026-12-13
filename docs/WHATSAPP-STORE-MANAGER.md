@@ -215,3 +215,13 @@ Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field
 - If the upload or database confirmation fails, the webhook attempts to remove the uploaded object to avoid orphaned files.
 - The product photo workflow is code-deployed; live image acceptance testing still requires the central Khan Digital WABA credentials and a connected owner WhatsApp account.
 
+
+
+## WhatsApp product categories
+
+- Owners and managers can create a category with `ONGEZA KUNDI Jina` and list categories with `MAKUNDI`.
+- Products can be assigned to an existing category using `WEKA KUNDI Jina la bidhaa | Jina la kundi`. The change requires a one-time confirmation code.
+- Category names are unique within a shop regardless of letter case. Products and categories are always checked against the same shop, preventing cross-shop assignment.
+- Category assignment is reversible by assigning another category. Products and historical order snapshots are not deleted.
+- Catalogue sync is triggered after the confirmed category assignment.
+
