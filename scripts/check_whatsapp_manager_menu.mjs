@@ -26,7 +26,7 @@ assert.equal(ids.length, 10, "The manager list should contain exactly ten action
 assert.equal(new Set(ids).size, ids.length, "Manager menu row IDs must be unique.");
 for (const required of [
   "KM_SUMMARY", "KM_DELIVERY", "KM_ORDERS", "KM_ADD_PRODUCT",
-  "KM_CHANGE_PRICE", "KM_CONFIRM_ORDER", "KM_COMPLETE_ORDER",
+  "KM_STAFF", "KM_CONFIRM_ORDER", "KM_COMPLETE_ORDER",
   "KM_CANCEL_ORDER", "KM_STOCK", "KM_CREDIT",
 ]) {
   assert.ok(ids.includes(required), `Missing manager menu action: ${required}`);
