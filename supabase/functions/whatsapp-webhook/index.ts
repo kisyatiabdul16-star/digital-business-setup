@@ -646,12 +646,10 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "Invalid signature." }, 401);
   }
 
-  if (
-    !accessToken ||
-    !assistantPhoneNumberId ||
-    !/^v[0-9]+\.[0-9]+$/.test(graphVersion)
-  ) {
-    return jsonResponse({ error: "WhatsApp sender is not configured." }, 503);
+  // Merchant-owned WhatsApp numbers use their own Vault token.
+  // Central assistant credentials are required only when processing the assistant number.
+  if (!/^v[0-9]+\.[0-9]+$/.test(graphVersion)) {
+    return jsonResponse({ error: "WhatsApp Graph API version is not configured." }, 503);
   }
 
   let payload: any;
