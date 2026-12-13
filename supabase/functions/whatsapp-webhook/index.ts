@@ -78,7 +78,6 @@ const assistantPhoneNumberId = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID") || "";
 const senderHashSecret = Deno.env.get("WHATSAPP_SENDER_HASH_SECRET") || "";
 const graphVersion = Deno.env.get("META_GRAPH_API_VERSION") || Deno.env.get("WHATSAPP_GRAPH_API_VERSION") || "v27.0";
 const assistantDisplayNumber = Deno.env.get("WHATSAPP_ASSISTANT_DISPLAY_NUMBER") || "";
-const checkoutFlowId = Deno.env.get("WHATSAPP_CHECKOUT_FLOW_ID") || "";
 
 async function sendText(recipient: string, body: string): Promise<void> {
   if (!accessToken || !assistantPhoneNumberId || !/^v[0-9]+\.[0-9]+$/.test(graphVersion)) {
@@ -221,9 +220,10 @@ async function sendShopCheckoutFlow(
   token: string,
   recipient: string,
   shopName: string,
+  flowId: string,
   flowToken: string,
 ): Promise<void> {
-  if (!checkoutFlowId || !/^[0-9]{5,40}$/.test(phoneNumberId) || !/^[A-Za-z0-9_-]{8,256}$/.test(checkoutFlowId)) {
+  if (!flowId || !/^[0-9]{5,40}$/.test(phoneNumberId) || !/^[0-9]{5,40}$/.test(flowId)) {
     throw new Error("whatsapp_checkout_flow_not_configured");
   }
   const response = await fetch(
@@ -247,7 +247,7 @@ async function sendShopCheckoutFlow(
             parameters: {
               flow_message_version: "3",
               flow_token: flowToken,
-              flow_id: checkoutFlowId,
+              flow_id: flowId,
               flow_cta: "Kamilisha oda",
               flow_action: "navigate",
               flow_action_payload: { screen: "CHECKOUT_DETAILS" },
@@ -574,7 +574,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
     await sendShopText(phoneNumberId, connection.token, String(message.from), orderResult.text);
     if (orderResult.orderId) {
       let flowSent = false;
-      if (checkoutFlowId) {
+      if (connection.checkout_flow_id) {
         const flowSession = await admin.rpc("whatsapp_create_checkout_flow_session", {
           p_phone_number_id: phoneNumberId,
           p_sender_hash: senderHash,
@@ -584,7 +584,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
           const flowData = Array.isArray(flowSession.data) ? flowSession.data[0] : flowSession.data;
           if (flowData?.flow_token) {
             try {
-              await sendShopCheckoutFlow(phoneNumberId, connection.token, String(message.from), connection.shop_name, String(flowData.flow_token));
+              await sendShopCheckoutFlow(phoneNumberId, connection.token, String(message.from), connection.shop_name, String(connection.checkout_flow_id), String(flowData.flow_token));
               flowSent = true;
             } catch (error) {
               console.error("WhatsApp checkout Flow could not be sent:", String(error));
