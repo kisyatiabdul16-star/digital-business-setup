@@ -17,16 +17,18 @@ function reply(body: unknown, status = 200) {
 }
 
 function readSecretKey(): string {
+  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (legacy) return legacy;
   const raw = Deno.env.get("SUPABASE_SECRET_KEYS");
   if (raw) {
     try {
       const keys = JSON.parse(raw);
       if (keys.default) return keys.default;
     } catch {
-      // Use the platform-injected legacy server key only as a compatibility fallback.
+      // Use only a platform-injected server credential.
     }
   }
-  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  return "";
 }
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
