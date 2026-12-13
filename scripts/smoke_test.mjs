@@ -74,6 +74,27 @@ try {
   await page.goto(`${baseUrl}/store.html?shop=dbs-smoke-shop-does-not-exist`, { waitUntil: "domcontentloaded" });
   await page.locator("#notFound").waitFor({ state: "visible", timeout: 30000 });
 
+  // Mobile-first check: the live storefront must fit a narrow phone viewport.
+  const mobilePage = await context.newPage();
+  mobilePage.on("pageerror", error => pageErrors.push(error.message));
+  await mobilePage.setViewportSize({ width: 390, height: 844 });
+  await mobilePage.goto(
+    `${baseUrl}/store.html?shop=${encodeURIComponent(shopSlug)}`,
+    { waitUntil: "domcontentloaded" }
+  );
+  await mobilePage.locator("#storeContent").waitFor({ state: "visible", timeout: 60000 });
+  const mobileLayout = await mobilePage.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    document: document.documentElement.scrollWidth
+  }));
+  assert(
+    mobileLayout.document <= mobileLayout.viewport + 1,
+    `Mobile storefront overflows horizontally: ${JSON.stringify(mobileLayout)}`
+  );
+  await mobilePage.locator("#productGrid .product").first().locator("button").click();
+  await mobilePage.locator("#cartItems .cart-row").waitFor({ state: "visible" });
+  await mobilePage.close();
+
   // Authentication UI: verify bilingual recovery entry and password policy UX.
   await page.goto(`${baseUrl}/index.html`, { waitUntil: "domcontentloaded" });
   await page.locator("#authForm").waitFor({ state: "visible" });
@@ -91,7 +112,7 @@ try {
   await page.waitForURL(/index\.html/, { timeout: 15000 });
 
   assert.deepEqual(pageErrors, [], `Browser JavaScript errors: ${pageErrors.join("; ")}`);
-  console.log("PASS: storefront catalogue, cart quantity changes, invalid-phone rejection, search, language, unknown-shop handling, auth recovery, password UX, and seller-route protection.");
+  console.log("PASS: storefront catalogue, cart quantity changes, invalid-phone rejection, search, language, unknown-shop handling, 390px mobile layout, auth recovery, password UX, and seller-route protection.");
 } finally {
   await browser.close();
 }
