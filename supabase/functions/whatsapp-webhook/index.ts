@@ -215,6 +215,44 @@ async function sendShopButtons(
   }
 }
 
+async function sendShopLocationRequest(
+  phoneNumberId: string,
+  token: string,
+  recipient: string,
+  shopName: string,
+): Promise<void> {
+  const response = await fetch(
+    "https://graph.facebook.com/" + graphVersion + "/" + phoneNumberId + "/messages",
+    {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: recipient,
+        type: "interactive",
+        interactive: {
+          type: "location_request_message",
+          body: {
+            type: "text",
+            text: "Asante kwa kuagiza " + shopName + ". Gusa kitufe hapa chini utume eneo la kupokea bidhaa. Eneo lako litatumika kuratibu delivery ya oda hii.",
+          },
+          action: { name: "send_location" },
+        },
+      }),
+      signal: AbortSignal.timeout(20000),
+    },
+  );
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    console.error("WhatsApp delivery location request failed:", response.status, detail.slice(0, 400));
+    throw new Error("merchant_whatsapp_location_request_failed");
+  }
+}
+
 async function sendShopUnavailableMenu(
   phoneNumberId: string,
   token: string,
@@ -272,10 +310,14 @@ async function deterministicUuid(value: string): Promise<string> {
     hexValue.slice(16,20) + "-" + hexValue.slice(20);
 }
 
-async function createOrderFromWhatsApp(message: any, value: any, connection: any): Promise<string> {
+async function createOrderFromWhatsApp(
+  message: any,
+  value: any,
+  connection: any,
+): Promise<{ text: string; orderId?: string }> {
   const rawItems = message.order?.product_items;
   if (!Array.isArray(rawItems) || rawItems.length < 1 || rawItems.length > 100) {
-    return "Oda haikuwa na bidhaa zinazosomeka. Tafadhali fungua katalogi tena kisha jaribu kuagiza.";
+    return { text: "Oda haikuwa na bidhaa zinazosomeka. Tafadhali fungua katalogi tena kisha jaribu kuagiza." };
   }
 
   const quantities = new Map<string, number>();
@@ -283,18 +325,18 @@ async function createOrderFromWhatsApp(message: any, value: any, connection: any
     const productId = String(item.product_retailer_id || "");
     const quantity = Number(item.quantity);
     if (!/^[0-9a-f-]{36}$/i.test(productId) || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10000) {
-      return "Baadhi ya bidhaa au idadi ya oda si sahihi. Fungua katalogi ya duka tena.";
+      return { text: "Baadhi ya bidhaa au idadi ya oda si sahihi. Fungua katalogi ya duka tena." };
     }
     quantities.set(productId, (quantities.get(productId) || 0) + quantity);
   }
   const items = Array.from(quantities.entries()).map(([product_id, quantity]) => ({ product_id, quantity }));
   if (items.some((item) => item.quantity > 10000)) {
-    return "Idadi ya bidhaa kwenye oda imezidi kiwango kinachoruhusiwa.";
+    return { text: "Idadi ya bidhaa kwenye oda imezidi kiwango kinachoruhusiwa." };
   }
 
   const sender = String(message.from || "");
   if (!/^[0-9]{8,15}$/.test(sender)) {
-    return "Namba ya WhatsApp ya mteja haikuweza kuthibitishwa.";
+    return { text: "Namba ya WhatsApp ya mteja haikuweza kuthibitishwa." };
   }
   const contact = (value.contacts || []).find((item: any) => String(item.wa_id || "") === sender);
   const profileName = String(contact?.profile?.name || "WhatsApp Customer").trim().slice(0,100);
@@ -311,23 +353,27 @@ async function createOrderFromWhatsApp(message: any, value: any, connection: any
   if (error) {
     const detail = error.message || "";
     if (detail.includes("One or more products are unavailable")) {
-      return "Samahani, bidhaa moja au zaidi hazipatikani kwa sasa. Tafadhali tuma oda mpya baada ya kuangalia katalogi.";
+      return { text: "Samahani, bidhaa moja au zaidi hazipatikani kwa sasa. Tafadhali tuma oda mpya baada ya kuangalia katalogi." };
     }
     if (detail.includes("Invalid product or quantity") || detail.includes("Invalid order items")) {
-      return "Oda ina bidhaa au idadi isiyo sahihi. Tafadhali jaribu tena kupitia katalogi.";
+      return { text: "Oda ina bidhaa au idadi isiyo sahihi. Tafadhali jaribu tena kupitia katalogi." };
     }
     console.error("WhatsApp order save failed:", detail);
     throw new Error("whatsapp_order_save_failed");
   }
 
   const order = Array.isArray(data) ? data[0] : data;
-  if (!order?.order_reference) throw new Error("whatsapp_order_reference_missing");
-  return [
-    "Tumepokea oda yako kwa " + connection.shop_name + ".",
-    "Namba ya oda: " + order.order_reference,
-    "Jumla: " + money(order.total_amount, order.currency),
-    "Muuzaji atathibitisha upatikanaji na maelezo ya kukabidhi bidhaa.",
-  ].join("\n");
+  if (!order?.order_reference || !order?.order_id) throw new Error("whatsapp_order_reference_missing");
+  return {
+    orderId: String(order.order_id),
+    text: [
+      "Tumepokea oda yako kwa " + connection.shop_name + ".",
+      "Namba ya oda: " + order.order_reference,
+      "Jumla: " + money(order.total_amount, order.currency),
+      "Hatua inayofuata: tuma eneo la kupokea bidhaa kupitia kitufe cha WhatsApp nitakachokutumia.",
+      "Muuzaji atathibitisha upatikanaji na gharama/utaratibu wa delivery.",
+    ].join("\n"),
+  };
 }
 
 async function processShopCustomerMessage(message: any, value: any, phoneNumberId: string, senderHash: string): Promise<void> {
@@ -341,12 +387,67 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
   const eventType = String(message.type || "unknown");
   let responseText = "";
   if (eventType === "order") {
-    responseText = await createOrderFromWhatsApp(message, value, connection);
-    await sendShopText(phoneNumberId, connection.token, String(message.from), responseText);
+    const orderResult = await createOrderFromWhatsApp(message, value, connection);
+    await sendShopText(phoneNumberId, connection.token, String(message.from), orderResult.text);
+    if (orderResult.orderId) {
+      const session = await admin.rpc("whatsapp_begin_order_delivery_location", {
+        p_shop_id: connection.shop_id,
+        p_order_id: orderResult.orderId,
+        p_phone_number_id: phoneNumberId,
+        p_sender_hash: senderHash,
+      });
+      if (session.error) {
+        console.error("WhatsApp delivery location session failed:", session.error.message);
+        await sendShopText(phoneNumberId, connection.token, String(message.from),
+          "Oda yako imehifadhiwa. Kwa sasa hatujaweza kufungua ombi la eneo; tafadhali wasiliana na duka kupitia mazungumzo haya ili kupanga delivery.");
+      } else {
+        try {
+          await sendShopLocationRequest(phoneNumberId, connection.token, String(message.from), connection.shop_name);
+        } catch (error) {
+          console.error("WhatsApp delivery location request could not be sent:", String(error));
+          await sendShopText(phoneNumberId, connection.token, String(message.from),
+            "Oda yako imehifadhiwa. Ombi la kutuma eneo halijafanikiwa; tafadhali tuma ujumbe kwa duka ili kupanga delivery.");
+        }
+      }
+    }
     await sendShopButtons(phoneNumberId, connection.token, String(message.from), "Ungependa kuendelea na nini?", [
       { id: "KHAN_CATALOG", title: "Nunua tena" },
       { id: "KHAN_SHOP_HELP", title: "Pata msaada" },
     ]);
+    return;
+  }
+
+  if (eventType === "location") {
+    const latitude = Number(message.location?.latitude);
+    const longitude = Number(message.location?.longitude);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+        latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+      await sendShopText(phoneNumberId, connection.token, String(message.from),
+        "Eneo halikusomeka. Tafadhali gusa tena kitufe cha kutuma eneo.");
+      return;
+    }
+    const locationResult = await admin.rpc("whatsapp_complete_order_delivery_location", {
+      p_phone_number_id: phoneNumberId,
+      p_sender_hash: senderHash,
+      p_latitude: latitude,
+      p_longitude: longitude,
+      p_location_name: message.location?.name ? String(message.location.name).slice(0,200) : null,
+      p_location_address: message.location?.address ? String(message.location.address).slice(0,500) : null,
+    });
+    if (locationResult.error) {
+      const detail = locationResult.error.message || "";
+      if (detail.includes("No active delivery location request")) {
+        await sendShopText(phoneNumberId, connection.token, String(message.from),
+          "Sijaona ombi hai la eneo linalohusishwa na oda. Kama tayari umeagiza, tafadhali wasiliana na duka ili wakutumie ombi jipya la eneo.");
+        return;
+      }
+      console.error("WhatsApp delivery location save failed:", detail);
+      throw new Error("whatsapp_delivery_location_save_failed");
+    }
+    const locationOrder = Array.isArray(locationResult.data) ? locationResult.data[0] : locationResult.data;
+    await sendShopText(phoneNumberId, connection.token, String(message.from),
+      "Asante! Eneo lako limehifadhiwa kwa oda " + String(locationOrder?.order_reference || "") +
+      ". Duka litathibitisha delivery na gharama yake kabla ya kukamilisha makabidhiano.");
     return;
   }
 
@@ -741,7 +842,7 @@ Deno.serve(async (req: Request) => {
     const senderHash=await hmac(senderHashSecret,sender);
     const phoneNumberId=item.phoneNumberId;
     const isAssistantNumber=Boolean(assistantPhoneNumberId && phoneNumberId===assistantPhoneNumberId);
-    const messageType=["text","interactive","button","image","document","audio","video","order"].includes(message.type)
+    const messageType=["text","interactive","button","image","document","audio","video","order","location"].includes(message.type)
       ? message.type
       : "unknown";
 
