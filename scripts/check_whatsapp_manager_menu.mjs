@@ -15,6 +15,9 @@ assert.match(source, /whatsapp_manager_prepare_order_status/);
 assert.match(source, /whatsapp_inventory_set_stock/);
 assert.match(source, /whatsapp_inventory_adjust_stock/);
 assert.match(source, /whatsapp_inventory_products/);
+assert.match(source, /whatsapp_customer_credit_add/);
+assert.match(source, /whatsapp_customer_credit_cash_payment/);
+assert.match(source, /whatsapp_customer_credit_summary/);
 assert.match(source, /x-hub-signature-256/);
 assert.match(source, /whatsapp_record_webhook_event/);
 
@@ -24,7 +27,7 @@ assert.equal(new Set(ids).size, ids.length, "Manager menu row IDs must be unique
 for (const required of [
   "KM_SUMMARY", "KM_PRODUCTS", "KM_ORDERS", "KM_ADD_PRODUCT",
   "KM_CHANGE_PRICE", "KM_CONFIRM_ORDER", "KM_COMPLETE_ORDER",
-  "KM_CANCEL_ORDER", "KM_STOCK", "KM_HELP",
+  "KM_CANCEL_ORDER", "KM_STOCK", "KM_CREDIT",
 ]) {
   assert.ok(ids.includes(required), `Missing manager menu action: ${required}`);
 }
