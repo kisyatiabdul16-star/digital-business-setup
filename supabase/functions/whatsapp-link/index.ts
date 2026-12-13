@@ -52,9 +52,9 @@ function assistantConfiguration() {
       Deno.env.get("WHATSAPP_PHONE_NUMBER_ID") &&
       Deno.env.get("WHATSAPP_ACCESS_TOKEN") &&
       Deno.env.get("WHATSAPP_VERIFY_TOKEN") &&
-      Deno.env.get("WHATSAPP_APP_SECRET") &&
+      (Deno.env.get("META_APP_SECRET") || Deno.env.get("WHATSAPP_APP_SECRET")) &&
       Deno.env.get("WHATSAPP_SENDER_HASH_SECRET") &&
-      Deno.env.get("WHATSAPP_GRAPH_API_VERSION")
+      (Deno.env.get("META_GRAPH_API_VERSION") || Deno.env.get("WHATSAPP_GRAPH_API_VERSION"))
     ),
   };
 }

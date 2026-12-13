@@ -8,3 +8,9 @@ verify_jwt = true
 
 [functions.whatsapp-webhook]
 verify_jwt = false
+
+[functions.whatsapp-platform]
+verify_jwt = false
+
+[functions.whatsapp-catalog-sync]
+verify_jwt = false

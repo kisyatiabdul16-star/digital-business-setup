@@ -46,3 +46,45 @@ assert.equal(edge.status, 200, `Public-order CORS preflight returned ${edge.stat
 assert.equal(edge.headers.get("access-control-allow-origin"), "https://kisyatiabdul16-star.github.io",
   "Public-order CORS origin does not match the production storefront.");
 console.log("PASS public-order Edge Function CORS preflight");
+
+// WhatsApp Edge Functions must answer browser preflight requests for the exact
+// production origin while refusing unauthenticated commands.
+for (const slug of ["whatsapp-platform", "whatsapp-catalog-sync"]) {
+  const preflight = await fetch(`https://mrtfagryspzupulbutra.supabase.co/functions/v1/${slug}`, {
+    method: "OPTIONS",
+    headers: {
+      Origin: "https://kisyatiabd16-star.github.io",
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "apikey,authorization,content-type"
+    }
+  });
+  assert.equal(preflight.status, 200, `${slug} CORS preflight returned ${preflight.status}`);
+  assert.equal(
+    preflight.headers.get("access-control-allow-origin"),
+    "https://kisyatiabd16-star.github.io",
+    `${slug} CORS origin does not match the production site.`
+  );
+
+  const unauthenticated = await fetch(`https://mrtfagryspzupulbutra.supabase.co/functions/v1/${slug}`, {
+    method: "POST",
+    headers: {
+      Origin: "https://kisyatiabd16-star.github.io",
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ action: "status" })
+  });
+  assert.equal(
+    unauthenticated.status,
+    401,
+    `${slug} must reject unauthenticated requests (received ${unauthenticated.status}).`
+  );
+  console.log(`PASS ${slug} CORS preflight and unauthenticated-request rejection`);
+}
+
+// A webhook challenge with an incorrect token must never be accepted.
+const badWebhookChallenge = await fetch(
+  "https://mrtfagryspzupulbutra.supabase.co/functions/v1/whatsapp-webhook?hub.mode=subscribe&hub.verify_token=invalid-smoke-token&hub.challenge=smoke"
+);
+assert.equal(badWebhookChallenge.status, 403, "WhatsApp webhook accepted an invalid verification token.");
+console.log("PASS WhatsApp webhook rejects an invalid verification token");
+

@@ -1,89 +1,106 @@
-# Khan Digital WhatsApp Store Manager
+# Khan Digital WhatsApp Store Manager and Commerce Integration
 
-## What this first slice does
+## What is implemented in this engineering release
 
-- Authenticated seller can request a one-time 10-digit link code from
-  `whatsapp-manager.html`.
-- The seller sends `UNGANISHA <code>` to the official Khan Digital Assistant
-  WhatsApp number once the Meta sender and secrets are configured.
-- The signed webhook validates `X-Hub-Signature-256`, deduplicates provider
-  message IDs, HMAC-hashes sender identity and rate-limits sender commands.
-- Supported commands:
-  - `MENYU`
-  - `MUHTASARI`
-  - `BIDHAA`
-  - `ODA`
-  - `ONGEZA <jina la bidhaa> | <bei>`
-  - `BEI <jina la bidhaa> | <bei mpya>`
-  - `THIBITISHA ODA <rejea>`
-  - `KAMILISHA ODA <rejea>`
-  - `GHAIRI ODA <rejea>`
-  - `THIBITISHA <msimbo wa tarakimu 8>`
-  - `GHAIRI <msimbo wa tarakimu 8>`
-- Product creation, price changes and order-status transitions are confirmed
-  with a single-use code that expires after five minutes. Existing order
-  transition rules are enforced again at commit time. No arbitrary SQL or
-  free-form AI execution is accepted.
+### Merchant management through the central Khan Digital Assistant
+- A seller links a personal operator WhatsApp number using a hashed 10-digit one-time code generated from the authenticated seller dashboard.
+- Operator messages are mapped to one shop by a keyed HMAC of the WhatsApp sender ID.
+- Supported commands: `MENYU`, `MUHTASARI`, `BIDHAA`, `ODA`, `ONGEZA jina | bei`, `BEI jina | bei mpya`, `THIBITISHA ODA reference`, `KAMILISHA ODA reference`, `GHAIRI ODA reference`, `THIBITISHA code`, `GHAIRI code`.
+- Price changes, product creation and order-status changes require a one-time confirmation code that expires after five minutes.
+- Existing product and order tables and validation RPCs remain the only source of truth. The WhatsApp command router does not execute arbitrary SQL or AI-generated mutations.
 
-## Deployment prerequisites
+### Per-shop WhatsApp Business Platform onboarding
+- The seller dashboard has a separate Meta Embedded Signup panel for the customer-facing business number.
+- Embedded Signup is launched using Meta configuration ID and the current v5 session format (`extras: { version: "v5" }`).
+- The signup handler accepts the v5 `messaging_account_ids` session field and retains compatibility with legacy `waba_id` responses. It stores the WhatsApp Business app coexistence flag where provided.
+- The backend exchanges the short-lived signup code server-side, verifies the phone number belongs to the returned WABA, checks granted permissions, subscribes the Meta app to the WABA webhook and stores the per-shop access token in Supabase Vault.
+- A seller can select or attach an existing Commerce Catalog to the WABA. The business number and the seller's personal operator number are deliberately separate connections.
 
-Configure these as **Supabase Edge Function secrets**, never in Git:
+### Catalogue sync and customer ordering
+- The existing Khan Digital `products` table remains the source of truth.
+- Product insert, price/name/image/availability/category changes and deletion enqueue a durable private catalogue-sync job.
+- The worker uses the local product UUID as Meta `retailer_id`, converts decimal prices to Meta's integer minor units, and uses Meta's `allow_upsert` behavior for updates.
+- The worker processes a small batch concurrently, retries failed jobs with exponential backoff, and the claim RPC reclaims stale processing leases after ten minutes.
+- When a customer messages a connected shop number, the webhook can reply with a WhatsApp Catalog Message when the WABA catalogue is ready, otherwise it falls back to the public Khan Digital shop URL.
+- A WhatsApp catalogue `order` message is translated to the existing `create_public_order(...)` RPC. Prices and totals are recalculated from the Khan Digital database; the amount sent by WhatsApp is not trusted. The WhatsApp message ID creates a deterministic request ID to make retries idempotent.
 
-- `WHATSAPP_PHONE_NUMBER_ID`: Meta phone-number ID for the central Khan Digital Assistant.
-- `WHATSAPP_ACCESS_TOKEN`: server-side access token with the required WhatsApp permissions.
-- `WHATSAPP_VERIFY_TOKEN`: random webhook verification secret.
-- `WHATSAPP_APP_SECRET`: Meta application secret used to validate webhook signatures.
-- `WHATSAPP_SENDER_HASH_SECRET`: high-entropy private HMAC key for hashing sender IDs.
-- `WHATSAPP_GRAPH_API_VERSION`: set to `v27.0` for the current Meta Graph API documentation checked on 13 December 2026; verify the active version again when deploying because Meta versions change.
-- `WHATSAPP_ASSISTANT_DISPLAY_NUMBER`: optional formatted phone number shown in the seller UI.
+## Meta and Supabase setup required before a live merchant pilot
+
+The software and database endpoints are deployed, but **Meta credentials and access approval have not been configured in this project yet**. Do not call the integration live until the steps below have been completed.
+
+### Create the Meta app and Embedded Signup v5 configuration
+1. Create a Meta developer app for the Khan Digital business, add WhatsApp and Facebook Login for Business.
+2. Complete Meta Business Verification and the Tech Provider / app verification path applicable to onboarding other businesses.
+3. Create a Facebook Login for Business configuration whose login variation is WhatsApp Embedded Signup. Select WhatsApp Cloud API and WhatsApp Business App coexistence where available. For a new launch, choose the v5 session version; the browser launch sends `extras: { version: "v5" }`.
+4. Configure the allowed website domain `kisyatiabd16-star.github.io`, valid OAuth redirect/domain settings required by the Meta configuration, and the correct app roles for test merchants.
+5. Submit the app for Advanced Access / App Review for the permissions required by the approved solution. Core WhatsApp onboarding uses `whatsapp_business_management` and `whatsapp_business_messaging`. Catalogue connection and item sync additionally need `catalog_management`; request that access separately if it is not available in the Embedded Signup token.
+6. Save the app ID and Embedded Signup configuration ID. The app secret must remain server-side.
+
+Meta's Embedded Signup v5 session data can include `messaging_account_ids`, `is_on_biz_app` and `primary_waac_ids`; the integration accepts v5 and the prior `waba_id` field for compatibility. Recheck Meta's versions page when releasing because Embedded Signup changes independently of Graph API versions.
+
+### Supabase Edge Function secrets
+
+Set secrets in **Supabase Dashboard → Edge Functions → Secrets**. Never put these in GitHub, HTML, JavaScript or chat.
+
+**Meta platform app (needed for each merchant's signup):**
+- `META_APP_ID`
+- `META_APP_SECRET`
+- `META_EMBEDDED_SIGNUP_CONFIG_ID`
+- `META_GRAPH_API_VERSION` — currently set `v27.0`; recheck the Meta changelog before future deployments.
+
+**Central Khan Digital Assistant number (needed for owners who manage their shop by messaging Khan Digital):**
+- `WHATSAPP_PHONE_NUMBER_ID`
+- `WHATSAPP_ACCESS_TOKEN`
+- `WHATSAPP_VERIFY_TOKEN`
+- `WHATSAPP_SENDER_HASH_SECRET`
+- `WHATSAPP_ASSISTANT_DISPLAY_NUMBER` (optional display value)
+
+The same `META_APP_SECRET` validates Meta webhook signatures. The per-shop business access tokens exchanged during Embedded Signup are stored in Vault by the backend; do not copy them into frontend settings.
 
 Webhook callback URL:
 
 `https://mrtfagryspzupulbutra.supabase.co/functions/v1/whatsapp-webhook`
 
-Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field. Meta verification is served through GET and signatures are verified for POST requests.
+Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field, and use the verify token above. The webhook supports the central Assistant number and mapped customer-facing shop numbers.
 
-## Customer catalogue integration (next engineering slice)
+### Commerce Catalog preparation
+- Every shop needs a Commerce Catalog connected to its WABA.
+- If Embedded Signup returns one existing WABA catalogue, the integration can select it automatically. If more than one is returned, the seller chooses one. If none exists, create one in Meta Commerce Manager and attach its Catalog ID from the Khan Digital dashboard.
+- Only products with a valid public HTTPS image can be uploaded to Meta. The seller can upload a product image in the existing dashboard and the queue will retry.
+- Test at least one product create, update, unavailable/available change and delete on a Meta test catalog before enabling real stores.
 
-Meta's current Graph API documentation exposes the WABA `product_catalogs` edge. Reading it requires `whatsapp_business_management`, `whatsapp_business_messaging` and `catalog_management` permissions. WhatsApp catalog messages require products to be uploaded to a commerce catalogue already connected to the WABA. Product-item APIs support create and update operations, so the next slice will use the existing Khan Digital product IDs as retailer IDs and keep price, image, description and availability synchronized. No catalogue is considered connected or synchronized until a real WABA and Meta token pass an end-to-end test.
+## Security and operational safeguards
 
-## Security design
+- Private WhatsApp tables have RLS enabled and deny direct access to `anon`, `authenticated` and `service_role`. Narrow RPCs use `SECURITY DEFINER` with `search_path = ''` and service-role-only EXECUTE.
+- Seller link codes are stored as SHA-256 hashes and expire after ten minutes.
+- WhatsApp sender IDs are stored as keyed HMAC hashes, not raw numbers.
+- Webhook signatures use `X-Hub-Signature-256`; provider message IDs are deduplicated.
+- Catalogue sync jobs are private, idempotent and retried; stale processing jobs are reclaimed.
+- Per-shop Meta tokens are stored in Supabase Vault and removed when the seller disconnects the account.
+- Customer order payload prices are never trusted; the existing order function recalculates from Khan Digital products and enforces product availability and idempotency.
+- Outbound customer messages are limited to user-initiated conversations / the allowed service window unless Meta-approved templates and any required opt-in exist. Do not send unsolicited bulk marketing messages.
 
-- Private tables use RLS and deny direct access to `anon`, `authenticated` and
-  `service_role`; narrow SECURITY DEFINER RPCs are executable by `service_role` only.
-- Seller link codes are hashed in Postgres and expire after 10 minutes.
-- WhatsApp sender IDs are stored as keyed HMAC hashes, not raw phone numbers.
-- Webhook message IDs are deduplicated.
-- Commands are allowlisted; product creation, price edits and order status changes require explicit confirmation.
-- Command audit rows are append-only.
-- The Edge Function uses the server-side Supabase key; it is never shipped to the browser.
+## What is not yet complete
 
-## Current limits (do not market as complete yet)
-
-- A central Khan Digital Assistant number and Meta app are not yet configured here.
-- Meta Tech Provider / app permission review and business onboarding may take
-  longer than the 2–3 day code MVP window.
-- Embedded Signup for each shop's own number is not yet implemented.
-- Syncing the product database into each seller's WhatsApp catalogue is not yet
-  implemented.
-- Numeric stock quantities, editing product names/descriptions/images from
-  WhatsApp, mobile-money collection and subscription billing are outside this
-  first slice. Price edits and the existing order-status transitions are included.
-- A WhatsApp Business App number and the central Khan Digital Assistant number
-  serve different purposes; the merchant must not confuse them.
+- No Meta App ID, App Secret or Embedded Signup Config ID has been configured in Supabase in this release. Therefore no real merchant has completed Embedded Signup through this page yet.
+- Meta Business Verification / Tech Provider review and App Review / Advanced Access are external approvals and cannot be completed by this code deployment.
+- No real WABA, business phone number, Commerce Catalog or Meta system-user token has been linked for end-to-end testing.
+- Product stock quantity is not managed from WhatsApp; availability status is synced.
+- This does not inject a shop into someone's private WhatsApp Chats simply because they saved a number. Customers find a shop by opening the business profile/catalogue or by initiating a chat, a shared store link or an allowed discovery surface.
+- Mobile-money collection, delivery tracking, subscriptions and broad marketing campaigns are not part of this release.
 
 ## Acceptance tests before public launch
 
-1. Meta GET webhook challenge succeeds with the configured verify token.
-2. Invalid POST signature is rejected.
+1. Meta GET webhook challenge succeeds with the configured verification token.
+2. Invalid webhook signatures are rejected.
 3. Replayed provider message IDs are ignored.
-4. Unknown sender cannot read any shop information.
-5. A code links only one owner number, expires and cannot be reused.
-6. One linked sender sees only their own shop data.
-7. Summary, product and order commands show the correct shop-specific data.
-8. Add-product and price-change drafts do not write before confirmation.
-9. Order-status drafts do not mutate the order before confirmation.
-10. Wrong, expired and reused confirmation codes do not mutate data.
-11. A confirmed product appears in the same seller catalogue.
-12. Revoking the WhatsApp link removes subsequent access.
-13. Current privacy notice, Meta terms and Tanzanian legal obligations are reviewed.
+4. Unknown senders cannot read shop data.
+5. A seller links their operator number and can revoke it.
+6. A real merchant completes Embedded Signup v5, and only the selected WABA/phone is connected.
+7. The WABA webhook subscription is successful and a customer message maps to the correct shop.
+8. A Commerce Catalog is attached and the initial catalogue sync succeeds.
+9. A seller create/edit/delete/availability update appears correctly in the connected Meta catalog.
+10. A customer catalogue order arrives through the webhook and creates one Khan Digital order with a trusted recalculated total.
+11. Duplicate/retried order events do not create duplicate orders.
+12. Revoking the business connection removes its Vault access token and stops further sync.
+13. Privacy notice, Meta terms, message opt-in/out and Tanzanian legal obligations are reviewed.
