@@ -209,6 +209,13 @@ async function handle(req: Request) {
       ? new Date(Date.now() + Number(tokenData.expires_in) * 1000).toISOString()
       : null;
 
+    const prepared = await admin.rpc("whatsapp_meta_prepare_reconnect", {
+      p_owner_id: user.id,
+      p_waba_id: wabaId,
+      p_phone_number_id: phoneNumberId,
+    });
+    if (prepared.error) throw new Error("WHATSAPP_RECONNECT_PREPARE_FAILED");
+
     const { data: connection, error: saveError } = await admin.rpc("whatsapp_store_meta_connection", {
       p_owner_id: user.id,
       p_business_id: businessId,
