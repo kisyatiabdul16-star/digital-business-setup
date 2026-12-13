@@ -441,7 +441,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
           "Delivery " + update[2] + " imesasishwa: " + next + ".";
       }
     }
-    if (!courierReply && /^(COURIER|KAZI|KUBALI|NIMEPOKEA|NIMECHUKUA|NIKO\\s+NJIANI|NIMEFIKISHA|IMESHINDIKANA)\\b/i.test(incomingText)) {
+    if (!courierReply && /^(COURIER|KAZI|KUBALI|NIMEPOKEA|NIMECHUKUA|NIKO\s+NJIANI|NIMEFIKISHA|IMESHINDIKANA)\b/i.test(incomingText)) {
       courierReply = "HUDUMA ZA COURIER\\nKAZI — kuona kazi zako\\nKUBALI REJEA — kukubali kazi\\nNIMECHUKUA REJEA — kuchukua mzigo\\nNIKO NJIANI REJEA — kuanza safari\\nNIMEFIKISHA REJEA — kuthibitisha kufikisha\\nIMESHINDIKANA REJEA — kuripoti tatizo";
     }
     if (courierReply) {
