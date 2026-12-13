@@ -193,7 +193,7 @@ Not currently part of the MVP:
 - Delivery tracking
 - Multi-user staff accounts
 - Native Android/iOS applications
-- Full multi-merchant WhatsApp Business Platform onboarding and live catalogue synchronization (first engineering slice is in progress, not yet enabled for merchants)
+- Live multi-merchant WhatsApp Business Platform onboarding and catalogue synchronization (software implementation is committed and deployed; merchant launch is pending Meta Tech Provider verification, App Review, credentials and real WABA acceptance tests)
 
 These features should be introduced only after the core catalogue and order workflow has been validated with real businesses.
 
