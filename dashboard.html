@@ -103,11 +103,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
         <div class="section-heading"><div><span class="section-kicker" data-i18n="business_profile">BUSINESS PROFILE</span><h2 data-i18n="heading">Sanidi duka lako</h2><p class="subtitle" data-i18n="intro">Jaza taarifa za biashara yako ili tuanze kujenga duka lako la mtandaoni.</p></div><span class="section-symbol">▣</span></div>
         <form id="shopForm">
           <div class="form-grid">
-            <div class="field"><label data-i18n="shop_name">Jina la duka *</label><input id="shopName" required maxlength="100" data-i18n-placeholder="shop_name_placeholder" placeholder="Mfano: Khan Fashion"></div>
-            <div class="field"><label data-i18n="whatsapp">Namba ya WhatsApp *</label><input id="whatsapp" required maxlength="30" data-i18n-placeholder="whatsapp_placeholder" placeholder="Mfano: 2557XXXXXXXX"></div>
-            <div class="field field-wide"><label data-i18n="description">Maelezo ya duka</label><textarea id="description" maxlength="1000" data-i18n-placeholder="description_placeholder" placeholder="Eleza biashara yako..."></textarea></div>
-            <div class="field"><label data-i18n="address">Anwani ya duka</label><input id="address" maxlength="250" data-i18n-placeholder="address_placeholder" placeholder="Mfano: Kariakoo, Dar es Salaam"></div>
-            <div class="field"><label data-i18n="currency">Sarafu</label><select id="currency"><option value="TZS">TZS - Tanzanian Shilling</option><option value="USD">USD - US Dollar</option></select></div>
+            <div class="field"><label for="shopName" data-i18n="shop_name">Jina la duka *</label><input id="shopName" required maxlength="100" data-i18n-placeholder="shop_name_placeholder" placeholder="Mfano: Khan Fashion"></div>
+            <div class="field"><label for="whatsapp" data-i18n="whatsapp">Namba ya WhatsApp *</label><input id="whatsapp" required maxlength="30" data-i18n-placeholder="whatsapp_placeholder" placeholder="Mfano: 2557XXXXXXXX"></div>
+            <div class="field field-wide"><label for="description" data-i18n="description">Maelezo ya duka</label><textarea id="description" maxlength="1000" data-i18n-placeholder="description_placeholder" placeholder="Eleza biashara yako..."></textarea></div>
+            <div class="field"><label for="address" data-i18n="address">Anwani ya duka</label><input id="address" maxlength="250" data-i18n-placeholder="address_placeholder" placeholder="Mfano: Kariakoo, Dar es Salaam"></div>
+            <div class="field"><label for="currency" data-i18n="currency">Sarafu</label><select id="currency"><option value="TZS">TZS - Tanzanian Shilling</option><option value="USD">USD - US Dollar</option></select></div>
           </div>
           <div class="form-footer"><p id="message" role="status" aria-live="polite"></p><button id="saveButton" type="submit" data-i18n="save">Hifadhi taarifa za duka</button></div>
         </form>
@@ -134,10 +134,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
       <div class="product-workspace">
         <form id="productForm" class="product-form">
           <h3 data-i18n="product_form_title">Taarifa za bidhaa</h3>
-          <div class="field"><label data-i18n="product_name">Jina la bidhaa *</label><input id="productName" required maxlength="150" data-i18n-placeholder="product_name_placeholder" placeholder="Mfano: Shati la kitenge"></div>
-          <div class="field"><label data-i18n="product_description">Maelezo ya bidhaa</label><textarea id="productDescription" maxlength="2000" data-i18n-placeholder="product_description_placeholder" placeholder="Maelezo mafupi ya bidhaa..."></textarea></div>
-          <div class="field"><label id="productPriceLabel" data-i18n="product_price">Bei (TZS) *</label><input id="productPrice" type="number" min="0.01" step="0.01" required></div>
-          <div class="field"><label data-i18n="product_image">Picha ya bidhaa (hiari, hadi 5 MB)</label><input id="productImage" type="file" accept="image/jpeg,image/png,image/webp"></div>
+          <div class="field"><label for="productName" data-i18n="product_name">Jina la bidhaa *</label><input id="productName" required maxlength="150" data-i18n-placeholder="product_name_placeholder" placeholder="Mfano: Shati la kitenge"></div>
+          <div class="field"><label for="productDescription" data-i18n="product_description">Maelezo ya bidhaa</label><textarea id="productDescription" maxlength="2000" data-i18n-placeholder="product_description_placeholder" placeholder="Maelezo mafupi ya bidhaa..."></textarea></div>
+          <div class="field"><label for="productPrice" id="productPriceLabel" data-i18n="product_price">Bei (TZS) *</label><input id="productPrice" type="number" min="0.01" step="0.01" required></div>
+          <div class="field"><label for="productImage" data-i18n="product_image">Picha ya bidhaa (hiari, hadi 5 MB)</label><input id="productImage" type="file" accept="image/jpeg,image/png,image/webp"></div>
           <div class="product-form-actions"><button id="productSaveButton" type="submit" data-i18n="product_add">Ongeza bidhaa</button><button id="cancelEdit" type="button" hidden class="button-secondary" data-i18n="cancel">Ghairi</button></div>
           <p id="productMessage" role="status" aria-live="polite"></p>
         </form>
