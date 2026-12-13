@@ -569,7 +569,10 @@ form.addEventListener("submit", async event => {
   }
 
   const whatsappDigits = whatsapp.replace(/\D/g, "");
-  if (whatsappDigits.length < 8 || whatsappDigits.length > 15) {
+  const normalizedWhatsApp = whatsappDigits.length === 10 && whatsappDigits.startsWith("0")
+    ? "255" + whatsappDigits.slice(1)
+    : whatsappDigits;
+  if (normalizedWhatsApp.length < 8 || normalizedWhatsApp.length > 15 || normalizedWhatsApp.startsWith("0")) {
     message.textContent = t("invalid_whatsapp");
     document.getElementById("whatsapp").focus();
     return;
@@ -580,7 +583,7 @@ form.addEventListener("submit", async event => {
 
   const payload = {
     shop_name: shopName,
-    phone_whatsapp: whatsapp,
+    phone_whatsapp: normalizedWhatsApp,
     description: document.getElementById("description").value.trim() || null,
     address: document.getElementById("address").value.trim() || null,
     currency: document.getElementById("currency").value,
