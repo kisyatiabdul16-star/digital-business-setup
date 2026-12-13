@@ -28,9 +28,9 @@ async function assertAccessible(currentPage, label) {
 
 try {
   // Google discovery basics: verify the deployed homepage metadata, robots policy and sitemap.
-  const homeResponse = await page.goto(liveUrl("/index.html"), { waitUntil: "domcontentloaded" });
+  const homeResponse = await page.goto(liveUrl("/"), { waitUntil: "domcontentloaded" });
   assert(homeResponse?.ok(), "Homepage HTTP response was not successful.");
-  await assertAccessible(page, "Homepage/authentication page");
+  await assertAccessible(page, "Public homepage");
   const seo = await page.evaluate(() => {
     const structured = document.querySelector('script[type="application/ld+json"]');
     return {
@@ -311,8 +311,9 @@ try {
   await storageFailurePage.close();
 
   // Authentication UI: verify bilingual recovery entry and password policy UX.
-  await page.goto(liveUrl("/index.html"), { waitUntil: "domcontentloaded" });
+  await page.goto(liveUrl("/login.html"), { waitUntil: "domcontentloaded" });
   await page.locator("#authForm").waitFor({ state: "visible" });
+  await assertAccessible(page, "Seller login and registration page");
   assert.equal(await page.locator("#password").evaluate(input => input.minLength), 6);
   await page.locator("#switchBtn").click();
   assert.equal(await page.locator("#password").evaluate(input => input.minLength), 8);
