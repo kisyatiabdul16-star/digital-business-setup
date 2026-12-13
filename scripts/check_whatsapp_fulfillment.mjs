@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 const webhook = readFileSync("supabase/functions/whatsapp-webhook/index.ts", "utf8");
 const migration = readFileSync("supabase/migrations/20261213163836_whatsapp_delivery_fulfillment_engine.sql", "utf8");
+const trackingMigration = readFileSync("supabase/migrations/20261213164157_whatsapp_customer_delivery_tracking.sql", "utf8");
 const docs = readFileSync("docs/WHATSAPP-STORE-MANAGER.md", "utf8");
 
 for (const token of [
@@ -31,7 +32,7 @@ for (const token of [
   "update_fulfillment",
 ]) assert.ok(migration.toLowerCase().includes(token.toLowerCase()), `Migration missing security/lifecycle contract: ${token}`);
 
-assert.ok(migration.includes("whatsapp_customer_delivery_tracking"), "Customer delivery tracking RPC missing");
+assert.ok(trackingMigration.includes("whatsapp_customer_delivery_tracking"), "Customer delivery tracking RPC missing");
 assert.ok(docs.includes("## WhatsApp delivery and fulfillment"), "Delivery documentation missing");
 assert.ok(docs.includes("not_started → preparing"), "Delivery transition documentation missing");
 console.log("WhatsApp delivery fulfillment contract checks passed.");
