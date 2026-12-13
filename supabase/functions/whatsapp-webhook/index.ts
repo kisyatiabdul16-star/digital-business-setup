@@ -1190,6 +1190,47 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "Hii bado si oda iliyotumwa kwa supplier na haijabadilisha stock."].join("\\n");
   }
 
+  if (/^PO\\s+TUMA\\s+([A-Z0-9-]{3,40})$/i.test(message)) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kutuma purchase order kunaruhusiwa kwa mmiliki au meneja pekee.";
+    const ref=message.match(/^PO\\s+TUMA\\s+([A-Z0-9-]{3,40})$/i)![1];
+    const result=await admin.rpc("whatsapp_submit_purchase_order",{p_shop_id:operator.shop_id,p_order_reference:ref,p_actor_user_id:operator.user_id || null});
+    if(result.error) {
+      if((result.error.message||"").includes("Only draft")) return "Oda hii tayari imeshatumwa au imepokelewa. Angalia MANUNUZI.";
+      return "Oda haijabadilishwa kuwa imetumwa. Hakiki rejea yake.";
+    }
+    return "PURCHASE ORDER IMETHIBITISHWA KUWA IMETUMWA ✓\\nRejea: "+result.data.reference+"\\nSasa bidhaa zikifika tumia: PO POKEA "+result.data.reference+" | jina la bidhaa | kiasi | location. Tumia amri hii tu baada ya kuituma kweli kwa supplier.";
+  }
+
+  if (/^LOCATIONS$/i.test(message)) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Orodha ya locations inapatikana kwa mmiliki au meneja pekee.";
+    const snapshot=await admin.rpc("whatsapp_purchase_order_snapshot",{p_shop_id:operator.shop_id});
+    if(snapshot.error) throw new Error("purchase_location_snapshot_failed");
+    const locations=Array.isArray(snapshot.data?.locations)?snapshot.data.locations:[];
+    return locations.length ? "LOCATIONS ZA STOCK\\n"+locations.map((name:string,i:number)=>(i+1)+". "+name).join("\\n") : "Hakuna location hai ya stock. Tengeneza location kupitia mfumo wa inventory kwanza.";
+  }
+
+  const receiveMatch=message.match(/^PO\\s+POKEA\\s+([A-Z0-9-]{3,40})\\s*\\|\\s*(.{1,160}?)\\s*\\|\\s*([0-9]{1,10})\\s*\\|\\s*(.{1,120})$/i);
+  if(receiveMatch) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kupokea bidhaa kunaruhusiwa kwa mmiliki au meneja pekee.";
+    const result=await admin.rpc("whatsapp_receive_purchase_order",{
+      p_shop_id:operator.shop_id,p_order_reference:receiveMatch[1].toUpperCase(),p_product_name:receiveMatch[2].trim(),
+      p_quantity:Number(receiveMatch[3]),p_location_name:receiveMatch[4].trim(),p_request_id:crypto.randomUUID(),
+      p_actor_user_id:operator.user_id || null,
+    });
+    if(result.error) {
+      const detail=result.error.message || "";
+      if(detail.includes("exceeds outstanding")) return "Kiasi kimezidi kilichobaki kwenye purchase order. Angalia MANUNUZI.";
+      if(detail.includes("must be submitted")) return "Kwanza thibitisha kuwa oda imetumwa kwa supplier: PO TUMA "+receiveMatch[1];
+      if(detail.includes("location not found")) return "Location haipo au haijawashnayn. Tuma LOCATIONS kuona majina sahihi.";
+      if(detail.includes("Product not found")) return "Bidhaa hiyo haipo ndani ya purchase order uliyoitaja.";
+      return "Bidhaa haijapokelewa. Hakiki rejea, kiasi na location kisha jaribu tena.";
+    }
+    return ["GOODS RECEIPT IMEFANIKIWA ✓","Rejea ya manunuzi: "+result.data.reference,"Bidhaa: "+result.data.product,
+      "Imepokelewa sasa: "+result.data.quantity_received_now,"Jumla iliyopokelewa: "+result.data.quantity_received_total+"/"+result.data.quantity_ordered,
+      "Iliyobaki: "+result.data.remaining,"Location: "+result.data.location,"Stock iliyopo: "+result.data.on_hand,
+      "Hali ya manunuzi: "+result.data.status.toUpperCase(),"Inventory ledger imeandikwa."].join("\\n");
+  }
+
   if (/^(MANUNUZI|PURCHASE ORDERS)$/i.test(message)) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Taarifa za manunuzi zinapatikana kwa mmiliki au meneja pekee.";
     const snapshot=await admin.rpc("whatsapp_purchase_order_snapshot",{p_shop_id:operator.shop_id});
@@ -1209,7 +1250,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "SUPPLIER ONGEZA jina | simu | maelezo — sajili supplier",
       "SUPPLIERS — orodha ya suppliers",
       "PO ANZA supplier | bidhaa | kiasi | gharama ya kipande — tengeneza draft",
-      "MANUNUZI — angalia purchase orders",
+      "MANUNUZI — angalia purchase orders",\n      "PO TUMA rejea — thibitisha kuwa umetuma oda kwa supplier",\n      "LOCATIONS — angalia maeneo ya stock",\n      "PO POKEA rejea | bidhaa | kiasi | location — pokea bidhaa zilizofika",
       "BIDHAA — bidhaa 10 za karibuni",
       "MAKUNDI — angalia makundi ya bidhaa",
       "ONGEZA KUNDI jina — tengeneza kundi",
