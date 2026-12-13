@@ -23,6 +23,22 @@ try {
   const shopName = (await page.locator("#shopName").innerText()).trim();
   assert(shopName.length > 0, "Public shop name is empty.");
 
+  // Verify the deployed guest-order Edge Function is reachable from the storefront origin.
+  const edgeHealth = await page.evaluate(async () => {
+    const response = await fetch("https://mrtfagryspzupulbutra.supabase.co/functions/v1/public-order", {
+      method: "POST",
+      headers: {
+        "apikey": "sb_publishable_K8BBuF6ZJgqDpha-ItDSOg_L13kax0b",
+        "Authorization": "Bearer sb_publishable_K8BBuF6ZJgqDpha-ItDSOg_L13kax0b",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({})
+    });
+    return { status: response.status, body: await response.json() };
+  });
+  assert.equal(edgeHealth.status, 400, "Public order Edge Function did not return the expected validation response.");
+  assert.match(edgeHealth.body.error || "", /identifiers/i, "Public order Edge Function returned an unexpected validation response.");
+
   const products = page.locator("#productGrid .product");
   await products.first().waitFor({ state: "visible", timeout: 60000 });
   const productName = (await products.first().locator("h3").innerText()).trim();
