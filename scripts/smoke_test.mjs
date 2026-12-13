@@ -49,6 +49,12 @@ try {
   assert(sitemapResponse.ok(), "sitemap.xml is not publicly reachable.");
   const sitemapText = await sitemapResponse.text();
   assert(sitemapText.includes(baseUrl + "/"), "sitemap.xml does not include the canonical homepage.");
+  for (const publicPath of ["/about.html", "/privacy.html", "/terms.html"]) {
+    assert(sitemapText.includes(baseUrl + publicPath), "sitemap.xml is missing " + publicPath);
+  }
+  const legalNavigation = await page.locator(".legal-links a").evaluateAll(links => links.map(link => link.getAttribute("href")));
+  assert(legalNavigation.includes("./privacy.html") && legalNavigation.includes("./terms.html"),
+    "Homepage must expose privacy and terms links, including on mobile layouts.");
 
   for (const privatePath of ["/dashboard.html", "/orders.html"]) {
     const privateResponse = await page.request.get(liveUrl(privatePath));
@@ -82,6 +88,18 @@ try {
   assert(/<meta[^>]+name="description"/i.test(aboutHtml), "About page description is missing.");
   assert(aboutHtml.includes('"name": "Khan Developer"'), "About page does not identify Khan Developer.");
   assert(aboutHtml.includes('"@type": "WebPage"'), "About page WebPage structured data is missing.");
+
+  for (const [path, expectedTitle] of [
+    ["/privacy.html", "<title>Sera ya Faragha | Khan Digital</title>"],
+    ["/terms.html", "<title>Masharti ya Matumizi | Khan Digital</title>"]
+  ]) {
+    const response = await page.request.get(liveUrl(path));
+    assert(response.ok(), path + " is not publicly reachable.");
+    const html = await response.text();
+    assert(html.includes(expectedTitle), path + " title is missing or incorrect.");
+    assert(html.includes('<meta name="robots" content="index,follow">'), path + " must be indexable.");
+    assert(html.includes(baseUrl + path), path + " canonical URL is missing.");
+  }
 
   // Public storefront: verify the real Supabase-backed catalogue and cart.
   const storeResponse = await page.goto(
