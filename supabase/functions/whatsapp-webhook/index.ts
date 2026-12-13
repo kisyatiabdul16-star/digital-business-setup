@@ -1323,7 +1323,7 @@ Deno.serve(async (req: Request) => {
           ?String(message.interactive?.list_reply?.id||message.interactive?.button_reply?.id||"")
           :"";
         const managerPrompts: Record<string,string> = {
-          KM_DELIVERY:"Usimamizi wa delivery\nTuma: DELIVERY REJEA | HATUA | COURIER | SIMU\nMfano: DELIVERY KD-12345 | preparing\nKukabidhi courier: DELIVERY KD-12345 | assigned | Juma | 255712345678\nHatua zinazofuata: ready_for_pickup, picked_up, in_transit, delivered. Mabadiliko yanahitaji uthibitisho.",
+          KM_DELIVERY:"Usimamizi wa delivery\nCourier ajisajili kupitia WhatsApp ya duka: COURIER JIUNGE | Jina | Eneo | Aina ya chombo\nMfano: COURIER JIUNGE | Juma | Kinondoni | motorcycle\nKisha tuma: DELIVERY REJEA | preparing\nKumkabidhi: DELIVERY REJEA | assigned | Juma | 255712345678\nCourier atasimamia KUBALI, NIMECHUKUA, NIKO NJIANI na NIMEFIKISHA. Mabadiliko ya mmiliki yanahitaji uthibitisho.",
 
           KM_ADD_PRODUCT:"Tuma bidhaa mpya kwa muundo huu:\nONGEZA Jina la bidhaa | Bei\nMfano: ONGEZA Sukari 1kg | 3000",
           KM_CHANGE_PRICE:"Tuma mabadiliko ya bei kwa muundo huu:\nBEI Jina la bidhaa | Bei mpya\nMfano: BEI Sukari 1kg | 3500",
