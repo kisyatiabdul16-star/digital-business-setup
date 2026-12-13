@@ -216,7 +216,7 @@ if(wa.length<9||wa.length>15||wa.startsWith("0")){msg.textContent=t("invalidWhat
 const button=document.getElementById("placeOrder");
 orderSubmitting=true;button.disabled=true;
 const waWindow=window.open("about:blank","_blank");
-const items=Array.from(cart,([product_id,quantity])=>({product_id,quantity})).sort((a,b)=>a.product_id.localeCompare(b.product_id));
+const items=Array.from(cart,([product_id,quantity])=>({product_id,quantity})).sort((a,b)=>a.product_id<b.product_id?-1:a.product_id>b.product_id?1:0);
 const requestPayload={shop_id:shop.id,customer_name:name,customer_phone:phone,delivery_note:note||null,items};
 let requestFingerprint,requestId;
 try{
@@ -232,7 +232,13 @@ const pending=JSON.parse(sessionStorage.getItem(pendingKey)||"null");
 if(pending&&pending.fingerprint===requestFingerprint&&typeof pending.requestId==="string")requestId=pending.requestId;
 }catch(storageReadError){}
 if(!requestId)requestId=crypto.randomUUID();
-try{sessionStorage.setItem(pendingKey,JSON.stringify({fingerprint:requestFingerprint,requestId}))}catch(storageWriteError){}
+try{
+sessionStorage.setItem(pendingKey,JSON.stringify({fingerprint:requestFingerprint,requestId}));
+}catch(storageWriteError){
+if(waWindow)waWindow.close();
+msg.className="error";msg.textContent=t("orderError")+t("retryUnavailable");
+orderSubmitting=false;button.disabled=false;return;
+}
 msg.textContent=t("sending");
 try{
 const {data,error}=await db.rpc("create_public_order",{p_shop_id:shop.id,p_customer_name:name,p_customer_phone:phone,p_delivery_note:note||null,p_items:items,p_request_id:requestId});
