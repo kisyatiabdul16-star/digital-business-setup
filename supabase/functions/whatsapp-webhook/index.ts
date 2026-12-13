@@ -817,6 +817,56 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
   if (currencyResult.error || !currencyResult.data) throw new Error("whatsapp_currency_lookup_failed");
   const currency = String(currencyResult.data);
 
+  if (/^(DUKA|DUKA LANGU|SHOP)$/i.test(message)) {
+    const profile = await admin.rpc("whatsapp_manager_shop_profile", { p_sender_hash: senderHash });
+    if (profile.error) throw new Error("whatsapp_shop_profile_read_failed");
+    const shop = profile.data || {};
+    return [
+      "TAARIFA ZA DUKA",
+      "Jina: " + shop.shop_name,
+      "Maelezo: " + (shop.description || "Hayajawekwa"),
+      "WhatsApp: " + shop.phone_whatsapp,
+      "Anwani: " + (shop.address || "Haijawekwa"),
+      "Sarafu: " + shop.currency,
+      "Kiungo: https://kisyatiabdul16-star.github.io/digital-business-setup/store.html?shop=" + shop.slug,
+      "",
+      "Badili: BADILI DUKA JINA|MAELEZO|ANWANI|SIMU|SARAFU | thamani mpya",
+    ].join("\n");
+  }
+
+  const shopUpdateMatch = message.match(/^BADILI\s+DUKA\s+(JINA|MAELEZO|ANWANI|SIMU|SARAFU)\s*\|\s*(.{1,1000})$/i);
+  if (shopUpdateMatch) {
+    const fieldMap: Record<string,string> = {
+      JINA:"shop_name",MAELEZO:"description",ANWANI:"address",SIMU:"phone_whatsapp",SARAFU:"currency",
+    };
+    const field = fieldMap[shopUpdateMatch[1].toUpperCase()];
+    const value = shopUpdateMatch[2].trim();
+    const code = randomNumericCode(8);
+    const prepared = await admin.rpc("whatsapp_manager_prepare_shop_profile", {
+      p_sender_hash:senderHash,p_field:field,p_value:value,p_confirmation_hash:await sha256(code),
+    });
+    if (prepared.error) {
+      const detail = prepared.error.message || "";
+      if (detail.includes("Permission denied")) return "Huna ruhusa ya kubadili taarifa hizi za duka.";
+      if (detail.includes("Unsupported currency")) return "Kwa sasa sarafu zinazopatikana ni TZS na USD.";
+      if (detail.includes("Invalid WhatsApp phone")) return "Namba ya WhatsApp si sahihi. Tumia mfano +255712345678.";
+      if (detail.includes("Invalid shop name")) return "Jina la duka liwe na herufi 2 hadi 100.";
+      if (detail.includes("Description too long")) return "Maelezo ya duka yasizidi herufi 1,000.";
+      if (detail.includes("Address too long")) return "Anwani ya duka isizidi herufi 250.";
+      return "Taarifa za duka hazijakubaliwa. Hakiki thamani uliyotuma.";
+    }
+    return [
+      "THIBITISHA MABADILIKO YA DUKA",
+      "Sehemu: " + shopUpdateMatch[1].toUpperCase(),
+      "Zamani: " + (prepared.data.old_value || "Haijawekwa"),
+      "Mpya: " + (prepared.data.new_value || "Haijawekwa"),
+      "",
+      "Tuma THIBITISHA " + code + " kutekeleza.",
+      "Msimbo unaisha ndani ya dakika 5. Tuma GHAIRI " + code + " kuacha.",
+    ].join("\n");
+  }
+
+
   if (/^(MENYU|MENU|MSAADA|HELP)$/i.test(message)) {
     return [
       "KHAN DIGITAL · " + String(operator.shop_name).toUpperCase(),
@@ -838,6 +888,8 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "DENI — angalia madeni ya wateja",
       "DENI ONGEZA jina | simu | rejea | kiasi — sajili deni la oda",
       "DENI LIPA simu | kiasi — sajili malipo ya taslimu yaliyopokelewa",
+      "DUKA — angalia taarifa na kiungo cha duka",
+      "BADILI DUKA JINA|MAELEZO|ANWANI|SIMU|SARAFU | thamani — sasisha taarifa za duka kwa uthibitisho",
       "THIBITISHA msimbo — thibitisha mabadiliko",
       "GHAIRI msimbo — kataa mabadiliko",
       "",
@@ -1257,6 +1309,18 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     if (fulfillmentReason === "permission_denied") return "Ruhusa yako imeondolewa. Wasiliana na mmiliki wa duka.";
     if (fulfillmentReason === "fulfillment_changed") return "Hali ya delivery imebadilishwa sehemu nyingine. Angalia hali ya sasa.";
     if (fulfillmentReason === "order_not_fulfillable") return "Oda lazima iwe imethibitishwa au imekamilika kabla ya delivery.";
+
+    const shopProfileResult = await admin.rpc("whatsapp_manager_confirm_shop_profile", {
+      p_sender_hash: senderHash,p_confirmation_hash: confirmationHash,
+    });
+    if (shopProfileResult.error) throw new Error("whatsapp_shop_profile_confirm_failed");
+    if (shopProfileResult.data?.success === true) {
+      return "TAARIFA ZA DUKA ZIMESASISHWA\nSehemu: " + shopProfileResult.data.field +
+        "\nThamani mpya: " + (shopProfileResult.data.new_value || "Haijawekwa");
+    }
+    const shopProfileReason = shopProfileResult.data?.reason;
+    if (shopProfileReason === "confirmation_expired") return "Muda wa uthibitisho umeisha. Anzisha ombi jipya.";
+    if (shopProfileReason === "permission_denied") return "Ruhusa yako imeondolewa. Wasiliana na mmiliki wa duka.";
 
     const orderResult = await admin.rpc("whatsapp_manager_confirm_order_status", {
       p_sender_hash: senderHash,
