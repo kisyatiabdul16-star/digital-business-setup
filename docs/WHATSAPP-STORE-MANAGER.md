@@ -23,6 +23,12 @@
 - The backend exchanges the short-lived signup code server-side, verifies the phone number belongs to the returned WABA, checks granted permissions, subscribes the Meta app to the WABA webhook and stores the per-shop access token in Supabase Vault.
 - A seller can select or attach an existing Commerce Catalog to the WABA. The business number and the seller's personal operator number are deliberately separate connections.
 
+### Shareable customer entry link
+- After a shop connects its WhatsApp Business number, the manager page builds a customer-facing wa.me link from Meta's verified display phone number.
+- The link pre-fills a short Kiswahili request for the product catalogue. The customer still chooses to send the message; this does not send unsolicited messages or add customers to a marketing list.
+- The page supports copying the link and the device's native share sheet. If the browser does not permit clipboard access, the link remains selectable in a read-only field.
+- The page does not infer a phone number from the Meta phone_number_id. If Meta does not return a valid display number, the share link stays hidden.
+
 ### Catalogue sync and customer ordering
 - The existing Khan Digital `products` table remains the source of truth.
 - Product insert, price/name/image/availability/category changes and deletion enqueue a durable private catalogue-sync job.
