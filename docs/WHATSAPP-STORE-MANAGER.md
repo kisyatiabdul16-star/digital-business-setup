@@ -101,17 +101,6 @@ Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field
 - Outbound customer messages are limited to user-initiated conversations / the allowed service window unless Meta-approved templates and any required opt-in exist. Do not send unsolicited bulk marketing messages.
 
 
-## WhatsApp checkout Flow draft
-
-- An unpublished static Flow draft is stored at `whatsapp-flows/checkout-details.draft.json` (Flow JSON 7.3).
-- It collects customer name, delivery area, delivery address, optional delivery instructions and a payment preference (mobile-money payment prompt or cash on delivery).
-- It tells customers not to submit PINs, OTPs or passwords. The Flow does not collect payment credentials.
-- The footer completes the form and returns the declared form fields. This draft is not yet connected to order persistence or payment-intent creation; do not send it to customers or mark checkout as Flow-enabled.
-- A structural contract test is in `scripts/check_whatsapp_checkout_flow_draft.mjs`.
-- Before pilot: implement and test the `nfm_reply` webhook mapping to a server-side checkout session; validate the returned flow token and exact customer/shop/order context; recalculate all prices from the database; re-check product availability and inventory; create/update the order idempotently; create a payment intent only after explicit payment selection; and return a clear WhatsApp confirmation.
-- Publish only after an authorized WABA is connected and the Flow JSON passes Meta validation. Dynamic data exchange must use Meta's encrypted endpoint protocol and securely provisioned RSA private key; never store private key material in GitHub or frontend code.
-
-
 ## WhatsApp checkout Flow — static form and secure response binding
 
 - The checkout Flow draft is `whatsapp-flows/checkout-details.draft.json`. Create it in the connected WABA's WhatsApp Manager / Flows tooling, validate and publish it, then save the returned Flow ID to that merchant's private connection record through the service-role-only `whatsapp_set_shop_checkout_flow_id(phone_number_id, flow_id)` RPC. Never use one global Flow ID for all merchants; Flow IDs belong to individual WABAs.
@@ -132,7 +121,7 @@ Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field
 - Courier registration, merchant assignment, courier acceptance and courier status updates are implemented. Area and vehicle are recorded, but automatic courier matching/dispatch by geography is not yet implemented.
 - Customer delivery-stage lookup is implemented. Automatic customer push notifications outside the WhatsApp service window and live courier GPS tracking remain pending.
 - The payment lifecycle and strict provider-result verification foundation are implemented. AzamPay checkout remains deliberately disabled until the merchant account, sandbox/live credentials and authoritative callback/signature contract are supplied and tested. See [AzamPay developer resources](https://azampay.com/developers).
-- WhatsApp Flows have not yet been created/published for a WABA. The current customer path uses native WhatsApp catalog/cart messages and location sharing; an in-chat dynamic checkout Flow still requires Flow provisioning and endpoint encryption/key configuration.
+- The static checkout Flow has not yet been created/published on any merchant WABA, and no merchant-specific Flow ID is configured. The existing customer path therefore still uses native WhatsApp catalog/cart messages and location sharing. Dynamic data-exchange Flows remain future work and require Meta's encrypted endpoint protocol and key provisioning.
 - This does not inject a shop into someone's private WhatsApp Chats simply because they saved a number. Customers find a shop by opening the business profile/catalogue or by initiating a chat, a shared store link or an allowed discovery surface.
 - Subscriptions, broad marketing campaigns and automatic multi-provider courier dispatch remain follow-up work.
 
