@@ -277,8 +277,9 @@ function renderMetaConnection(connection,catalogs){
   $("metaConnectedTitle").textContent="Namba ya biashara: "+(connection.display_phone_number||connection.phone_number_id);
   $("metaConnectedDetails").textContent="WABA: "+connection.waba_id+" · Hali ya katalogi: "+(connection.catalog_status||"needs_catalog");
   const hasCatalog=Boolean(connection.catalog_id);
+  const missingPermissions=connection.catalog_status==="missing_permissions";
   $("metaCatalogReady").hidden=!hasCatalog;
-  $("metaCatalogPicker").hidden=hasCatalog;
+  $("metaCatalogPicker").hidden=hasCatalog||missingPermissions;
   if(hasCatalog){
     $("metaCatalogInfo").textContent="Catalog ID: "+connection.catalog_id+" · Katalogi imeunganishwa na duka.";
   }
@@ -300,7 +301,7 @@ async function refreshMetaConnection(){
       $("metaConnectPanel").hidden=true;return;
     }
     if(state.connected){
-      renderMetaConnection(state,[]);
+      renderMetaConnection(state,result.catalogs||[]);
       $("metaStatus").textContent="Duka: "+(state.shop_name||"Duka lako")+" · WhatsApp Business imeunganishwa.";
       if(state.catalog_status==="missing_permissions"){
         $("metaCatalogReady").hidden=true;
