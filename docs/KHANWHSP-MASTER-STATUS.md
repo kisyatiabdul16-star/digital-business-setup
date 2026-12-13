@@ -23,7 +23,7 @@ KhanWHSP is the WhatsApp-first business operating system within Khan Digital. Cu
 | Courier | Courier self-registration, assignment, acceptance, pickup, in-transit, delivered and failed states |
 | Staff | Owner-issued manager/staff invitation codes bound to the invited WhatsApp sender; one-time acceptance and confirmed revocation |
 | Payments | Payment intent ledger, amount/currency-bound verification, provider transaction uniqueness, idempotent callback handling, rejection of late callbacks and rejection of automatic verification for manual/COD payments |
-| WhatsApp checkout Flow | Static Flow draft, expiring sender/shop/order-bound session tokens, one-time response persistence into the exact order, COD preference and post-checkout location request; webhook v26 deployed. Sending requires a published Flow ID secret.
+| WhatsApp checkout Flow | Static Flow draft, expiring sender/shop/order-bound session tokens, one-time response persistence into the exact order, COD preference and post-checkout location request; webhook v27 deployed. Sending requires a published Flow ID saved on that merchant's private WABA connection.
 | Security | Private tables with RLS and direct API grants revoked; privileged RPCs execute only as service_role; shop and sender scoping |
 | Operations | Rate limits, webhook signature verification, duplicate event handling, retry-safe catalog sync and CI contract checks |
 
@@ -39,7 +39,7 @@ KhanWHSP is the WhatsApp-first business operating system within Khan Digital. Cu
 - New WhatsApp management RPCs are not executable by anon or authenticated; service_role is the only granted executor.
 - GitHub DBS Quality Checks run #340 passed with the payment integrity contract check included.
 - WhatsApp checkout Flow draft JSON and a structural contract test were committed. The test file is present, but the CI workflow result for these latest commits has not yet been confirmed.
-- WhatsApp webhook is deployed and ACTIVE at version 26, including the `nfm_reply` checkout handler.
+- WhatsApp webhook is deployed and ACTIVE at version 27, including the `nfm_reply` checkout handler.
 
 ## Still incomplete / blocked by external setup
 
