@@ -58,12 +58,14 @@ The application currently relies on these database objects:
 
 - Keep Row Level Security enabled on exposed tables.
 - Public visitors should read only active shop catalogue information and available products.
+- The public shop view must use `security_invoker` and column-level grants must keep owner identifiers private.
+- Keep `anon` and `authenticated` table grants minimal; in particular, neither role should retain unnecessary `TRUNCATE` or `TRIGGER` privileges.
 - Sellers should access only their own shop data and orders.
 - Order creation must go through the database RPC, which validates products and calculates prices on the server.
 - Never place a Supabase `service_role` key or any other secret in frontend code, GitHub Pages, or this repository.
 - Storage write/delete policies must restrict sellers to their own shop folder.
 
-**Database migration tracking:** The live Supabase schema has been provisioned and tested during development, but the complete SQL migration history is not yet maintained in this repository. Treat this as an outstanding release-engineering task: export and review the actual database definitions before attempting to recreate the project in another Supabase environment. Do not infer a production schema from this README alone.
+**Database migration tracking:** Incremental live hardening migrations are now recorded in Supabase, including public-catalog view security, least-privilege grants and query indexes. However, the complete baseline SQL migration history is not yet maintained in this repository. Treat this as an outstanding release-engineering task: export and review the actual database definitions before attempting to recreate the project in another Supabase environment. Do not infer a production schema from this README alone.
 
 ## Local development
 
