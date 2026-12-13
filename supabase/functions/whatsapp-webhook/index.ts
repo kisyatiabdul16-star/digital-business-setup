@@ -412,8 +412,8 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
     }
     await sendShopButtons(phoneNumberId, connection.token, String(message.from), "Ungependa kuendelea na nini?", [
       { id: "KHAN_TRACK_ORDERS", title: "Fuatilia oda" },
+      { id: "KHAN_MY_CREDIT", title: "Deni langu" },
       { id: "KHAN_CATALOG", title: "Nunua tena" },
-      { id: "KHAN_SHOP_HELP", title: "Pata msaada" },
     ]);
     return;
   }
@@ -464,6 +464,55 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
   }
   if (eventType === "button") {
     incoming = String(message.button?.payload || message.button?.text || "").trim();
+  }
+
+  if (/^(KHAN_MY_CREDIT|DENI LANGU|AKAUNTI|ACCOUNT)$/i.test(incoming)) {
+    const customerPhone = String(message.from || "").replace(/\D/g, "");
+    if (!/^[0-9]{8,15}$/.test(customerPhone) || !senderHashSecret) {
+      await sendShopText(phoneNumberId, connection.token, String(message.from),
+        "Sijaweza kuthibitisha namba yako ya WhatsApp. Tafadhali jaribu tena.");
+      return;
+    }
+    const customerPhoneHash = await hmac(senderHashSecret, "customer-credit:" + customerPhone);
+    const credit = await admin.rpc("whatsapp_customer_credit_statement", {
+      p_phone_number_id: phoneNumberId,
+      p_customer_phone_hash: customerPhoneHash,
+    });
+    if (credit.error) {
+      console.error("WhatsApp customer credit statement failed:", credit.error.message);
+      await sendShopText(phoneNumberId, connection.token, String(message.from),
+        "Samahani, hatujaweza kupata taarifa ya akaunti yako kwa sasa. Jaribu tena baadaye.");
+      return;
+    }
+    const statement = credit.data || {};
+    if (!statement.found) {
+      await sendShopText(phoneNumberId, connection.token, String(message.from),
+        "Hakuna akaunti ya deni iliyosajiliwa kwa namba hii kwenye " + connection.shop_name + ".");
+      return;
+    }
+    const entries = Array.isArray(statement.entries) ? statement.entries : [];
+    const history = entries.map((entry: any) =>
+      (entry.entry_type === "charge" ? "Deni" : "Malipo ya taslimu") +
+      ": " + money(entry.amount, statement.currency)
+    );
+    const balance = Number(statement.outstanding || 0);
+    const response = [
+      "TAARIFA YA AKAUNTI · " + connection.shop_name,
+      "Mteja: " + String(statement.customer_name || "Mteja"),
+      "Salio la deni: " + money(balance, statement.currency),
+      "",
+      "Historia ya karibuni:",
+      ...(history.length ? history : ["Hakuna miamala bado."]),
+      "",
+      "Kwa malipo au marekebisho ya kumbukumbu, wasiliana na duka. Usitume PIN au OTP hapa.",
+    ].join("\n");
+    await sendShopText(phoneNumberId, connection.token, String(message.from), response);
+    await sendShopButtons(phoneNumberId, connection.token, String(message.from), "Ungependa kufanya nini sasa?", [
+      { id: "KHAN_TRACK_ORDERS", title: "Fuatilia oda" },
+      { id: "KHAN_CATALOG", title: "Nunua tena" },
+      { id: "KHAN_SHOP_HELP", title: "Msaada" },
+    ]);
+    return;
   }
 
   if (/^(KHAN_TRACK_ORDERS|TRACK_ORDERS|FUATILIA_ODA)$/i.test(incoming)) {
