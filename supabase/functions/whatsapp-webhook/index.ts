@@ -1760,12 +1760,14 @@ Deno.serve(async (req: Request) => {
       ? message.type
       : "unknown";
 
+    const claimToken=crypto.randomUUID();
     const recorded=await admin.rpc("whatsapp_record_webhook_event",{
       p_provider_message_id:String(message.id),
       p_receiver_phone_number_id:phoneNumberId,
       p_sender_hash:senderHash,
       p_message_type:messageType,
       p_payload_hash:await sha256(rawBody),
+      p_claim_token:claimToken,
     });
     if(recorded.error){
       console.error("WhatsApp event record failed:",recorded.error.message);
@@ -1832,7 +1834,7 @@ Deno.serve(async (req: Request) => {
         if(shopConnection.error)throw new Error("merchant_connection_lookup_failed");
         if(!shopConnection.data?.shop_id){
           await admin.rpc("whatsapp_finish_webhook_event",{
-            p_provider_message_id:String(message.id),p_status:"ignored",p_error_code:"unmapped_business_number",
+            p_provider_message_id:String(message.id),p_claim_token:claimToken,p_status:"ignored",p_error_code:"unmapped_business_number",
           });
           continue;
         }
@@ -1847,13 +1849,13 @@ Deno.serve(async (req: Request) => {
       }
 
       const finished=await admin.rpc("whatsapp_finish_webhook_event",{
-        p_provider_message_id:String(message.id),p_status:"processed",p_error_code:null,
+        p_provider_message_id:String(message.id),p_claim_token:claimToken,p_status:"processed",p_error_code:null,
       });
       if(finished.error)console.error("WhatsApp event completion failed:",finished.error.message);
     }catch(error){
       console.error("WhatsApp message processing failed:",String(error));
       await admin.rpc("whatsapp_finish_webhook_event",{
-        p_provider_message_id:String(message.id),p_status:"failed",p_error_code:"message_processing_failed",
+        p_provider_message_id:String(message.id),p_claim_token:claimToken,p_status:"failed",p_error_code:"message_processing_failed",
       });
       return jsonResponse({error:"Message processing failed."},503);
     }
