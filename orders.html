@@ -37,7 +37,7 @@ async function init(){
 $("status").textContent=t("loading");
 try{
 const {data:{user},error:authError}=await db.auth.getUser();
-if(authError||!user){$("status").textContent=t("notLogged");setTimeout(()=>location.href="./index.html",1300);return;}
+if(authError||!user){$("status").textContent=t("notLogged");setTimeout(()=>location.href="./login.html",1300);return;}
 const {data:s,error}=await db.from("shops").select("id,shop_name,owner_id,currency").eq("owner_id",user.id).maybeSingle();
 if(error)throw error;
 if(!s){$("status").textContent=t("noShop");return;}
