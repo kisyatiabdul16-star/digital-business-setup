@@ -74,7 +74,6 @@ Set secrets in **Supabase Dashboard → Edge Functions → Secrets**. Never put 
 - `WHATSAPP_VERIFY_TOKEN`
 - `WHATSAPP_SENDER_HASH_SECRET`
 - `WHATSAPP_ASSISTANT_DISPLAY_NUMBER` (optional display value)
-- `WHATSAPP_CHECKOUT_FLOW_ID` (optional until a checkout Flow is created and published on each connected WABA; the current implementation uses the Flow ID configured for the merchant connection)
 
 The same `META_APP_SECRET` validates Meta webhook signatures. The per-shop business access tokens exchanged during Embedded Signup are stored in Vault by the backend; do not copy them into frontend settings.
 
@@ -115,8 +114,8 @@ Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field
 
 ## WhatsApp checkout Flow — static form and secure response binding
 
-- The checkout Flow draft is `whatsapp-flows/checkout-details.draft.json`. Create it in the connected WABA's WhatsApp Manager / Flows tooling, validate and publish it, then configure `WHATSAPP_CHECKOUT_FLOW_ID` in Supabase Edge Function secrets.
-- When a catalogue order is created and a Flow ID is configured, the webhook creates/reuses a 20-minute session token bound to that shop, order, business phone-number ID and HMAC sender identity, then sends the Flow message. If the Flow ID is not configured or sending fails, the existing WhatsApp location-request path remains the fallback.
+- The checkout Flow draft is `whatsapp-flows/checkout-details.draft.json`. Create it in the connected WABA's WhatsApp Manager / Flows tooling, validate and publish it, then save the returned Flow ID to that merchant's private connection record through the service-role-only `whatsapp_set_shop_checkout_flow_id(phone_number_id, flow_id)` RPC. Never use one global Flow ID for all merchants; Flow IDs belong to individual WABAs.
+- When a catalogue order is created and that merchant's private connection has a Flow ID configured, the webhook creates/reuses a 20-minute session token bound to that shop, order, business phone-number ID and HMAC sender identity, then sends the Flow message. If the Flow ID is not configured or sending fails, the existing WhatsApp location-request path remains the fallback.
 - Completed Flow replies arrive as `interactive.type = nfm_reply`; the webhook parses `response_json`, validates the submitted fields and calls the service-role-only completion RPC. The token is one-time, expires after 20 minutes and cannot be replayed or used from another sender or business number.
 - The database updates only the order bound to the token. It stores customer name and delivery details in the order; cash-on-delivery is saved as the payment method. Selecting Mobile Money records the preference but does not create a payment or mark the order paid while AzamPay is disabled.
 - After successful completion, the customer is asked to share a map location. This is still handled by the existing scoped delivery-location session.
