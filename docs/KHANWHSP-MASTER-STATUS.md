@@ -22,18 +22,21 @@ KhanWHSP is the WhatsApp-first business operating system within Khan Digital. Cu
 | Delivery | Separate fulfillment lifecycle and append-only event ledger; manager changes require confirmation |
 | Courier | Courier self-registration, assignment, acceptance, pickup, in-transit, delivered and failed states |
 | Staff | Owner-issued manager/staff invitation codes bound to the invited WhatsApp sender; one-time acceptance and confirmed revocation |
+| Payments | Payment intent ledger, amount/currency-bound verification, provider transaction uniqueness, idempotent callback handling, rejection of late callbacks and manual/COD auto-verification |
 | Security | Private tables with RLS and direct API grants revoked; privileged RPCs execute only as service_role; shop and sender scoping |
 | Operations | Rate limits, webhook signature verification, duplicate event handling, retry-safe catalog sync and CI contract checks |
 
 ## Verified in this implementation pass
 
-- Supabase migrations for staff, shop profile, product availability, product photos, product categories, operator revocation confirmation and remaining foreign-key indexes were applied.
+- Supabase migrations for staff, shop profile, product availability, product photos, product categories, operator revocation confirmation, remaining foreign-key indexes and payment callback integrity were applied.
 - Transactional SQL checks passed for staff invite creation, wrong-number rejection, single-use acceptance and revocation.
 - Transactional SQL checks passed for shop-profile confirmation, product availability change, product category creation/assignment, product-image session creation and image metadata attachment.
-- Test transactions were rolled back; no QA operator, invite, product image session or category records remain.
+- Payment integrity QA passed in rolled-back transactions: late callback against cancelled and completed orders was rejected; manual mobile-money verification was rejected; rejected callbacks were audited; duplicate provider transaction IDs were blocked.
+- Payment QA transactions were rolled back; no payment intents or payment events remain from QA.
+- Payment callback RPC is executable only by service_role; anon and authenticated execution are false.
 - Supabase performance advisor currently reports no warning-level performance issues.
 - New WhatsApp management RPCs are not executable by anon or authenticated; service_role is the only granted executor.
-- GitHub DBS Quality Checks run #329 passed.
+- GitHub DBS Quality Checks run #329 passed before this payment-only migration; rerun CI after this commit.
 - WhatsApp webhook is deployed and ACTIVE at version 25.
 
 ## Still incomplete / blocked by external setup
@@ -48,8 +51,9 @@ KhanWHSP is the WhatsApp-first business operating system within Khan Digital. Cu
 - Native WhatsApp-only seller account/shop creation remains incomplete; current owner account/shop creation and Meta Embedded Signup still have transitional web steps.
 
 ### Payments
-- Payment intent and strict provider verification foundations exist.
+- Payment intent and provider verification foundations exist, with stricter callback integrity and replay protections now applied.
 - AzamPay checkout is not enabled. Merchant credentials, the current Tanzania API contract and authenticated callback/signature details are required.
+- The current database callback transition accepts automated verification only for the AzamPay provider identity; no live AzamPay callback endpoint or provider credentials are active yet.
 - Cash received manually by a merchant is recorded as manual cash; customer claims or screenshots never mark an order as provider-paid.
 - Live sandbox and production payment acceptance tests remain pending.
 
