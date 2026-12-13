@@ -22,7 +22,7 @@ KhanWHSP is the WhatsApp-first business operating system within Khan Digital. Cu
 | Delivery | Separate fulfillment lifecycle and append-only event ledger; manager changes require confirmation |
 | Courier | Courier self-registration, assignment, acceptance, pickup, in-transit, delivered and failed states |
 | Staff | Owner-issued manager/staff invitation codes bound to the invited WhatsApp sender; one-time acceptance and confirmed revocation |
-| Payments | Payment intent ledger, amount/currency-bound verification, provider transaction uniqueness, idempotent callback handling, rejection of late callbacks and manual/COD auto-verification |
+| Payments | Payment intent ledger, amount/currency-bound verification, provider transaction uniqueness, idempotent callback handling, rejection of late callbacks and rejection of automatic verification for manual/COD payments |
 | Security | Private tables with RLS and direct API grants revoked; privileged RPCs execute only as service_role; shop and sender scoping |
 | Operations | Rate limits, webhook signature verification, duplicate event handling, retry-safe catalog sync and CI contract checks |
 
@@ -36,7 +36,7 @@ KhanWHSP is the WhatsApp-first business operating system within Khan Digital. Cu
 - Payment callback RPC is executable only by service_role; anon and authenticated execution are false.
 - Supabase performance advisor currently reports no warning-level performance issues.
 - New WhatsApp management RPCs are not executable by anon or authenticated; service_role is the only granted executor.
-- GitHub DBS Quality Checks run #329 passed before this payment-only migration; rerun CI after this commit.
+- GitHub DBS Quality Checks run #336 passed after the payment integrity migration.
 - WhatsApp webhook is deployed and ACTIVE at version 25.
 
 ## Still incomplete / blocked by external setup
