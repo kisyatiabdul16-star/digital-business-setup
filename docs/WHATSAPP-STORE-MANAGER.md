@@ -5,7 +5,7 @@
 ### Merchant management through the central Khan Digital Assistant
 - Current transitional implementation: a seller links a personal operator WhatsApp number using a hashed 10-digit one-time code generated from the authenticated seller account. This dashboard-issued code is a temporary onboarding bridge; the target is native WhatsApp-first merchant registration, identity verification and store setup so a seller does not need the website for ordinary onboarding.
 - Operator messages are mapped to one shop by a keyed HMAC of the WhatsApp sender ID.
-- Supported commands: `MENYU`, `MUHTASARI`, `BIDHAA`, `ODA`, `ONGEZA jina | bei`, `BEI jina | bei mpya`, `THIBITISHA ODA reference`, `KAMILISHA ODA reference`, `GHAIRI ODA reference`, `THIBITISHA code`, `GHAIRI code`.
+- Supported commands: `MENYU`, `MUHTASARI`, `RIPOTI`, `BIDHAA`, `ODA`, `DENI`, `DENI ONGEZA`, `DENI LIPA`, `ONGEZA jina | bei`, `BEI jina | bei mpya`, `THIBITISHA ODA reference`, `KAMILISHA ODA reference`, `GHAIRI ODA reference`, `THIBITISHA code`, `GHAIRI code`.
 - Price changes, product creation and order-status changes require a one-time confirmation code that expires after five minutes.
 - Existing product and order tables and validation RPCs remain the only source of truth. The WhatsApp command router does not execute arbitrary SQL or AI-generated mutations.
 
@@ -136,3 +136,12 @@ Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field
 - Credit entries are append-only; direct table access is revoked and private tables have RLS enabled.
 - DENI LIPA records only cash received directly and confirmed by the merchant. Customer WhatsApp claims are not provider verification. Mobile-money repayments need a verified provider callback and are not enabled by this command.
 - Customer names and balances are shown only to the linked merchant in merchant summaries. A customer can send `DENI LANGU` or tap `Deni langu` to read only the account matching their own WhatsApp sender number and the shop number they contacted; raw phone numbers are not stored in the credit ledger.
+
+
+## WhatsApp business reporting
+
+- Owners and managers can send \`RIPOTI\` to receive a seven-day rolling report in WhatsApp.
+- The report includes order counts by status, value of confirmed/completed orders, verified paid total, order value not yet verified as paid, and total outstanding customer credit.
+- Financial reporting is restricted to linked active shop owners/managers. It does not expose customer phone numbers or individual customer account histories.
+- Paid totals come only from the verified payment lifecycle; a customer's WhatsApp message is not accepted as payment proof.
+- The seven-day period is rolling (\`now() - 7 days\`) so it does not depend on an assumed merchant timezone. Daily/monthly timezone-aware reporting can be added once each shop's timezone setting is established.
