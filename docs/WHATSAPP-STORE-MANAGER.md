@@ -301,3 +301,10 @@ select public.whatsapp_order_exception_queue(null);
 ```
 
 Pass a shop UUID to scope the queue. It highlights failed or returned deliveries, pending/confirmed orders older than 30 minutes, confirmed orders missing delivery location after 15 minutes, and expired delivery-location sessions. Each candidate includes a safe suggested next action and order/payment/delivery context, but excludes customer phone numbers and names. This is an investigation queue only: it does not change order/payment status, retry a delivery, release or deduct stock, or contact a customer. Resolve each case through the existing authenticated merchant confirmation flow and verified payment/inventory lifecycles.
+
+
+### Order exception audit and safe recovery
+
+The order exception queue also returns the five latest fulfillment events and the latest manager command-audit action for each affected order. These are read-only audit references; customer phone numbers, courier phone numbers and sender hashes are not included.
+
+For a failed delivery, an owner/manager reviews the failure and uses the existing `DELIVERY ORDER_REFERENCE | assigned | COURIER_NAME | COURIER_PHONE` workflow to propose reassignment. The system requires a registered courier identity on the v2 assignment path, checks the current delivery state again at confirmation, and records both a fulfillment event and manager command-audit entry. Reassignment is never automatic. A returned delivery requires inspection before any stock adjustment; stock must be corrected only through the inventory movement lifecycle, never by editing balances directly. Order cancellation/completion continues to use the existing order confirmation flow, which releases or commits tracked reservations through the database trigger. Payment status is not changed by delivery recovery.
