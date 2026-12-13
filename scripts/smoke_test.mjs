@@ -210,6 +210,8 @@ try {
       description: "",
       address: ""
     };
+    window.__dbsProductRanges = [];
+    window.__dbsProductQueries = 0;
     const fakeProducts = Array.from({ length: 123 }, (_, index) => ({
       id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
       shop_id: fakeShop.id,
@@ -227,6 +229,7 @@ try {
           signOut: async () => ({ error: null })
         },
         from: table => {
+          if (table === "products") window.__dbsProductQueries++;
           const filters = [];
           let start = 0;
           let end = 999999;
@@ -234,7 +237,7 @@ try {
             select: () => query,
             eq: (column, value) => { filters.push([column, value]); return query; },
             order: () => query,
-            range: (from, to) => { start = from; end = to; return query; },
+            range: (from, to) => { start = from; end = to; if (table === "products") window.__dbsProductRanges.push([from, to]); return query; },
             maybeSingle: async () => ({ data: fakeShop, error: null }),
             then: (resolve, reject) => {
               let result;
@@ -281,7 +284,11 @@ try {
     disabled: document.querySelector("#loadMoreProducts").disabled,
     hidden: document.querySelector("#loadMoreProducts").hidden,
     buttonText: document.querySelector("#loadMoreProducts").textContent,
-    clicks: window.__dbsLoadMoreClicks
+    clicks: window.__dbsLoadMoreClicks,
+    productQueries: window.__dbsProductQueries,
+    ranges: window.__dbsProductRanges,
+    shopLoaded: Boolean(existingShop),
+    loadProductsType: typeof loadProducts
   }));
   assert.equal(paginationAfter.count, 100, `Seller page 2 failed. Before: ${JSON.stringify(paginationBefore)} After: ${JSON.stringify(paginationAfter)}`);
   await sellerLoadMore.click();
