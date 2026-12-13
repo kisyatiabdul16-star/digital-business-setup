@@ -1,6 +1,6 @@
 /* DBS shared visual system — warm, clear, mobile-first */
 :root{
-  --dbs-ink:#142b2a;--dbs-muted:#687b78;--dbs-brand:#087f6a;--dbs-brand-dark:#066653;
+  --dbs-ink:#142b2a;--dbs-muted:#5b6b67;--dbs-brand:#087f6a;--dbs-brand-dark:#066653;
   --dbs-accent:#e6a64b;--dbs-bg:#f4f7f5;--dbs-surface:#fff;--dbs-line:#e2eae6;
   --dbs-soft:#eaf5f0;--dbs-shadow:0 12px 34px rgba(20,43,42,.07);
   --dbs-radius:18px;
