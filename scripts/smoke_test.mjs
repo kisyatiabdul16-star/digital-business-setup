@@ -244,6 +244,7 @@ try {
               if (table === "products") {
                 const rows = fakeProducts.filter(row => filters.every(([key, value]) => row[key] === value));
                 result = { data: rows.slice(start, end + 1), count: rows.length, error: null };
+                window.__dbsProductResults.push({ start, end, rows: result.data.length, count: result.count, filters: [...filters] });
               } else {
                 result = { data: null, count: 7, error: null };
               }
@@ -287,6 +288,7 @@ try {
     clicks: window.__dbsLoadMoreClicks,
     productQueries: window.__dbsProductQueries,
     ranges: window.__dbsProductRanges,
+    results: window.__dbsProductResults,
     shopLoaded: Boolean(existingShop),
     loadProductsType: typeof loadProducts
   }));
