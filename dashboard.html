@@ -141,7 +141,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
           <div class="product-form-actions"><button id="productSaveButton" type="submit" data-i18n="product_add">Ongeza bidhaa</button><button id="cancelEdit" type="button" hidden class="button-secondary" data-i18n="cancel">Ghairi</button></div>
           <p id="productMessage" role="status" aria-live="polite"></p>
         </form>
-        <div class="product-inventory"><div class="inventory-heading"><h3 data-i18n="your_products">Bidhaa zako</h3><span id="productCount" class="count-chip">0</span></div><div id="productList" class="product-list"></div></div>
+        <div class="product-inventory"><div class="inventory-heading"><h3 data-i18n="your_products">Bidhaa zako</h3><span id="productCount" class="count-chip">0</span></div><div id="productList" class="product-list"></div><div class="product-list-footer"><button id="loadMoreProducts" type="button" class="button-secondary" hidden>Pakia bidhaa zaidi</button></div></div>
       </div>
     </section>
     <footer class="workspace-footer"><span>Digital Business Setup</span><span data-i18n="footer_tagline">Rahisi kusimamia. Rahisi kukua.</span></footer>
@@ -247,6 +247,9 @@ const translations = {
     product_update: "Sasisha bidhaa",
     cancel: "Ghairi",
     products_loading: "Inapakia bidhaa...",
+    products_load_more: "Pakia bidhaa zaidi",
+    products_loading_more: "Inapakia bidhaa zaidi...",
+    products_retry_more: "Jaribu tena kupakia bidhaa",
     products_empty: "Bado hujaongeza bidhaa.",
     product_saved: "Bidhaa imehifadhiwa kikamilifu.",
     product_deleted: "Bidhaa imefutwa.",
@@ -351,6 +354,9 @@ const translations = {
     product_update: "Update product",
     cancel: "Cancel",
     products_loading: "Loading products...",
+    products_load_more: "Load more products",
+    products_loading_more: "Loading more products...",
+    products_retry_more: "Retry loading products",
     products_empty: "You have not added any products yet.",
     product_saved: "Product saved successfully.",
     product_deleted: "Product deleted.",
@@ -671,149 +677,172 @@ function resetProductForm() {
 
 cancelEditButton.addEventListener("click", resetProductForm);
 
-async function loadProducts() {
-  if (!existingShop) return;
-  productMessage.textContent = t("products_loading");
+let productsOffset = 0;
+let productsTotal = 0;
+let productsHasMore = false;
+let productsLoading = false;
+let productsLoadFailed = false;
+const PRODUCTS_PAGE_SIZE = 50;
+
+document.getElementById("loadMoreProducts").addEventListener("click", () => {
+  loadProducts(productsOffset > 0);
+});
+
+async function loadProducts(reset = true) {
+  if (!existingShop || productsLoading) return;
+  const loadMoreButton = document.getElementById("loadMoreProducts");
+  if (reset) {
+    productsOffset = 0;
+    productsTotal = 0;
+    productsHasMore = false;
+    productList.replaceChildren();
+    document.getElementById("productCount").textContent = "0";
+    productMessage.textContent = t("products_loading");
+  }
+  productsLoading = true;
+  productsLoadFailed = false;
+  loadMoreButton.disabled = true;
+  if (!reset) loadMoreButton.textContent = t("products_loading_more");
+
   try {
-  const pageSize = 500;
-  const data = [];
-  let offset = 0;
-  while (true) {
-    const { data: page, error } = await db
+    const { data: page, error, count } = await db
       .from("products")
-      .select("*")
+      .select("*", { count: "exact" })
       .eq("shop_id", existingShop.id)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
-      .range(offset, offset + pageSize - 1);
+      .range(productsOffset, productsOffset + PRODUCTS_PAGE_SIZE - 1);
 
-    if (error) {
-      productMessage.textContent = t("product_error") + error.message;
-      return;
-    }
+    if (error) throw error;
+
     const rows = page || [];
-    data.push(...rows);
-    offset += rows.length;
-    if (rows.length < pageSize) break;
-  }
+    if (reset) productList.replaceChildren();
+    productsTotal = Number.isFinite(count) ? count : productsOffset + rows.length;
+    productsOffset += rows.length;
+    productsHasMore = productsOffset < productsTotal;
+    document.getElementById("productCount").textContent = String(productsTotal);
 
-  productList.replaceChildren();
-  document.getElementById("productCount").textContent = String(data.length);
-  if (data.length === 0) {
-    productMessage.textContent = t("products_empty");
-    return;
-  }
-
-  productMessage.textContent = "";
-  data.forEach(product => {
-    const item = document.createElement("article");
-    item.className = "product-item";
-
-    if (product.image_url) {
-      const img = document.createElement("img");
-      img.src = product.image_url;
-      img.alt = product.name;
-      item.appendChild(img);
+    if (reset && rows.length === 0) {
+      productMessage.textContent = t("products_empty");
+    } else {
+      productMessage.textContent = "";
     }
 
-    const info = document.createElement("div");
-    info.className = "product-info";
-    const title = document.createElement("h3");
-    title.textContent = product.name;
-    const price = document.createElement("p");
-    price.textContent = Number(product.price).toLocaleString(currentLanguage === "sw" ? "sw-TZ" : "en-US") + " " + (existingShop.currency || "TZS");
-    const description = document.createElement("p");
-    description.textContent = product.description || "";
-    const status = document.createElement("p");
-    status.textContent = product.is_available ? t("available") : t("unavailable");
+    rows.forEach(product => {
+      const item = document.createElement("article");
+      item.className = "product-item";
 
-    const actions = document.createElement("div");
-    actions.className = "product-actions";
-    const edit = document.createElement("button");
-    edit.type = "button";
-    edit.className = "secondary";
-    edit.textContent = t("edit");
-    edit.addEventListener("click", () => {
-      editingProduct = product;
-      document.getElementById("productName").value = product.name || "";
-      document.getElementById("productDescription").value = product.description || "";
-      document.getElementById("productPrice").value = product.price;
-      document.getElementById("productImage").value = "";
-      productSaveButton.textContent = t("product_update");
-      cancelEditButton.hidden = false;
-      productMessage.textContent = "";
-      productForm.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
-
-    const toggle = document.createElement("button");
-    toggle.type = "button";
-    toggle.className = "secondary";
-    toggle.textContent = product.is_available ? t("unavailable") : t("available");
-    toggle.addEventListener("click", async () => {
-      toggle.disabled = true;
-      try {
-        const { error: updateError } = await db.from("products")
-          .update({ is_available: !product.is_available, updated_at: new Date().toISOString() })
-          .eq("id", product.id)
-          .eq("shop_id", existingShop.id);
-        if (updateError) throw updateError;
-        await loadProducts();
-        await loadOverview();
-      } catch (error) {
-        console.error("Product availability update failed:", error);
-        productMessage.textContent = t("product_error") + (error.message || "Network error");
-        toggle.disabled = false;
-      }
-    });
-
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "danger";
-    remove.textContent = t("delete");
-    remove.addEventListener("click", async () => {
-      if (!confirm(t("confirm_delete"))) return;
-      remove.disabled = true;
-      try {
-        const { error: deleteError } = await db.from("products")
-          .delete()
-          .eq("id", product.id)
-          .eq("shop_id", existingShop.id);
-        if (deleteError) throw deleteError;
-      } catch (error) {
-        console.error("Product deletion failed:", error);
-        productMessage.textContent = t("product_error") + (error.message || "Network error");
-        remove.disabled = false;
-        return;
-      }
-      let imageCleanupError = null;
       if (product.image_url) {
-        const marker = "/storage/v1/object/public/product-images/";
-        const at = product.image_url.indexOf(marker);
-        if (at >= 0) {
-          try {
-            const path = decodeURIComponent(product.image_url.slice(at + marker.length));
-            const { error } = await db.storage.from("product-images").remove([path]);
-            if (error) imageCleanupError = error;
-          } catch (error) {
-            imageCleanupError = error;
+        const img = document.createElement("img");
+        img.src = product.image_url;
+        img.alt = product.name;
+        item.appendChild(img);
+      }
+
+      const info = document.createElement("div");
+      info.className = "product-info";
+      const title = document.createElement("h3");
+      title.textContent = product.name;
+      const price = document.createElement("p");
+      price.textContent = Number(product.price).toLocaleString(currentLanguage === "sw" ? "sw-TZ" : "en-US") + " " + (existingShop.currency || "TZS");
+      const description = document.createElement("p");
+      description.textContent = product.description || "";
+      const status = document.createElement("p");
+      status.textContent = product.is_available ? t("available") : t("unavailable");
+
+      const actions = document.createElement("div");
+      actions.className = "product-actions";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "secondary";
+      edit.textContent = t("edit");
+      edit.addEventListener("click", () => {
+        editingProduct = product;
+        document.getElementById("productName").value = product.name || "";
+        document.getElementById("productDescription").value = product.description || "";
+        document.getElementById("productPrice").value = product.price;
+        document.getElementById("productImage").value = "";
+        productSaveButton.textContent = t("product_update");
+        cancelEditButton.hidden = false;
+        productMessage.textContent = "";
+        productForm.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "secondary";
+      toggle.textContent = product.is_available ? t("unavailable") : t("available");
+      toggle.addEventListener("click", async () => {
+        toggle.disabled = true;
+        try {
+          const { error: updateError } = await db.from("products")
+            .update({ is_available: !product.is_available, updated_at: new Date().toISOString() })
+            .eq("id", product.id)
+            .eq("shop_id", existingShop.id);
+          if (updateError) throw updateError;
+          await loadProducts();
+          await loadOverview();
+        } catch (error) {
+          console.error("Product availability update failed:", error);
+          productMessage.textContent = t("product_error") + (error.message || "Network error");
+          toggle.disabled = false;
+        }
+      });
+
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "danger";
+      remove.textContent = t("delete");
+      remove.addEventListener("click", async () => {
+        if (!confirm(t("confirm_delete"))) return;
+        remove.disabled = true;
+        try {
+          const { error: deleteError } = await db.from("products")
+            .delete()
+            .eq("id", product.id)
+            .eq("shop_id", existingShop.id);
+          if (deleteError) throw deleteError;
+        } catch (error) {
+          console.error("Product deletion failed:", error);
+          productMessage.textContent = t("product_error") + (error.message || "Network error");
+          remove.disabled = false;
+          return;
+        }
+        let imageCleanupError = null;
+        if (product.image_url) {
+          const marker = "/storage/v1/object/public/product-images/";
+          const at = product.image_url.indexOf(marker);
+          if (at >= 0) {
+            try {
+              const path = decodeURIComponent(product.image_url.slice(at + marker.length));
+              const { error } = await db.storage.from("product-images").remove([path]);
+              if (error) imageCleanupError = error;
+            } catch (error) {
+              imageCleanupError = error;
+            }
           }
         }
-      }
-      productMessage.textContent = imageCleanupError
-        ? t("product_image_cleanup_error") + imageCleanupError.message
-        : t("product_deleted");
-      await loadProducts();
-      await loadOverview();
-    });
+        productMessage.textContent = imageCleanupError
+          ? t("product_image_cleanup_error") + imageCleanupError.message
+          : t("product_deleted");
+        await loadProducts();
+        await loadOverview();
+      });
 
-    actions.append(edit, toggle, remove);
-    info.append(title, price, description, status, actions);
-    item.appendChild(info);
-    productList.appendChild(item);
-  });
+      actions.append(edit, toggle, remove);
+      info.append(title, price, description, status, actions);
+      item.appendChild(info);
+      productList.appendChild(item);
+    });
   } catch (error) {
     console.error("Products loading failed:", error);
     productMessage.textContent = t("product_error") + (error.message || "Network error");
+    productsLoadFailed = true;
+  } finally {
+    productsLoading = false;
+    loadMoreButton.disabled = false;
+    loadMoreButton.hidden = !(productsHasMore || productsLoadFailed);
+    loadMoreButton.textContent = productsLoadFailed ? t("products_retry_more") : t("products_load_more");
   }
 }
 
