@@ -505,13 +505,13 @@ BEGIN
         status='pending',attempt_count=0,next_attempt_at=pg_catalog.now(),
         last_error_code=NULL,updated_at=pg_catalog.now();
 
-  RETURN COALESCE(NEW,OLD);
+  RETURN NULL;
 END;
 $function$;
 
 DROP TRIGGER IF EXISTS products_whatsapp_catalog_queue ON public.products;
 CREATE TRIGGER products_whatsapp_catalog_queue
-  AFTER INSERT OR UPDATE OF name,description,price,image_url,is_available,category_id,shop_id OR DELETE
+  AFTER INSERT OR UPDATE OR DELETE
   ON public.products
   FOR EACH ROW EXECUTE FUNCTION private.queue_whatsapp_product_catalog_change();
 
