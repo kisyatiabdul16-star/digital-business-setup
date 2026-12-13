@@ -60,5 +60,7 @@ jobs:
         run: node scripts/check_whatsapp_order_exception_queue.mjs
       - name: Check WhatsApp business insights snapshot
         run: node scripts/check_whatsapp_business_insights.mjs
+      - name: Check WhatsApp smart reorder forecast
+        run: node scripts/check_whatsapp_smart_reorder.mjs
       - name: Check WhatsApp webhook claim leases
         run: node scripts/check_whatsapp_webhook_claim_leases.mjs
