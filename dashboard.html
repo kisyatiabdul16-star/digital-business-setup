@@ -136,7 +136,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
           <h3 data-i18n="product_form_title">Taarifa za bidhaa</h3>
           <div class="field"><label for="productName" data-i18n="product_name">Jina la bidhaa *</label><input id="productName" required minlength="1" maxlength="150" data-i18n-placeholder="product_name_placeholder" placeholder="Mfano: Shati la kitenge"></div>
           <div class="field"><label for="productDescription" data-i18n="product_description">Maelezo ya bidhaa</label><textarea id="productDescription" maxlength="2000" data-i18n-placeholder="product_description_placeholder" placeholder="Maelezo mafupi ya bidhaa..."></textarea></div>
-          <div class="field"><label for="productPrice" id="productPriceLabel" data-i18n="product_price">Bei (TZS) *</label><input id="productPrice" type="number" min="0.01" step="0.01" required></div>
+          <div class="field"><label for="productPrice" id="productPriceLabel" data-i18n="product_price">Bei (TZS) *</label><input id="productPrice" type="number" min="0.01" max="999999999999.99" step="0.01" required></div>
           <div class="field"><label for="productImage" data-i18n="product_image">Picha ya bidhaa (hiari, hadi 5 MB)</label><input id="productImage" type="file" accept="image/jpeg,image/png,image/webp"></div>
           <div class="product-form-actions"><button id="productSaveButton" type="submit" data-i18n="product_add">Ongeza bidhaa</button><button id="cancelEdit" type="button" hidden class="button-secondary" data-i18n="cancel">Ghairi</button></div>
           <p id="productMessage" role="status" aria-live="polite"></p>
