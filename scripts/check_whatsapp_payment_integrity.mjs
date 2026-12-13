@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const migration = await readFile(new URL("../supabase/migrations/20261213172744_whatsapp_payment_callback_integrity.sql", import.meta.url), "utf8");
-const foundation = await readFile(new URL("../supabase/migrations/20261213153156_whatsapp_order_payment_lifecycle_foundation.sql", import.meta.url), "utf8");
+const foundation = await readFile(new URL("../supabase/migrations/20261213152600_whatsapp_order_payment_lifecycle_foundation.sql", import.meta.url), "utf8");
 const docs = await readFile(new URL("../docs/KHANWHSP-MASTER-STATUS.md", import.meta.url), "utf8");
 
 for (const token of [
