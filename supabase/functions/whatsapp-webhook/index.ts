@@ -1153,7 +1153,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "Amri zinazopatikana:",
       "MUHTASARI — muhtasari wa biashara",
       "RIPOTI — takwimu za oda, malipo na madeni za siku 7 zilizopita",
-      "INTEL — bidhaa zinazouza, stock ndogo na delivery zinazochelewa",
+      "INTEL — bidhaa zinazouza, stock ndogo na delivery zinazochelewa",\n      "REORDER — makadirio ya stock ya kuagiza tena",
       "BIDHAA — bidhaa 10 za karibuni",
       "MAKUNDI — angalia makundi ya bidhaa",
       "ONGEZA KUNDI jina — tengeneza kundi",
@@ -1181,6 +1181,43 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "",
       "Mfano: ONGEZA Sukari 1kg | 3000",
     ].join("\n");
+  }
+
+  if (/^(REORDER|AGIZA TENA|MAKADIRIO YA STOCK)$/i.test(message)) {
+    if (!["owner", "manager"].includes(String(operator.operator_role || "").toLowerCase())) {
+      return "Mapendekezo ya kuagiza stock yanapatikana kwa mmiliki na meneja pekee.";
+    }
+    const result = await admin.rpc("whatsapp_smart_reorder_snapshot", {
+      p_shop_id: operator.shop_id,
+      p_lookback_days: 30,
+      p_target_cover_days: 14,
+    });
+    if (result.error) throw new Error("whatsapp_smart_reorder_failed");
+    const forecast = result.data || {};
+    const rows = Array.isArray(forecast.recommendations) ? forecast.recommendations : [];
+    const urgent = rows.filter((row: any) => row.recommendation === "reorder_now");
+    const soon = rows.filter((row: any) => row.recommendation === "reorder_soon");
+    const noHistory = rows.filter((row: any) => row.recommendation === "insufficient_sales_history");
+    const formatRow = (row: any) => {
+      const cover = row.estimated_days_of_cover == null ? "haijulikani" : row.estimated_days_of_cover + " siku";
+      return row.product_name + " — stock " + row.available +
+        ", wastani " + row.average_daily_units + "/siku, inatosha " + cover +
+        (row.suggested_reorder_units == null ? "" : ", pendekezo " + row.suggested_reorder_units + " vipande");
+    };
+    return [
+      "SMART REORDER · SIKU 30 ZA HISTORIA",
+      "Lengo: kuwa na stock ya takriban siku " + forecast.target_cover_days,
+      "Bidhaa zinazohitaji kuagizwa sasa: " + (forecast.reorder_now_count || 0),
+      ...(urgent.length ? urgent.slice(0, 6).map((row: any) => "🔴 " + formatRow(row)) : ["Hakuna bidhaa iliyovuka kiwango cha tahadhari."]),
+      "",
+      "ZIAGIZWE KARIBU",
+      ...(soon.length ? soon.slice(0, 6).map((row: any) => "🟠 " + formatRow(row)) : ["Hakuna bidhaa iliyokadiriwa kuhitaji kuagizwa ndani ya siku 14."]),
+      "",
+      "HAZINA HISTORIA YA MAUZO YA KUTOSHA",
+      ...(noHistory.length ? noHistory.slice(0, 4).map((row: any) => row.product_name + " — weka kumbukumbu za mauzo kwanza.") : ["Hakuna."]),
+      "",
+      "Makadirio yanatumia oda zilizolipwa na kuthibitishwa ndani ya siku 30 pamoja na stock inayopatikana. Haya si oda ya kununua; hakiki supplier, muda wa usafirishaji na fedha kabla ya kuagiza."
+    ].join("\\n").slice(0, 3800);
   }
 
   if (/^(INTEL|AKILI YA BIASHARA|BUSINESS INTELLIGENCE)$/i.test(message)) {
