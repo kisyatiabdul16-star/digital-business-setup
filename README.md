@@ -116,14 +116,14 @@ The current GitHub Actions quality workflow checks the four application pages fo
 - Images without `alt` attributes
 - New-tab links missing `noopener noreferrer`
 
-The Playwright browser smoke workflow additionally checks the live catalogue, cart quantity controls, client-side invalid-phone rejection, product search, language switching, unknown-shop handling, password recovery entry, password policy UI, and redirects from protected seller pages. The storefront loads products in 24-item pages so customers do not need to download a very large catalogue before seeing the first products. It does not submit a real customer order or test authenticated seller changes. These checks do not replace accessibility testing with assistive technology or direct Supabase policy/RPC tests.
+The Playwright browser smoke workflow additionally checks the live catalogue, cart quantity controls, client-side invalid-phone rejection, product search, language switching, unknown-shop handling, password recovery entry, password policy UI, and redirects from protected seller pages. The storefront loads products in 24-item pages and the seller dashboard loads products in 50-item pages, so neither side needs to download a very large catalogue before displaying the first products. It does not submit a real customer order or test authenticated seller changes. These checks do not replace accessibility testing with assistive technology or direct Supabase policy/RPC tests.
 
 ## Current MVP boundaries
 
 Included:
 - Seller authentication and password recovery
 - Shop profile setup
-- Product catalogue management and image uploads
+- Product catalogue management with 50-item seller pagination and image uploads
 - Public catalogue with 24-item pagination and product search
 - Shopping cart and database-backed order creation
 - WhatsApp order handoff
