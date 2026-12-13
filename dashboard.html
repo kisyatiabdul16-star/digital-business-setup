@@ -697,6 +697,17 @@ document.getElementById("loadMoreProducts").addEventListener("click", () => {
   loadProducts(productsOffset === 0);
 });
 
+async function syncWhatsAppCatalogueQuietly() {
+  try {
+    const { data, error } = await db.functions.invoke("whatsapp-catalog-sync", { body: {} });
+    if (error) console.info("WhatsApp catalogue sync will retry later:", error.message);
+    return data || null;
+  } catch (error) {
+    console.info("WhatsApp catalogue sync is unavailable; queued changes are preserved.", error);
+    return null;
+  }
+}
+
 async function loadProducts(reset = true) {
   if (!existingShop || productsLoading) return;
   const loadMoreButton = document.getElementById("loadMoreProducts");
@@ -789,6 +800,7 @@ async function loadProducts(reset = true) {
             .eq("id", product.id)
             .eq("shop_id", existingShop.id);
           if (updateError) throw updateError;
+          await syncWhatsAppCatalogueQuietly();
           await loadProducts();
           await loadOverview();
         } catch (error) {
@@ -817,6 +829,7 @@ async function loadProducts(reset = true) {
           remove.disabled = false;
           return;
         }
+        await syncWhatsAppCatalogueQuietly();
         let imageCleanupError = null;
         if (product.image_url) {
           const marker = "/storage/v1/object/public/product-images/";
@@ -936,6 +949,7 @@ productForm.addEventListener("submit", async event => {
 
     if (result.error) throw result.error;
 
+    await syncWhatsAppCatalogueQuietly();
     let oldImageCleanupError = null;
     if (file && editingProduct && editingProduct.image_url) {
       const marker = "/storage/v1/object/public/product-images/";
