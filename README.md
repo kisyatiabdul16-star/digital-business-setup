@@ -62,6 +62,7 @@ The application currently relies on these database objects:
 - The public shop view must use `security_invoker` and column-level grants must keep owner identifiers private.
 - Keep `anon` and `authenticated` table grants minimal; in particular, neither role should retain unnecessary `TRUNCATE` or `TRIGGER` privileges.
 - Sellers should access only their own shop data and orders.
+- Each account owns at most one shop, matching the seller dashboard's single-shop workflow.
 - Product categories must belong to the same shop as their products; the composite foreign key enforces this even for direct API requests.
 - Product prices are positive, stored to two decimal places, and capped to the maximum supported order-total range.
 - Order creation must go through the database RPC, which validates products and calculates prices on the server.
