@@ -135,4 +135,4 @@ Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field
 - Only linked shop owners and managers can create debt or record cash repayments. Staff cannot post financial entries.
 - Credit entries are append-only; direct table access is revoked and private tables have RLS enabled.
 - DENI LIPA records only cash received directly and confirmed by the merchant. Customer WhatsApp claims are not provider verification. Mobile-money repayments need a verified provider callback and are not enabled by this command.
-- Customer names and balances are shown only to the linked merchant; phone numbers are not included in debt summaries.
+- Customer names and balances are shown only to the linked merchant in merchant summaries. A customer can send `DENI LANGU` or tap `Deni langu` to read only the account matching their own WhatsApp sender number and the shop number they contacted; raw phone numbers are not stored in the credit ledger.
