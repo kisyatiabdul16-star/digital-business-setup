@@ -70,6 +70,7 @@ The application currently relies on these database objects:
 - `create_public_order(...)` is intentionally executable by `anon` because customers do not sign in. It must remain narrowly validated, idempotent, use a fixed empty `search_path`, and calculate totals from database prices. Do not expose other write RPCs to anonymous users.
 - `seller_update_order_status(...)` is authenticated-only and must verify that the caller owns the order's shop before changing status.
 - The public shop catalogue view uses `security_invoker`; anonymous access is limited by column grants and an active-shop RLS policy.
+- Seller write grants are column-scoped: owners cannot change shop ownership/status, product ownership, primary IDs, or creation timestamps through the Data API.
 - Do not grant `TRUNCATE`, `TRIGGER` or `REFERENCES` to `anon` or `authenticated` on application tables unless a reviewed feature explicitly needs them.
 - Never place a Supabase `service_role` key or any other secret in frontend code, GitHub Pages, or this repository.
 - Storage write/delete policies must restrict sellers to their own shop folder.
