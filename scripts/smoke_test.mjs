@@ -130,9 +130,10 @@ try {
   await storageFailurePage.locator("#customerName").fill("Browser Test");
   await storageFailurePage.locator("#customerPhone").fill("0761708986");
   await storageFailurePage.locator("#placeOrder").click();
-  await storageFailurePage.waitForFunction(() =>
-    document.querySelector("#orderMessage")?.textContent.includes("Kifaa hiki hakiwezi")
-  );
+  await storageFailurePage.waitForFunction(() => {
+    const message = document.querySelector("#orderMessage")?.textContent || "";
+    return message.includes("Kifaa hiki hakiwezi") || message.includes("cannot safely identify a retry");
+  });
   assert.equal(orderRpcRequests.length, 0, "Checkout called the order RPC without a persisted retry key.");
   await storageFailurePage.close();
 
