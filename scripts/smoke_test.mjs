@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+
+const baseUrl = "https://kisyatiabdul16-star.github.io/digital-business-setup";
+const shopSlug = process.env.DBS_SMOKE_SHOP_SLUG || "khan-test-store-36a2d1a6";
+const browser = await chromium.launch({ headless: true });
+const context = await browser.newContext();
+const pageErrors = [];
+const page = await context.newPage();
+
+page.on("pageerror", error => pageErrors.push(error.message));
+
+try {
+  // Public storefront: verify the real Supabase-backed catalogue and cart.
+  const storeResponse = await page.goto(
+    `${baseUrl}/store.html?shop=${encodeURIComponent(shopSlug)}`,
+    { waitUntil: "domcontentloaded" }
+  );
+  assert(storeResponse?.ok(), "Storefront HTTP response was not successful.");
+  await page.locator("#storeContent").waitFor({ state: "visible", timeout: 60000 });
+
+  const shopName = (await page.locator("#shopName").innerText()).trim();
+  assert(shopName.length > 0, "Public shop name is empty.");
+
+  const products = page.locator("#productGrid .product");
+  await products.first().waitFor({ state: "visible", timeout: 60000 });
+  const productName = (await products.first().locator("h3").innerText()).trim();
+  assert(productName.length > 0, "First catalogue product has no name.");
+
+  await products.first().locator("button").click();
+  await page.locator("#cartItems .cart-row").waitFor({ state: "visible" });
+  assert(
+    (await page.locator("#cartItems").innerText()).includes(productName),
+    "Adding a product did not update the cart."
+  );
+
+  await page.locator("#languageBtn").click();
+  assert.equal((await page.locator("#cartTitle").innerText()).trim(), "Your cart");
+  await page.locator("#search").fill(productName);
+  assert((await products.count()) >= 1, "Catalogue search hid the matching product.");
+
+  // Authentication UI: verify bilingual recovery entry and password policy UX.
+  await page.goto(`${baseUrl}/index.html`, { waitUntil: "domcontentloaded" });
+  await page.locator("#authForm").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#password").evaluate(input => input.minLength), 6);
+  await page.locator("#switchBtn").click();
+  assert.equal(await page.locator("#password").evaluate(input => input.minLength), 8);
+  await page.locator("#switchBtn").click();
+  await page.locator("#forgotPasswordBtn").click();
+  await page.locator("#recoveryRequestPanel").waitFor({ state: "visible" });
+
+  // Protected seller pages must send unauthenticated visitors to sign-in.
+  await page.goto(`${baseUrl}/dashboard.html`, { waitUntil: "domcontentloaded" });
+  await page.waitForURL(/index\\.html/, { timeout: 15000 });
+  await page.goto(`${baseUrl}/orders.html`, { waitUntil: "domcontentloaded" });
+  await page.waitForURL(/index\\.html/, { timeout: 15000 });
+
+  assert.deepEqual(pageErrors, [], `Browser JavaScript errors: ${pageErrors.join("; ")}`);
+  console.log("PASS: storefront catalogue, cart, search, language, auth recovery, password UX, and seller-route protection.");
+} finally {
+  await browser.close();
+}
