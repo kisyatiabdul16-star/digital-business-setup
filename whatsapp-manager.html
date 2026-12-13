@@ -287,7 +287,10 @@ function renderMetaConnection(connection,catalogs){
   $("metaConnectPanel").hidden=!!connected;
   if(!connected)return;
   $("metaConnectedTitle").textContent="Namba ya biashara: "+(connection.display_phone_number||connection.phone_number_id);
-  $("metaConnectedDetails").textContent="WABA: "+connection.waba_id+" · Hali ya katalogi: "+(connection.catalog_status||"needs_catalog");
+  $("metaConnectedDetails").textContent="WABA: "+connection.waba_id+
+    " · Katalogi: "+(connection.catalog_status||"needs_catalog")+
+    (connection.is_on_biz_app?" · WhatsApp Business App inaendelea kufanya kazi kwenye namba hii.":"")+
+    (connection.token_expires_at?" · Tokeni inaisha: "+new Date(connection.token_expires_at).toLocaleDateString():"");
   const hasCatalog=Boolean(connection.catalog_id);
   const missingPermissions=connection.catalog_status==="missing_permissions";
   $("metaCatalogReady").hidden=!hasCatalog;
@@ -322,9 +325,10 @@ async function refreshMetaConnection(){
     }else{
       $("metaConnectPanel").hidden=false;
       $("metaStatus").textContent=result.config.configured
-        ?"Meta Embedded Signup iko tayari kwa kuunganisha namba ya biashara."
+        ?"Meta Embedded Signup v5 iko tayari kwa kuunganisha namba ya biashara."
         :"Usanidi wa Meta bado haujakamilika. App ID, Config ID na App Secret zinahitajika upande wa seva.";
       $("metaSetupHelp").hidden=result.config.configured;
+      $("connectMetaWhatsApp").disabled=!result.config.configured;
     }
   }catch(error){
     $("metaStatus").textContent="Imeshindikana kupakia hali ya Meta WhatsApp.";
