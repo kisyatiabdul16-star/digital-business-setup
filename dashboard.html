@@ -520,7 +520,7 @@ async function startDashboard() {
     message.textContent = t("login_required");
 
     setTimeout(() => {
-      window.location.href = "./index.html";
+      window.location.href = "./login.html";
     }, 1800);
 
     return;
@@ -973,7 +973,7 @@ document.getElementById("logout").addEventListener("click", async () => {
   try {
     const { error } = await db.auth.signOut();
     if (error) throw error;
-    window.location.href = "./index.html";
+    window.location.href = "./login.html";
   } catch (error) {
     console.error("Logout failed:", error);
     message.textContent = t("logout_error") + (error.message || "Network error");
