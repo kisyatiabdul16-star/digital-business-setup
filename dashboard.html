@@ -598,6 +598,7 @@ form.addEventListener("submit", async event => {
         .from("shops")
         .update(payload)
         .eq("id", existingShop.id)
+        .eq("owner_id", currentUser.id)
         .select()
         .single();
     } else {
