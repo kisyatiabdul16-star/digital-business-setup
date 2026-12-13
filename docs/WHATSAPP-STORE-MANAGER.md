@@ -23,6 +23,13 @@
 - The backend exchanges the short-lived signup code server-side, verifies the phone number belongs to the returned WABA, checks granted permissions, subscribes the Meta app to the WABA webhook and stores the per-shop access token in Supabase Vault.
 - A seller can select or attach an existing Commerce Catalog to the WABA. The business number and the seller's personal operator number are deliberately separate connections.
 
+### Printable customer QR code
+- The manager generates a QR code in the browser from the same verified Meta display phone number used for the store's wa.me link.
+- The QR contains only the customer WhatsApp link and its pre-filled catalogue request. No phone number or link is sent to a QR-generation API.
+- Shop operators can download a PNG or print a clean QR sheet from the manager page.
+- The QR remains hidden unless the linked connection returns a valid public display phone number. The implementation never treats Meta's phone_number_id as a public telephone number.
+- QRCode.js 1.0.0 is pinned to a fixed CDN URL with Subresource Integrity; its MIT license is retained by the upstream project.
+
 ### Shareable customer entry link
 - After a shop connects its WhatsApp Business number, the manager page builds a customer-facing wa.me link from Meta's verified display phone number.
 - The link pre-fills a short Kiswahili request for the product catalogue. The customer still chooses to send the message; this does not send unsolicited messages or add customers to a marketing list.

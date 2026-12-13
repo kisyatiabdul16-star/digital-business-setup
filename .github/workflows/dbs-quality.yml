@@ -26,3 +26,5 @@ jobs:
         run: node scripts/check_whatsapp_manager_menu.mjs
       - name: Check WhatsApp store share link
         run: node scripts/check_whatsapp_store_share.mjs
+      - name: Check WhatsApp store QR
+        run: node scripts/check_whatsapp_store_qr.mjs

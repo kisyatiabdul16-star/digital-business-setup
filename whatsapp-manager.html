@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#102b36">
 <link rel="icon" type="image/svg+xml" href="./assets/brand/khan-digital-mark.svg">
 <title>WhatsApp Manager | Khan Digital</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 <style>
 :root{--ink:#142b3a;--green:#08765d;--muted:#64748b;--line:#e2e8f0;--bg:#f4f8f6}
@@ -21,6 +22,18 @@ button{border:0;border-radius:10px;padding:13px 17px;background:var(--green);col
 button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#64748b}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
 .code{font-size:clamp(32px,8vw,48px);font-weight:900;letter-spacing:.16em;text-align:center;padding:20px;background:#edf7f2;border:1px dashed #9dc9b7;border-radius:14px;font-variant-numeric:tabular-nums}
+#metaQrPrint{margin-top:20px;padding:20px;border:1px solid var(--line);border-radius:14px;background:#fff;text-align:center}
+#metaQrCode{display:flex;justify-content:center;align-items:center;min-height:220px;margin:14px auto}
+#metaQrCode img,#metaQrCode canvas{max-width:100%;height:auto!important}
+#metaQrShopName{font-size:22px;font-weight:900;margin:0 0 6px}
+.qr-caption{font-size:13px;color:var(--muted);max-width:360px;margin:8px auto}
+@media print{
+  @page{size:auto;margin:12mm}
+  body *{visibility:hidden!important}
+  #metaQrPrint,#metaQrPrint *{visibility:visible!important}
+  #metaQrPrint{display:block!important;position:absolute;left:0;top:0;width:100%;margin:0;padding:12mm;border:0;border-radius:0}
+  #metaQrActions{display:none!important}
+}
 [hidden]{display:none!important}footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
 </style>
 </head>
@@ -76,6 +89,17 @@ button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#64748b}
         <button id="shareMetaCustomerLink" class="secondary" type="button">Shiriki kiungo</button>
       </div>
       <p id="metaShareStatus" class="muted" role="status" aria-live="polite"></p>
+      <div id="metaQrPrint">
+        <p class="kicker">UNGANISHA NA DUKA</p>
+        <p id="metaQrShopName">Duka lako</p>
+        <div id="metaQrCode" role="img" aria-label="QR code ya kufungua WhatsApp ya duka"></div>
+        <p class="qr-caption">Scan QR hii kwa kamera ya simu. WhatsApp itafunguka na ujumbe wa kuomba katalogi ukiwa tayari. Bonyeza Tuma kuanza mazungumzo.</p>
+      </div>
+      <div id="metaQrActions" class="actions">
+        <button id="downloadMetaQr" type="button">Pakua QR (PNG)</button>
+        <button id="printMetaQr" class="secondary" type="button">Chapisha QR</button>
+      </div>
+      <p id="metaQrStatus" class="muted" role="status" aria-live="polite"></p>
     </div>
     <div id="metaCatalogPicker" hidden>
       <label for="metaCatalogSelect">Chagua katalogi ya duka</label>
@@ -122,13 +146,33 @@ function renderMetaShareLink(connection){
   const valid=/^[0-9]{8,15}$/.test(phone);
   $("metaSharePanel").hidden=!valid;
   currentCustomerLink="";
+  $("metaQrCode").textContent="";
+  $("downloadMetaQr").disabled=true;
+  $("printMetaQr").disabled=true;
   if(!valid)return;
   currentCustomerLink="https://wa.me/"+phone+"?text="+encodeURIComponent("Habari, naomba kuona katalogi ya bidhaa.");
   $("metaCustomerLink").href=currentCustomerLink;
   $("metaCustomerLinkInput").value=currentCustomerLink;
+  $("metaQrShopName").textContent=connection.shop_name||"Duka lako";
   $("metaShareStatus").textContent=connection.catalog_status==="ready"
     ?"Kiungo kiko tayari. Wateja watafungua mazungumzo ya WhatsApp na kuomba katalogi."
     :"Kiungo kinafungua mazungumzo ya WhatsApp. Kamilisha kuunganisha katalogi ili wateja waone bidhaa moja kwa moja.";
+  if(typeof QRCode!=="function"){
+    $("metaQrStatus").textContent="QR haijapakia. Hakikisha intaneti ipo kisha pakia ukurasa upya.";
+    return;
+  }
+  try{
+    new QRCode($("metaQrCode"),{
+      text:currentCustomerLink,width:240,height:240,
+      colorDark:"#102b36",colorLight:"#ffffff",
+      correctLevel:QRCode.CorrectLevel.M
+    });
+    $("downloadMetaQr").disabled=false;
+    $("printMetaQr").disabled=false;
+    $("metaQrStatus").textContent="QR iko tayari. Unaweza kuipakua au kuichapisha.";
+  }catch(error){
+    $("metaQrStatus").textContent="Imeshindikana kutengeneza QR. Jaribu kupakia ukurasa upya.";
+  }
 }
 
 async function invoke(action,extra={}){
@@ -404,6 +448,24 @@ $("disconnectMetaWhatsApp").addEventListener("click",async()=>{
     await refreshMetaConnection();
   }catch(error){showMetaMessage(error.message);}
   finally{$("disconnectMetaWhatsApp").disabled=false;}
+});
+
+$("downloadMetaQr").addEventListener("click",()=>{
+  const canvas=$("metaQrCode").querySelector("canvas");
+  const image=$("metaQrCode").querySelector("img");
+  const dataUrl=canvas?canvas.toDataURL("image/png"):(image?image.src:"");
+  if(!dataUrl){$("metaQrStatus").textContent="QR haijawa tayari kupakuliwa.";return;}
+  const link=document.createElement("a");
+  const safeName=String($("metaQrShopName").textContent||"khan-digital").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48)||"khan-digital";
+  link.href=dataUrl;link.download=safeName+"-whatsapp-qr.png";
+  document.body.appendChild(link);link.click();link.remove();
+  $("metaQrStatus").textContent="QR imeandaliwa kupakuliwa kama picha ya PNG.";
+});
+$("printMetaQr").addEventListener("click",()=>{
+  if(!$("metaQrCode").querySelector("canvas")&&!$("metaQrCode").querySelector("img")){
+    $("metaQrStatus").textContent="QR haijawa tayari kuchapishwa.";return;
+  }
+  window.print();
 });
 
 $("copyMetaCustomerLink").addEventListener("click",async()=>{
