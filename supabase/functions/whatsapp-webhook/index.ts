@@ -688,7 +688,7 @@ async function sendManagerMenu(recipient: string): Promise<void> {
                 { id: "KM_ORDERS", title: "Oda", description: "Oda za karibuni na hali zake." },
                 { id: "KM_STOCK", title: "Stock", description: "Angalia bidhaa, stock iliyopo na iliyohifadhiwa." },
                 { id: "KM_ADD_PRODUCT", title: "Ongeza bidhaa", description: "Ongeza bidhaa mpya na bei yake." },
-                { id: "KM_CHANGE_PRICE", title: "Badili bei", description: "Badili bei ya bidhaa iliyopo." },
+                { id: "KM_STAFF", title: "Wafanyakazi", description: "Alika meneja au mfanyakazi na dhibiti ruhusa." },
                 { id: "KM_CONFIRM_ORDER", title: "Thibitisha oda", description: "Kubali oda kwa kutumia rejea yake." },
                 { id: "KM_COMPLETE_ORDER", title: "Kamilisha oda", description: "Weka oda kuwa imekamilika." },
                 { id: "KM_CANCEL_ORDER", title: "Ghairi oda", description: "Ghairi oda kwa kutumia rejea yake." },
@@ -711,6 +711,22 @@ async function sendManagerMenu(recipient: string): Promise<void> {
 
 async function handleCommand(senderHash: string, input: string): Promise<string> {
   const message = cleanText(input);
+  const operatorJoinMatch = message.match(/^JIUNGE\s+([0-9]{8})$/i);
+  if (operatorJoinMatch) {
+    const joined = await admin.rpc("whatsapp_complete_operator_invite", {
+      p_code_hash: await sha256(operatorJoinMatch[1]),
+      p_sender_hash: senderHash,
+    });
+    if (joined.error) throw new Error("whatsapp_operator_invite_accept_failed");
+    if (!joined.data?.linked) {
+      if (joined.data?.reason === "wrong_sender") return "Msimbo huu umetolewa kwa namba nyingine ya WhatsApp. Tumia namba uliyoalikwa nayo.";
+      return "Mwaliko haupo tena, umeisha muda wake au tayari umetumika. Muombe mmiliki atume mwaliko mpya.";
+    }
+    return "Karibu kwenye timu ya " + String(joined.data.display_name || "duka") +
+      "! Umeunganishwa kama " + (joined.data.operator_role === "manager" ? "MENEJA" : "MFANYAKAZI") +
+      ". Tuma MENYU kuona huduma unazoruhusiwa kutumia.";
+  }
+
   const linkMatch = message.match(/^(?:UNGANISHA|LINK)\s+([0-9]{10})$/i);
 
   if (linkMatch) {
@@ -724,6 +740,62 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       return "Msimbo si sahihi, umeisha muda wake au tayari umetumika. Ingia kwenye akaunti yako ya Khan Digital na tengeneza msimbo mpya.";
     }
     return "Hongera! Namba yako imeunganishwa na duka la " + result.data.shop_name + ".\n\nTuma MENYU kuona huduma.";
+  }
+
+  if (/^WAFANYAKAZI$/i.test(message)) {
+    const listed = await admin.rpc("whatsapp_manager_list_operators", { p_sender_hash: senderHash });
+    if (listed.error) {
+      if ((listed.error.message || "").includes("Permission denied")) return "Orodha ya wafanyakazi inapatikana kwa mmiliki au meneja.";
+      throw new Error("whatsapp_operator_list_failed");
+    }
+    const rows = Array.isArray(listed.data) ? listed.data : [];
+    if (!rows.length) return "Hakuna wafanyakazi waliounganishwa.";
+    return "TIMU YA DUKA\n" + rows.map((row: any, index: number) =>
+      String(index + 1) + ". " + row.display_name + " — " + row.operator_role.toUpperCase() +
+      " — " + row.status.toUpperCase() + " — ID ..." + row.sender_hint
+    ).join("\n");
+  }
+
+  const inviteMatch = message.match(/^ONGEZA\s+MFANYAKAZI\s+(.{2,100}?)\s*\|\s*([+0-9() .-]{8,20})\s*\|\s*(manager|meneja|staff|mfanyakazi)$/i);
+  if (inviteMatch) {
+    if (!senderHashSecret) throw new Error("whatsapp_sender_hash_secret_missing");
+    const phone = inviteMatch[2].replace(/\D/g, "");
+    if (phone.length < 8 || phone.length > 15) return "Namba si sahihi. Tumia mfano: ONGEZA MFANYAKAZI Asha | 255712345678 | staff";
+    const role = /^(manager|meneja)$/i.test(inviteMatch[3]) ? "manager" : "staff";
+    const code = randomNumericCode(8);
+    const invitedHash = await hmac(senderHashSecret, phone);
+    const created = await admin.rpc("whatsapp_manager_create_operator_invite", {
+      p_sender_hash: senderHash,p_invited_sender_hash: invitedHash,
+      p_display_name: inviteMatch[1].trim(),p_operator_role: role,p_code_hash: await sha256(code),
+    });
+    if (created.error) {
+      const detail = created.error.message || "";
+      if (detail.includes("Only shop owner")) return "Mmiliki wa duka pekee ndiye anayeweza kuongeza wafanyakazi.";
+      if (detail.includes("already an active operator")) return "Namba hiyo tayari ni sehemu ya timu ya duka.";
+      return "Mwaliko haujatengenezwa. Hakiki namba na taarifa kisha jaribu tena.";
+    }
+    return "MWALIKO WA TIMU UMEUNDWA\nJina: " + inviteMatch[1].trim() +
+      "\nNafasi: " + role.toUpperCase() +
+      "\nMsimbo: " + code +
+      "\nMuda: dakika 15\nMpe mfanyakazi msimbo huu. Atume JIUNGE " + code +
+      " kwenda namba rasmi ya Khan Digital akiwa kwenye namba hiyo hiyo ya WhatsApp. Msimbo ni wa matumizi mara moja.";
+  }
+
+  const revokeMatch = message.match(/^ONDOA\s+MFANYAKAZI\s+([+0-9() .-]{8,20})$/i);
+  if (revokeMatch) {
+    if (!senderHashSecret) throw new Error("whatsapp_sender_hash_secret_missing");
+    const phone = revokeMatch[1].replace(/\D/g, "");
+    if (phone.length < 8 || phone.length > 15) return "Namba si sahihi.";
+    const revoked = await admin.rpc("whatsapp_manager_revoke_operator", {
+      p_sender_hash: senderHash,p_target_sender_hash: await hmac(senderHashSecret, phone),
+      p_request_id: crypto.randomUUID(),
+    });
+    if (revoked.error) {
+      if ((revoked.error.message || "").includes("Only shop owner")) return "Mmiliki pekee ndiye anayeweza kuondoa wafanyakazi.";
+      throw new Error("whatsapp_operator_revoke_failed");
+    }
+    return revoked.data ? "Ruhusa ya mfanyakazi imeondolewa. Namba hiyo haiwezi tena kusimamia duka." :
+      "Sijaweza kupata mfanyakazi huyo hai. Namba ya mmiliki haiwezi kuondolewa.";
   }
 
   const contextResult = await admin.rpc("whatsapp_manager_context", {
@@ -1326,6 +1398,7 @@ Deno.serve(async (req: Request) => {
           KM_DELIVERY:"Usimamizi wa delivery\nCourier ajisajili kupitia WhatsApp ya duka: COURIER JIUNGE | Jina | Eneo | Aina ya chombo\nMfano: COURIER JIUNGE | Juma | Kinondoni | motorcycle\nKisha tuma: DELIVERY REJEA | preparing\nKumkabidhi: DELIVERY REJEA | assigned | Juma | 255712345678\nCourier atasimamia KUBALI, NIMECHUKUA, NIKO NJIANI na NIMEFIKISHA. Mabadiliko ya mmiliki yanahitaji uthibitisho.",
 
           KM_ADD_PRODUCT:"Tuma bidhaa mpya kwa muundo huu:\nONGEZA Jina la bidhaa | Bei\nMfano: ONGEZA Sukari 1kg | 3000",
+          KM_STAFF:"USIMAMIZI WA TIMU\nAlika: ONGEZA MFANYAKAZI Jina | Simu | manager/staff\nMfano: ONGEZA MFANYAKAZI Asha | 255712345678 | staff\nOrodha: WAFANYAKAZI\nOndoa: ONDOA MFANYAKAZI Simu\nMwaliko ni wa namba maalum, unaisha dakika 15 na hutumika mara moja. Mmiliki pekee ndiye anayeweza kualika au kuondoa timu.\nKubadili bei bado: BEI Jina | Bei mpya.",
           KM_CHANGE_PRICE:"Tuma mabadiliko ya bei kwa muundo huu:\nBEI Jina la bidhaa | Bei mpya\nMfano: BEI Sukari 1kg | 3500",
           KM_CONFIRM_ORDER:"Tuma: THIBITISHA ODA REJEA\nMfano: THIBITISHA ODA KD-12345",
           KM_COMPLETE_ORDER:"Tuma: KAMILISHA ODA REJEA\nMfano: KAMILISHA ODA KD-12345",
