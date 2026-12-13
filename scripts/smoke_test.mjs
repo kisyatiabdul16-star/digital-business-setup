@@ -153,8 +153,81 @@ try {
   await page.goto(`${baseUrl}/orders.html`, { waitUntil: "domcontentloaded" });
   await page.waitForURL(/index\.html/, { timeout: 15000 });
 
+  // Seller dashboard pagination UI with a deterministic mocked Supabase response.
+  const dashboardPage = await context.newPage();
+  dashboardPage.on("pageerror", error => pageErrors.push(error.message));
+  await dashboardPage.route("**/npm/@supabase/supabase-js@2.120.0*", route => route.abort());
+  await dashboardPage.addInitScript(() => {
+    const fakeShop = {
+      id: "00000000-0000-4000-8000-000000000001",
+      owner_id: "00000000-0000-4000-8000-000000000002",
+      shop_name: "DBS Pagination Test",
+      slug: "dbs-pagination-test",
+      phone_whatsapp: "255712345678",
+      currency: "TZS",
+      description: "",
+      address: ""
+    };
+    const fakeProducts = Array.from({ length: 123 }, (_, index) => ({
+      id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+      shop_id: fakeShop.id,
+      name: `Pagination Product ${index + 1}`,
+      description: "Mock product",
+      price: 1000 + index,
+      image_url: null,
+      is_available: true,
+      created_at: new Date(1700000000000 - index * 1000).toISOString()
+    }));
+    window.supabase = {
+      createClient: () => ({
+        auth: {
+          getUser: async () => ({ data: { user: { id: fakeShop.owner_id } }, error: null }),
+          signOut: async () => ({ error: null })
+        },
+        from: table => {
+          const filters = [];
+          let start = 0;
+          let end = 999999;
+          const query = {
+            select: () => query,
+            eq: (column, value) => { filters.push([column, value]); return query; },
+            order: () => query,
+            range: (from, to) => { start = from; end = to; return query; },
+            maybeSingle: async () => ({ data: fakeShop, error: null }),
+            then: (resolve, reject) => {
+              let result;
+              if (table === "products") {
+                const rows = fakeProducts.filter(row => filters.every(([key, value]) => row[key] === value));
+                result = { data: rows.slice(start, end + 1), count: rows.length, error: null };
+              } else {
+                result = { data: null, count: 7, error: null };
+              }
+              return Promise.resolve(result).then(resolve, reject);
+            }
+          };
+          return query;
+        }
+      })
+    };
+  });
+  await dashboardPage.goto(`${baseUrl}/dashboard.html`, { waitUntil: "domcontentloaded" });
+  await dashboardPage.locator("#productList .product-item").nth(49).waitFor({ state: "visible" });
+  assert.equal((await dashboardPage.locator("#productList .product-item").count()), 50);
+  assert.equal((await dashboardPage.locator("#productCount").innerText()).trim(), "123");
+  const sellerLoadMore = dashboardPage.locator("#loadMoreProducts");
+  await sellerLoadMore.click();
+  await dashboardPage.locator("#productList .product-item").nth(99).waitFor({ state: "visible" });
+  assert.equal((await dashboardPage.locator("#productList .product-item").count()), 100);
+  await sellerLoadMore.click();
+  await dashboardPage.locator("#productList .product-item").nth(122).waitFor({ state: "visible" });
+  assert.equal((await dashboardPage.locator("#productList .product-item").count()), 123);
+  await dashboardPage.locator("#language").selectOption("en");
+  await dashboardPage.locator("#productList .product-item").nth(49).waitFor({ state: "visible" });
+  assert.equal((await sellerLoadMore.innerText()).trim(), "Load more products");
+  await dashboardPage.close();
+
   assert.deepEqual(pageErrors, [], `Browser JavaScript errors: ${pageErrors.join("; ")}`);
-  console.log("PASS: storefront catalogue, cart quantity changes, invalid-phone rejection, search, language, unknown-shop handling, 390px mobile layout, auth recovery, password UX, and seller-route protection.");
+  console.log("PASS: storefront catalogue, cart quantity changes, invalid-phone rejection, search, language, unknown-shop handling, 390px mobile layout, auth recovery, password UX, and seller-route protection, and 123-product seller pagination.");
 } finally {
   await browser.close();
 }
