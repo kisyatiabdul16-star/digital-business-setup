@@ -1153,6 +1153,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "Amri zinazopatikana:",
       "MUHTASARI — muhtasari wa biashara",
       "RIPOTI — takwimu za oda, malipo na madeni za siku 7 zilizopita",
+      "INTEL — bidhaa zinazouza, stock ndogo na delivery zinazochelewa",
       "BIDHAA — bidhaa 10 za karibuni",
       "MAKUNDI — angalia makundi ya bidhaa",
       "ONGEZA KUNDI jina — tengeneza kundi",
@@ -1180,6 +1181,55 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "",
       "Mfano: ONGEZA Sukari 1kg | 3000",
     ].join("\n");
+  }
+
+  if (/^(INTEL|AKILI YA BIASHARA|BUSINESS INTELLIGENCE)$/i.test(message)) {
+    if (!["owner", "manager"].includes(String(operator.operator_role || "").toLowerCase())) {
+      return "Takwimu za kina zinapatikana kwa mmiliki na meneja wa duka pekee.";
+    }
+    const result = await admin.rpc("whatsapp_business_insights_snapshot", {
+      p_shop_id: operator.shop_id,
+      p_period_days: 7,
+    });
+    if (result.error) throw new Error("whatsapp_business_insights_failed");
+    const insight = result.data || {};
+    const salesRows = Array.isArray(insight.sales_by_shop_currency) ? insight.sales_by_shop_currency : [];
+    const top = Array.isArray(insight.top_products_by_verified_paid_orders) ? insight.top_products_by_verified_paid_orders : [];
+    const low = Array.isArray(insight.low_stock_products) ? insight.low_stock_products : [];
+    const delayed = Array.isArray(insight.delayed_deliveries) ? insight.delayed_deliveries : [];
+    const credit = Array.isArray(insight.customer_credit_outstanding_by_shop_currency) ? insight.customer_credit_outstanding_by_shop_currency : [];
+    const sections = [
+      "AKILI YA BIASHARA · SIKU 7",
+      ...salesRows.map((row: any) =>
+        "Oda: " + row.orders_total + " | Zimekamilika: " + row.orders_completed +
+        " | Zimeghairiwa: " + row.orders_cancelled +
+        "\nMalipo yaliyothibitishwa: " + money(row.verified_paid_total, row.currency) +
+        " | Bado hayajalipwa: " + money(row.unpaid_total, row.currency)
+      ),
+      "",
+      "BIDHAA ZINAZOUZA ZAIDI (ODA ZILIZOLIPWA)",
+      ...(top.length ? top.slice(0, 5).map((row: any, i: number) =>
+        (i + 1) + ". " + row.product_name_snapshot + " — vipande " + row.units_sold
+      ) : ["Bado hakuna mauzo yaliyothibitishwa ya kuonyesha."]),
+      "",
+      "STOCK INAYOKARIBIA KUISHA",
+      ...(low.length ? low.slice(0, 5).map((row: any) =>
+        row.product_name + " — inapatikana " + row.available + " (kiwango cha chini " + row.low_stock_threshold + ")"
+      ) : ["Hakuna bidhaa ya stock iliyofuatiliwa iliyo chini ya kiwango chake."]),
+      "",
+      "DELIVERY ZINAZOCHELEWA: " + (insight.delayed_delivery_count || 0),
+      ...(delayed.length ? delayed.slice(0, 5).map((row: any) =>
+        row.order_reference + " — " + row.delivery_status
+      ) : ["Hakuna delivery iliyovuka muda wa tahadhari."]),
+      "",
+      "MADENI YALIYOSALIA",
+      ...(credit.length ? credit.map((row: any) =>
+        money(row.outstanding, row.currency)
+      ) : ["Hakuna salio la deni lililorekodiwa."]),
+      "",
+      "Huu ni muhtasari wa kusaidia maamuzi; mfumo haujabadilisha stock, oda wala malipo."
+    ];
+    return sections.join("\n").slice(0, 3800);
   }
 
   if (/^(RIPOTI|RIPOTI 7|REPORT)$/i.test(message)) {
