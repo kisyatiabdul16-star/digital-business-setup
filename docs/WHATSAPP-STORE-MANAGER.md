@@ -194,3 +194,13 @@ Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field
 - Existing order totals and currency snapshots are not rewritten when the shop profile changes. This only changes the shop's current profile and currency for future activity.
 - The shop's public slug is not automatically changed when its display name changes, preserving existing shared links.
 
+
+
+## WhatsApp product availability controls
+
+- Owners and managers can temporarily hide a product from customers with `FICHA BIDHAA Jina` and restore it with `WEKA BIDHAA Jina`.
+- Both actions require a one-time confirmation code, and the server checks that the product still belongs to the operator's shop and has not been changed concurrently.
+- Hiding a product sets `products.is_available=false`; it does not delete the product, inventory balances, movement history or past order snapshots.
+- The product catalogue sync is triggered after confirmation so the availability change propagates to the connected WhatsApp catalogue.
+- Product archiving is intentionally reversible. Permanent deletion is not offered through WhatsApp because stock and order history must remain auditable.
+
