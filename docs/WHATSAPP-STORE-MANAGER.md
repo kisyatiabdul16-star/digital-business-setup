@@ -149,6 +149,17 @@ Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field
 - Customers can tap `Fuatilia oda` / send `FUATILIA_ODA` to see their recent order state and delivery stage (including courier name when assigned), scoped to the WhatsApp number and active shop they contacted. Courier phone numbers and internal delivery records are never returned.\n- Customer-facing automatic courier notifications and live courier GPS tracking are not claimed in this release; those require an approved WhatsApp service-window/template design and courier location-consent workflow.
 
 
+
+## WhatsApp courier network
+
+- A courier registers from the merchant's WhatsApp number by sending `COURIER JIUNGE | Jina | Eneo | Aina ya chombo`. Supported vehicle types: `bicycle`, `motorcycle`, `car`, `van`, `truck`, `other`.
+- A registered courier can send `KAZI` to view only their assigned jobs, `KUBALI REJEA` to accept, `NIMECHUKUA REJEA` after pickup, `NIKO NJIANI REJEA` after starting the trip, `NIMEFIKISHA REJEA` after handover, or `IMESHINDIKANA REJEA` to report a problem.
+- Courier identity is stored as a keyed HMAC of the WhatsApp sender, not as a searchable raw phone number. Assignment links the registered courier identity to the delivery and checks that identity on every courier action.
+- Couriers see the delivery location/address and merchant delivery note for their assigned jobs only. Customer phone numbers and order financial details are not returned to courier job lists.
+- Owners/managers retain control over assigning/reassigning couriers and the commercial order lifecycle. Courier updates affect only the separate fulfillment state.
+- Courier registration and job actions are implemented in code; real WhatsApp acceptance testing still requires an active merchant WABA.
+
+
 ## WhatsApp business reporting
 
 - Owners and managers can send \`RIPOTI\` to receive a seven-day rolling report in WhatsApp.
