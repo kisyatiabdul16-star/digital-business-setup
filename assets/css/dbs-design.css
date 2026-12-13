@@ -81,3 +81,5 @@ footer{color:var(--dbs-muted)!important}
   .price{font-size:16px!important}
   button{padding:11px 13px!important}
 }
+
+.product-list-footer{display:flex;justify-content:center;margin-top:16px}
