@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 const webhook = await readFile(new URL("../supabase/functions/whatsapp-webhook/index.ts", import.meta.url), "utf8");
 const migration = await readFile(new URL("../supabase/migrations/20261213190000_whatsapp_checkout_flow_sessions.sql", import.meta.url), "utf8");
 const followup = await readFile(new URL("../supabase/migrations/20261213191000_whatsapp_checkout_flow_order_reference.sql", import.meta.url), "utf8");
+const perShop = await readFile(new URL("../supabase/migrations/20261213192000_whatsapp_checkout_flow_per_shop.sql", import.meta.url), "utf8");
 
 assert.match(webhook, /connection\.checkout_flow_id/);
 assert.match(webhook, /type:\s*"flow"/);
