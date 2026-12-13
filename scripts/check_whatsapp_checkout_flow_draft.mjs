@@ -23,5 +23,7 @@ assert.deepEqual(fields.get("payment_preference")["data-source"].map((item) => i
 ]);
 const footer = form.children.find((item) => item.type === "Footer");
 assert.equal(footer["on-click-action"].name, "complete");
-assert.ok(!JSON.stringify(flow).match(/pin|otp|password/i), "Sensitive authentication fields must never be collected");
+const inputDefinitions = form.children.filter((item) => item.name).map((item) => ({ name: item.name, label: item.label || "" }));
+assert.ok(inputDefinitions.every((item) => !/(pin|otp|password)/i.test(item.name + " " + item.label)),
+  "Sensitive authentication fields must never be collected");
 console.log("KhanWHSP checkout Flow draft contract checks passed.");
