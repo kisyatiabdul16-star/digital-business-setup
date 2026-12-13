@@ -200,3 +200,7 @@ These features should be introduced only after the core catalogue and order work
 ## Product direction
 
 The non-negotiable principle is **the whole business should be operable inside WhatsApp**. A merchant must not need a website to create a store, manage products and stock, handle orders, customers, payments, delivery, staff or reports. A customer must not need a website to discover a store, browse, order, pay and track. Use native WhatsApp interactive lists, reply buttons, product catalogues and WhatsApp Flows where supported; use conversational prompts only when they are clearer. Keep complex validation, permissions, inventory, payments, audit and orchestration behind the scenes. Web surfaces may provide optional advanced support, but may not be a mandatory step in the normal business journey. Each capability must have end-to-end WhatsApp acceptance tests before being called complete.
+
+## Project status
+
+See [KhanWHSP master implementation status](docs/KHANWHSP-MASTER-STATUS.md) for implemented modules, verified tests, production blockers and remaining work.
