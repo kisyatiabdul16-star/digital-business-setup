@@ -37,7 +37,7 @@ try {
   const robotsResponse = await page.request.get(liveUrl("/robots.txt"));
   assert(robotsResponse.ok(), "robots.txt is not publicly reachable.");
   const robotsText = await robotsResponse.text();
-  assert(/User-agent:\\s*\\*/i.test(robotsText), "robots.txt has no wildcard crawler policy.");
+  assert(/User-agent:\s*\*/i.test(robotsText), "robots.txt has no wildcard crawler policy.");
   assert(robotsText.includes(baseUrl + "/sitemap.xml"), "robots.txt does not advertise the sitemap.");
 
   const sitemapResponse = await page.request.get(liveUrl("/sitemap.xml"));
