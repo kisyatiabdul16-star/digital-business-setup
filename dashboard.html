@@ -7,6 +7,7 @@
 <title>Digital Business Setup | Dashboard</title>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
 <style>
 *{box-sizing:border-box}
@@ -108,6 +109,15 @@ button:disabled{opacity:.5;cursor:not-allowed}
             <div class="field field-wide"><label for="description" data-i18n="description">Maelezo ya duka</label><textarea id="description" maxlength="1000" data-i18n-placeholder="description_placeholder" placeholder="Eleza biashara yako..."></textarea></div>
             <div class="field"><label for="address" data-i18n="address">Anwani ya duka</label><input id="address" maxlength="250" data-i18n-placeholder="address_placeholder" placeholder="Mfano: Kariakoo, Dar es Salaam"></div>
             <div class="field"><label for="currency" data-i18n="currency">Sarafu</label><select id="currency"><option value="TZS">TZS - Tanzanian Shilling</option><option value="USD">USD - US Dollar</option></select></div>
+            <div class="field field-wide shop-logo-field">
+              <label for="shopLogoFile" data-i18n="shop_logo">Logo ya duka (hiari, hadi 5 MB)</label>
+              <input id="shopLogoFile" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="shopLogoHelp">
+              <small id="shopLogoHelp" class="field-help" data-i18n="shop_logo_help">Tumia picha ya JPG, PNG au WEBP. Logo itaonekana kwenye duka lako la umma.</small>
+              <div id="shopLogoPreviewWrap" class="shop-logo-preview" hidden>
+                <img id="shopLogoPreview" alt="Shop logo preview">
+                <span data-i18n="shop_logo_preview">Muonekano wa logo yako</span>
+              </div>
+            </div>
           </div>
           <div class="form-footer"><p id="message" role="status" aria-live="polite"></p><button id="saveButton" type="submit" data-i18n="save">Hifadhi taarifa za duka</button></div>
         </form>
@@ -118,6 +128,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
           <div class="section-heading"><div><span class="section-kicker" data-i18n="storefront">STOREFRONT</span><h2 data-i18n="public_shop_heading">Duka lako la umma</h2></div><span class="section-symbol">↗</span></div>
           <p class="subtitle" data-i18n="public_shop_intro">Shiriki link hii na wateja ili waone bidhaa zako.</p>
           <a id="publicShopLink" class="public-link" href="#" target="_blank" rel="noopener noreferrer">Fungua duka lako</a>
+          <div class="shop-qr-panel">
+            <div id="shopQrCode" role="img" aria-label="QR code for your public shop"></div>
+            <p class="subtitle" data-i18n="qr_help">Wateja wanaweza kuscan QR hii kufungua duka lako.</p>
+            <button id="downloadShopQr" type="button" class="button-secondary" data-i18n="download_qr">Pakua QR code</button>
+            <p id="qrMessage" role="status" aria-live="polite"></p>
+          </div>
           <button id="copyPublicShopLink" type="button" class="button-secondary" data-i18n="copy_shop_link">Nakili link ya duka</button>
           <p id="publicShopMessage" role="status" aria-live="polite"></p>
         </section>
@@ -231,6 +247,17 @@ const translations = {
     public_shop_intro: "Shiriki link hii na wateja ili waone bidhaa zako.",
     copy_shop_link: "Nakili link ya duka",
     shop_link_copied: "Link ya duka imenakiliwa.",
+    shop_logo: "Logo ya duka (hiari, hadi 5 MB)",
+    shop_logo_help: "Tumia picha ya JPG, PNG au WEBP. Logo itaonekana kwenye duka lako la umma.",
+    shop_logo_preview: "Muonekano wa logo yako",
+    logo_saved: "Logo ya duka imehifadhiwa.",
+    logo_save_error: "Taarifa za duka zimehifadhiwa, lakini logo haikuweza kupakiwa: ",
+    logo_cleanup_error: "Logo mpya imehifadhiwa, lakini picha ya zamani haikuweza kuondolewa: ",
+    logo_invalid: "Chagua picha ya JPG, PNG au WEBP isiyozidi 5 MB.",
+    qr_help: "Wateja wanaweza kuscan QR hii kufungua duka lako.",
+    download_qr: "Pakua QR code",
+    qr_unavailable: "QR code haijaweza kutengenezwa. Tafadhali nakili link ya duka.",
+    qr_download_error: "QR code haipo tayari kupakuliwa."
     orders_heading: "Oda za wateja",
     orders_intro: "Fungua ukurasa wa kusimamia oda, kuthibitisha na kufuatilia oda za wateja.",
     manage_orders: "Simamia oda",
@@ -328,6 +355,17 @@ const translations = {
     public_shop_intro: "Share this link with customers so they can view your products.",
     copy_shop_link: "Copy shop link",
     shop_link_copied: "Shop link copied.",
+    shop_logo: "Shop logo (optional, up to 5 MB)",
+    shop_logo_help: "Use a JPG, PNG or WEBP image. Your logo will appear on your public shop.",
+    shop_logo_preview: "Your logo preview",
+    logo_saved: "Shop logo saved.",
+    logo_save_error: "Shop details were saved, but the logo could not be uploaded: ",
+    logo_cleanup_error: "The new logo was saved, but the old image could not be removed: ",
+    logo_invalid: "Choose a JPG, PNG or WEBP image no larger than 5 MB.",
+    qr_help: "Customers can scan this QR code to open your shop.",
+    download_qr: "Download QR code",
+    qr_unavailable: "The QR code could not be generated. Please copy your shop link instead.",
+    qr_download_error: "The QR code is not ready to download."
     public_shop_heading: "Your public shop",
     public_shop_intro: "Share this link with customers so they can view your products.",
     copy_shop_link: "Copy shop link",
@@ -443,7 +481,104 @@ function updatePublicShopLink() {
   link.href = url.toString();
   link.textContent = url.toString();
   document.getElementById("publicShopCard").hidden = false;
+  renderShopQrCode(url.toString());
 }
+
+function showShopLogoPreview(url) {
+  const wrap = document.getElementById("shopLogoPreviewWrap");
+  const image = document.getElementById("shopLogoPreview");
+  if (!wrap || !image) return;
+  if (url) {
+    image.src = url;
+    image.alt = (existingShop?.shop_name || "Shop") + " logo";
+    wrap.hidden = false;
+  } else {
+    image.removeAttribute("src");
+    wrap.hidden = true;
+  }
+}
+
+function getShopLogoStoragePath(url) {
+  if (!url) return null;
+  const marker = "/storage/v1/object/public/product-images/";
+  const index = url.indexOf(marker);
+  if (index < 0) return null;
+  try {
+    return decodeURIComponent(url.slice(index + marker.length));
+  } catch {
+    return null;
+  }
+}
+
+function renderShopQrCode(url) {
+  const container = document.getElementById("shopQrCode");
+  const downloadButton = document.getElementById("downloadShopQr");
+  const message = document.getElementById("qrMessage");
+  if (!container || !downloadButton || !message) return;
+
+  container.replaceChildren();
+  if (typeof QRCode !== "function") {
+    downloadButton.disabled = true;
+    message.textContent = t("qr_unavailable");
+    return;
+  }
+
+  try {
+    new QRCode(container, {
+      text: url,
+      width: 192,
+      height: 192,
+      colorDark: "#163b34",
+      colorLight: "#ffffff",
+      correctLevel: QRCode.CorrectLevel.H
+    });
+    downloadButton.disabled = false;
+    message.textContent = "";
+  } catch (error) {
+    console.error("Shop QR generation failed:", error);
+    downloadButton.disabled = true;
+    message.textContent = t("qr_unavailable");
+  }
+}
+
+document.getElementById("downloadShopQr").addEventListener("click", () => {
+  const container = document.getElementById("shopQrCode");
+  const canvas = container?.querySelector("canvas");
+  const image = container?.querySelector("img");
+  const dataUrl = canvas?.toDataURL("image/png") || image?.src;
+
+  if (!dataUrl) {
+    document.getElementById("qrMessage").textContent = t("qr_download_error");
+    return;
+  }
+
+  const link = document.createElement("a");
+  link.href = dataUrl;
+  link.download = (existingShop?.slug || "shop") + "-qr.png";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+});
+
+document.getElementById("shopLogoFile").addEventListener("change", async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+
+  if (!(await isValidProductImage(file))) {
+    event.target.value = "";
+    document.getElementById("message").textContent = t("logo_invalid");
+    return;
+  }
+
+  const preview = document.getElementById("shopLogoPreview");
+  const wrap = document.getElementById("shopLogoPreviewWrap");
+  const previewUrl = URL.createObjectURL(file);
+  if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+  preview.dataset.objectUrl = previewUrl;
+  preview.src = previewUrl;
+  preview.alt = file.name;
+  wrap.hidden = false;
+});
 
 document.getElementById("copyPublicShopLink").addEventListener("click", async () => {
   const link = document.getElementById("publicShopLink").href;
@@ -524,6 +659,7 @@ async function startDashboard() {
 
   if (shop) {
     existingShop = shop;
+    showShopLogoPreview(shop.logo_url);
     updatePublicShopLink();
     document.getElementById("headerStoreLink").href = document.getElementById("publicShopLink").href;
     document.getElementById("headerStoreLink").hidden = false;
@@ -565,6 +701,13 @@ form.addEventListener("submit", async event => {
 
   if (!shopName || !whatsapp) {
     message.textContent = t("required");
+    return;
+  }
+
+  const logoFile = document.getElementById("shopLogoFile").files[0];
+  if (logoFile && !(await isValidProductImage(logoFile))) {
+    message.textContent = t("logo_invalid");
+    document.getElementById("shopLogoFile").focus();
     return;
   }
 
@@ -616,6 +759,46 @@ form.addEventListener("submit", async event => {
       message.textContent = t("save_error") + result.error.message;
     } else {
       existingShop = result.data;
+
+      let logoStatusMessage = "";
+      if (logoFile) {
+        const oldLogoPath = getShopLogoStoragePath(existingShop.logo_url);
+        let uploadedLogoPath = null;
+        try {
+          const extension = logoFile.type === "image/png" ? "png" : logoFile.type === "image/webp" ? "webp" : "jpg";
+          uploadedLogoPath = existingShop.id + "/shop-logo-" + crypto.randomUUID() + "." + extension;
+          const { error: uploadError } = await db.storage.from("product-images")
+            .upload(uploadedLogoPath, logoFile, { contentType: logoFile.type, upsert: false });
+          if (uploadError) throw uploadError;
+
+          const { data: publicData } = db.storage.from("product-images").getPublicUrl(uploadedLogoPath);
+          const { data: shopWithLogo, error: logoUpdateError } = await db
+            .from("shops")
+            .update({ logo_url: publicData.publicUrl, updated_at: new Date().toISOString() })
+            .eq("id", existingShop.id)
+            .eq("owner_id", currentUser.id)
+            .select()
+            .single();
+
+          if (logoUpdateError) throw logoUpdateError;
+          existingShop = shopWithLogo;
+          document.getElementById("shopLogoFile").value = "";
+          showShopLogoPreview(existingShop.logo_url);
+
+          if (oldLogoPath && oldLogoPath !== uploadedLogoPath) {
+            const { error: cleanupError } = await db.storage.from("product-images").remove([oldLogoPath]);
+            if (cleanupError) logoStatusMessage = t("logo_cleanup_error") + cleanupError.message;
+          }
+        } catch (logoError) {
+          if (uploadedLogoPath) {
+            await db.storage.from("product-images").remove([uploadedLogoPath]);
+          }
+          logoStatusMessage = t("logo_save_error") + (logoError.message || "Network error");
+        }
+      } else {
+        showShopLogoPreview(existingShop.logo_url);
+      }
+
       updateProductPriceLabel();
       updatePublicShopLink();
       document.getElementById("headerStoreLink").href = document.getElementById("publicShopLink").href;
@@ -624,7 +807,7 @@ form.addEventListener("submit", async event => {
       document.getElementById("welcomeShopName").textContent = existingShop.shop_name;
       loadOverview();
       saveButton.textContent = t("update");
-      message.textContent = t("saved");
+      message.textContent = logoStatusMessage || (logoFile ? t("saved") + " " + t("logo_saved") : t("saved"));
       document.getElementById("productsCard").hidden = false;
       loadProducts();
     }
