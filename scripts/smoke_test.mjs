@@ -78,7 +78,11 @@ try {
     accessibility.violations.length,
     0,
     "Storefront accessibility violations: " +
-      JSON.stringify(accessibility.violations.map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.length })))
+      JSON.stringify(accessibility.violations.map(v => ({
+        id: v.id,
+        impact: v.impact,
+        nodes: v.nodes.map(node => ({ target: node.target, html: node.html, summary: node.failureSummary }))
+      })))
   );
 
   // An unknown shop slug must show a clear not-found state without a JS error.
