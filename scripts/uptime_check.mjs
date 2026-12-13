@@ -12,7 +12,8 @@ const pages = [
   ["/sitemap.xml", "xml"],
   ["/store.html?shop=khan-test-store-36a2d1a6", "text/html"],
   ["/dashboard.html", "text/html"],
-  ["/orders.html", "text/html"]
+  ["/orders.html", "text/html"],
+  ["/whatsapp-manager.html", "text/html"]
 ];
 
 for (const [path, expectedType] of pages) {
@@ -25,7 +26,7 @@ for (const [path, expectedType] of pages) {
   assert(contentType.includes(expectedType), `Unexpected content type for ${path}: ${contentType}`);
   const body = await response.text();
   assert(body.length > 50, `Empty or truncated response for ${path}`);
-  if (path === "/dashboard.html" || path === "/orders.html") {
+  if (path === "/dashboard.html" || path === "/orders.html" || path === "/whatsapp-manager.html") {
     assert(/name=["']robots["'][^>]*noindex/i.test(body), `${path} must remain noindex`);
   }
   if (path === "/privacy.html") assert(body.includes("Sera ya Faragha"), "Privacy policy title is missing.");
