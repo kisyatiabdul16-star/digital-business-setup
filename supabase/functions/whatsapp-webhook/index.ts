@@ -411,6 +411,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
       }
     }
     await sendShopButtons(phoneNumberId, connection.token, String(message.from), "Ungependa kuendelea na nini?", [
+      { id: "KHAN_TRACK_ORDERS", title: "Fuatilia oda" },
       { id: "KHAN_CATALOG", title: "Nunua tena" },
       { id: "KHAN_SHOP_HELP", title: "Pata msaada" },
     ]);
@@ -463,6 +464,39 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
   }
   if (eventType === "button") {
     incoming = String(message.button?.payload || message.button?.text || "").trim();
+  }
+
+  if (/^(KHAN_TRACK_ORDERS|TRACK_ORDERS|FUATILIA_ODA)$/i.test(incoming)) {
+    const tracking = await admin.rpc("whatsapp_customer_recent_orders", {
+      p_phone_number_id: phoneNumberId,
+      p_customer_phone: String(message.from),
+    });
+    if (tracking.error) {
+      console.error("WhatsApp customer order tracking failed:", tracking.error.message);
+      await sendShopText(phoneNumberId, connection.token, String(message.from),
+        "Samahani, hatujaweza kupata taarifa za oda kwa sasa. Tafadhali jaribu tena baada ya muda mfupi.");
+      return;
+    }
+    const orders = Array.isArray(tracking.data) ? tracking.data : [];
+    if (orders.length === 0) {
+      await sendShopText(phoneNumberId, connection.token, String(message.from),
+        "Bado hatujapata oda iliyounganishwa na namba hii kwenye " + connection.shop_name + ".");
+      return;
+    }
+    const lines = orders.map((order: any, index: number) =>
+      String(index + 1) + ". " + order.order_reference +
+      " — " + statusText(order.status) +
+      " — " + money(order.total_amount, order.currency)
+    );
+    await sendShopText(phoneNumberId, connection.token, String(message.from),
+      "ODA ZAKO ZA KARIBUNI · " + connection.shop_name + "\\n\\n" +
+      lines.join("\\n") +
+      "\\n\\nHali ya oda huonyeshwa hapa baada ya duka kufanya uthibitisho au kukamilisha oda.");
+    await sendShopButtons(phoneNumberId, connection.token, String(message.from), "Ungependa kufanya nini sasa?", [
+      { id: "KHAN_CATALOG", title: "Nunua tena" },
+      { id: "KHAN_SHOP_HELP", title: "Pata msaada" },
+    ]);
+    return;
   }
 
   if (/^(KHAN_SHOP_HELP|HELP|MSAADA)$/i.test(incoming)) {
