@@ -553,9 +553,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
       "\n\nTuma eneo lako la ramani kwa kitufe kitakachofuata ili kurahisisha delivery.");
     const locationSession = await admin.rpc("whatsapp_begin_order_delivery_location", {
       p_shop_id: connection.shop_id,
-      p_order_id: String((await admin.rpc("whatsapp_customer_recent_orders", {
-        p_phone_number_id: phoneNumberId, p_customer_phone: String(message.from),
-      })).data?.[0]?.order_id || ""),
+      p_order_id: String(checkout?.order_id || ""),
       p_phone_number_id: phoneNumberId,
       p_sender_hash: senderHash,
     });
