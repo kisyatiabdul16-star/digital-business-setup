@@ -215,7 +215,7 @@ Not currently part of the MVP:
 - Delivery tracking
 - Multi-user staff accounts
 - Native Android/iOS applications
-- WhatsApp Business API automation
+- Full multi-merchant WhatsApp Business Platform onboarding and live catalogue synchronization (first engineering slice is in progress, not yet enabled for merchants)
 
 These features should be introduced only after the core catalogue and order workflow has been validated with real businesses.
 
