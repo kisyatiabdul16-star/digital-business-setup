@@ -13,10 +13,24 @@ const page = await context.newPage();
 
 page.on("pageerror", error => pageErrors.push(error.message));
 
+async function assertAccessible(currentPage, label) {
+  const results = await new AxeBuilder({ page: currentPage })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  const blockers = results.violations.filter(item => item.impact === "critical" || item.impact === "serious");
+  assert.equal(
+    blockers.length,
+    0,
+    label + " has serious/critical accessibility violations: " +
+      JSON.stringify(blockers.map(item => ({ id: item.id, impact: item.impact, description: item.description, nodes: item.nodes.map(node => node.target) })))
+  );
+}
+
 try {
   // Google discovery basics: verify the deployed homepage metadata, robots policy and sitemap.
   const homeResponse = await page.goto(liveUrl("/index.html"), { waitUntil: "domcontentloaded" });
   assert(homeResponse?.ok(), "Homepage HTTP response was not successful.");
+  await assertAccessible(page, "Homepage/authentication page");
   const seo = await page.evaluate(() => {
     const structured = document.querySelector('script[type="application/ld+json"]');
     return {
@@ -99,6 +113,8 @@ try {
     assert(html.includes(expectedTitle), path + " title is missing or incorrect.");
     assert(html.includes('<meta name="robots" content="index,follow">'), path + " must be indexable.");
     assert(html.includes(baseUrl + path), path + " canonical URL is missing.");
+    await page.goto(liveUrl(path), { waitUntil: "domcontentloaded" });
+    await assertAccessible(page, path);
   }
 
   // Public storefront: verify the real Supabase-backed catalogue and cart.
@@ -142,6 +158,7 @@ try {
   await products.first().waitFor({ state: "visible", timeout: 60000 });
   const productName = (await products.first().locator("h3").innerText()).trim();
   assert(productName.length > 0, "First catalogue product has no name.");
+  await assertAccessible(page, "Public storefront");
 
   // When another catalogue page is available, load it and verify stable unique products.
   const moreProducts = page.locator("#loadMoreProducts");
@@ -371,6 +388,7 @@ try {
   });
   await dashboardPage.goto(liveUrl("/dashboard.html"), { waitUntil: "domcontentloaded" });
   await dashboardPage.locator("#productList .product-item").nth(49).waitFor({ state: "visible" });
+  await assertAccessible(dashboardPage, "Authenticated seller dashboard");
   assert.equal((await dashboardPage.locator("#productList .product-item").count()), 50);
   assert.equal((await dashboardPage.locator("#productCount").innerText()).trim(), "123");
   const sellerLoadMore = dashboardPage.locator("#loadMoreProducts");
