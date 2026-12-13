@@ -308,3 +308,14 @@ Pass a shop UUID to scope the queue. It highlights failed or returned deliveries
 The order exception queue also returns the five latest fulfillment events and the latest manager command-audit action for each affected order. These are read-only audit references; customer phone numbers, courier phone numbers and sender hashes are not included.
 
 For a failed delivery, an owner/manager reviews the failure and uses the existing `DELIVERY ORDER_REFERENCE | assigned | COURIER_NAME | COURIER_PHONE` workflow to propose reassignment. The system requires a registered courier identity on the v2 assignment path, checks the current delivery state again at confirmation, and records both a fulfillment event and manager command-audit entry. Reassignment is never automatic. A returned delivery requires inspection before any stock adjustment; stock must be corrected only through the inventory movement lifecycle, never by editing balances directly. Order cancellation/completion continues to use the existing order confirmation flow, which releases or commits tracked reservations through the database trigger. Payment status is not changed by delivery recovery.
+
+
+## Business operations intelligence
+
+Owners/operators can retrieve an aggregated, read-only snapshot with the service-role-only RPC:
+
+```sql
+select public.whatsapp_business_insights_snapshot(null, 7);
+```
+
+Pass a shop UUID to scope the results to one shop. The period is configurable from 1 to 90 days. The snapshot reports order counts by status and currency, verified paid totals only (cancelled orders excluded), top products from verified-paid orders, tracked low-stock products against each configured threshold, delayed fulfillment candidates (preparation over 60 minutes or assigned/picked-up/in-transit over 120 minutes), and customer-credit outstanding by currency. It excludes customer phone numbers and sender hashes. This is decision support only: it does not mutate stock, orders, payments, delivery or credit records. A zero count means no matching records were found in the current data, not that all real-world workflows have been tested.
