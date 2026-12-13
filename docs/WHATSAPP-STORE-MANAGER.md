@@ -1,0 +1,78 @@
+# Khan Digital WhatsApp Store Manager
+
+## What this first slice does
+
+- Authenticated seller can request a one-time 10-digit link code from
+  `whatsapp-manager.html`.
+- The seller sends `UNGANISHA <code>` to the official Khan Digital Assistant
+  WhatsApp number once the Meta sender and secrets are configured.
+- The signed webhook validates `X-Hub-Signature-256`, deduplicates provider
+  message IDs, HMAC-hashes sender identity and rate-limits sender commands.
+- Supported commands:
+  - `MENYU`
+  - `MUHTASARI`
+  - `BIDHAA`
+  - `ODA`
+  - `ONGEZA <jina la bidhaa> | <bei>`
+  - `THIBITISHA <msimbo wa tarakimu 8>`
+  - `GHAIRI <msimbo wa tarakimu 8>`
+- Product creation is confirmed with a single-use code that expires after
+  five minutes. No arbitrary SQL or free-form AI execution is accepted.
+
+## Deployment prerequisites
+
+Configure these as **Supabase Edge Function secrets**, never in Git:
+
+- `WHATSAPP_PHONE_NUMBER_ID`: Meta phone-number ID for the central Khan Digital Assistant.
+- `WHATSAPP_ACCESS_TOKEN`: server-side access token with the required WhatsApp permissions.
+- `WHATSAPP_VERIFY_TOKEN`: random webhook verification secret.
+- `WHATSAPP_APP_SECRET`: Meta application secret used to validate webhook signatures.
+- `WHATSAPP_SENDER_HASH_SECRET`: high-entropy private HMAC key for hashing sender IDs.
+- `WHATSAPP_GRAPH_API_VERSION`: an active, approved Graph API version such as `vXX.0`; confirm the current version in Meta's documentation before setting it.
+- `WHATSAPP_ASSISTANT_DISPLAY_NUMBER`: optional formatted phone number shown in the seller UI.
+
+Webhook callback URL:
+
+`https://mrtfagryspzupulbutra.supabase.co/functions/v1/whatsapp-webhook`
+
+Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field. Meta verification is served through GET and signatures are verified for POST requests.
+
+## Security design
+
+- Private tables use RLS and deny direct access to `anon`, `authenticated` and
+  `service_role`; narrow SECURITY DEFINER RPCs are executable by `service_role` only.
+- Seller link codes are hashed in Postgres and expire after 10 minutes.
+- WhatsApp sender IDs are stored as keyed HMAC hashes, not raw phone numbers.
+- Webhook message IDs are deduplicated.
+- Commands are allowlisted; product creation requires explicit confirmation.
+- Command audit rows are append-only.
+- The Edge Function uses the server-side Supabase key; it is never shipped to the browser.
+
+## Current limits (do not market as complete yet)
+
+- A central Khan Digital Assistant number and Meta app are not yet configured here.
+- Meta Tech Provider / app permission review and business onboarding may take
+  longer than the 2–3 day code MVP window.
+- Embedded Signup for each shop's own number is not yet implemented.
+- Syncing the product database into each seller's WhatsApp catalogue is not yet
+  implemented.
+- Product stock quantity, editing existing products from WhatsApp, order-status
+  changes from WhatsApp, mobile-money collection and subscription billing are
+  outside this first slice.
+- A WhatsApp Business App number and the central Khan Digital Assistant number
+  serve different purposes; the merchant must not confuse them.
+
+## Acceptance tests before public launch
+
+1. Meta GET webhook challenge succeeds with the configured verify token.
+2. Invalid POST signature is rejected.
+3. Replayed provider message IDs are ignored.
+4. Unknown sender cannot read any shop information.
+5. A code links only one owner number, expires and cannot be reused.
+6. One linked sender sees only their own shop data.
+7. Summary, product and order commands show the correct shop-specific data.
+8. Add-product draft does not write a product before confirmation.
+9. Wrong, expired and reused confirmation codes do not mutate data.
+10. A confirmed product appears in the same seller catalogue.
+11. Revoking the WhatsApp link removes subsequent access.
+12. Current privacy notice, Meta terms and Tanzanian legal obligations are reviewed.

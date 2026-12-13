@@ -70,7 +70,7 @@ try {
   assert(legalNavigation.includes("./privacy.html") && legalNavigation.includes("./terms.html"),
     "Homepage must expose privacy and terms links, including on mobile layouts.");
 
-  for (const privatePath of ["/login.html", "/dashboard.html", "/orders.html"]) {
+  for (const privatePath of ["/login.html", "/dashboard.html", "/orders.html", "/whatsapp-manager.html"]) {
     const privateResponse = await page.request.get(liveUrl(privatePath));
     assert(privateResponse.ok(), privatePath + " is not publicly reachable.");
     assert(/<meta[^>]+name=["']robots["'][^>]+content=["'][^"']*noindex/i.test(await privateResponse.text()),
@@ -325,6 +325,8 @@ try {
   await page.goto(liveUrl("/dashboard.html"), { waitUntil: "domcontentloaded" });
   await page.waitForURL(/login\.html/, { timeout: 15000 });
   await page.goto(liveUrl("/orders.html"), { waitUntil: "domcontentloaded" });
+  await page.waitForURL(/login\.html/, { timeout: 15000 });
+  await page.goto(liveUrl("/whatsapp-manager.html"), { waitUntil: "domcontentloaded" });
   await page.waitForURL(/login\.html/, { timeout: 15000 });
 
   // Seller dashboard pagination UI with a deterministic mocked Supabase response.

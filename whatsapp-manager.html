@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="sw">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#102b36">
+<link rel="icon" type="image/svg+xml" href="./assets/brand/khan-digital-mark.svg">
+<title>WhatsApp Manager | Khan Digital</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+<style>
+:root{--ink:#142b3a;--green:#08765d;--muted:#64748b;--line:#e2e8f0;--bg:#f4f8f6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,Arial,sans-serif}
+header{background:#fff;border-bottom:1px solid var(--line);padding:16px 22px}nav{max-width:920px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:15px}
+a{color:var(--green);font-weight:700;text-decoration:none}main{max-width:760px;margin:38px auto;padding:0 18px 50px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:clamp(20px,4vw,32px);box-shadow:0 10px 35px #142b3a0a}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.15;margin:10px 0}h2{font-size:19px;margin:0 0 8px}
+.muted{color:var(--muted)}.kicker{font-size:12px;font-weight:800;letter-spacing:.1em;color:var(--green)}
+.status{padding:13px;border-radius:11px;background:#f1f5f9;margin:18px 0}
+button{border:0;border-radius:10px;padding:13px 17px;background:var(--green);color:#fff;font-weight:800;cursor:pointer}
+button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#64748b}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.code{font-size:clamp(32px,8vw,48px);font-weight:900;letter-spacing:.16em;text-align:center;padding:20px;background:#edf7f2;border:1px dashed #9dc9b7;border-radius:14px;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
+</style>
+</head>
+<body>
+<header><nav><strong>Khan Digital · WhatsApp Manager</strong><a href="./dashboard.html">Rudi Dashboard</a></nav></header>
+<main><section class="card">
+  <span class="kicker">WHATSAPP STORE MANAGER</span>
+  <h1>Simamia duka lako kupitia WhatsApp</h1>
+  <p class="muted">Unganisha namba yako ya WhatsApp kama mmiliki aliyeidhinishwa. Baada ya kuunganishwa, utaweza kuuliza taarifa za duka na kuanzisha mabadiliko kwa mazungumzo.</p>
+  <div id="status" class="status" role="status" aria-live="polite">Inakagua akaunti yako...</div>
+  <section id="notReady" hidden>
+    <h2>Hatua ya kuunganisha WhatsApp bado haijakamilika</h2>
+    <p class="muted">Msimbo wa kuunganisha unaweza kutengenezwa, lakini namba rasmi ya Khan Digital Assistant na uthibitisho wa Meta lazima viwezeshwe kabla msimbo haujatumiwa kwenye WhatsApp.</p>
+  </section>
+  <section id="linkPanel" hidden>
+    <h2>Unganisha namba yako</h2>
+    <p class="muted">Msimbo wa muda unaisha ndani ya dakika 10. Haustahili kushirikiwa na mtu mwingine.</p>
+    <div id="code" class="code" hidden></div>
+    <div id="codeExpiry" class="muted"></div>
+    <div class="actions"><button id="generate" type="button">Tengeneza msimbo wa kuunganisha</button><button id="copy" class="secondary" type="button" hidden>Nakili msimbo</button></div>
+    <p id="assistantHint" class="muted"></p>
+  </section>
+  <section id="connectedPanel" hidden>
+    <h2 id="connectedTitle">Namba imeunganishwa</h2>
+    <p class="muted">Namba ya WhatsApp iliyounganishwa imeruhusiwa kusimamia duka hili. Kama simu imepotea au unataka kuondoa ruhusa, tenga namba hapa.</p>
+    <button id="disconnect" class="secondary" type="button">Tenganisha namba</button>
+  </section>
+  <p id="error" class="muted" role="alert"></p>
+</section></main>
+<footer>© 2026 Khan Digital · <a href="./privacy.html">Sera ya Faragha</a></footer>
+<script>
+const SUPABASE_URL="https://mrtfagryspzupulbutra.supabase.co";
+const SUPABASE_KEY="sb_publishable_K8BBuF6ZJgqDpha-ItDSOg_L13kax0b";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
+  auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+});
+const $=id=>document.getElementById(id);
+let assistantReady=false;
+function showError(message){$("error").textContent=message||"";}
+function showStatus(message){$("status").textContent=message;}
+async function invoke(action){
+  const {data,error}=await db.functions.invoke("whatsapp-link",{body:{action}});
+  if(error)throw new Error(error.message||"Huduma ya WhatsApp haipatikani.");
+  if(data&&data.error)throw new Error(data.error);
+  return data;
+}
+async function loadStatus(){
+  const {data:{user},error}=await db.auth.getUser();
+  if(error||!user){location.href="./login.html";return;}
+  const {data:shop,error:shopError}=await db.from("shops").select("id,shop_name").eq("owner_id",user.id).maybeSingle();
+  if(shopError)throw shopError;
+  if(!shop){showStatus("Kwanza sanidi duka lako kwenye Dashboard.");return;}
+  const result=await invoke("status");
+  assistantReady=result.assistantReady===true;
+  const state=result.status||{};
+  showStatus("Duka: "+(state.shop_name||shop.shop_name));
+  if(state.linked){
+    $("connectedPanel").hidden=false;$("linkPanel").hidden=true;$("notReady").hidden=true;
+    $("connectedTitle").textContent="WhatsApp imeunganishwa na "+(state.shop_name||shop.shop_name);
+    return;
+  }
+  $("linkPanel").hidden=false;$("notReady").hidden=assistantReady;
+  $("assistantHint").textContent=assistantReady
+    ? "Namba ya Khan Digital Assistant: "+(result.assistantNumber||"Imesanidiwa.")
+    : "Namba ya Khan Digital Assistant bado haijawezeshwa na Meta. Msimbo hautafanya kazi mpaka hatua hiyo ikamilike.";
+  $("generate").disabled=!assistantReady;
+  $("generate").textContent=assistantReady?"Tengeneza msimbo wa kuunganisha":"Subiri usanidi wa WhatsApp Assistant";
+}
+$("generate").addEventListener("click",async()=>{
+  $("generate").disabled=true;showError("");$("code").hidden=true;
+  try{
+    const result=await invoke("issue_code");
+    $("code").textContent=result.code;$("code").hidden=false;$("copy").hidden=false;
+    $("codeExpiry").textContent="Unaisha: "+new Date(result.expiresAt).toLocaleString();
+  }catch(error){showError(error.message);}
+  finally{$("generate").disabled=!assistantReady;}
+});
+$("copy").addEventListener("click",async()=>{
+  try{await navigator.clipboard.writeText($("code").textContent);$("copy").textContent="Imenakiliwa";}
+  catch{$("copy").textContent="Nakili msimbo: "+$("code").textContent;}
+});
+$("disconnect").addEventListener("click",async()=>{
+  if(!confirm("Unataka kweli kutenganisha namba hii na duka lako?"))return;
+  $("disconnect").disabled=true;showError("");
+  try{await invoke("revoke");$("connectedPanel").hidden=true;await loadStatus();}
+  catch(error){showError(error.message);}
+  finally{$("disconnect").disabled=false;}
+});
+loadStatus().catch(error=>{showStatus("Imeshindikana kupakia taarifa za akaunti.");showError(error.message);});
+</script>
+</body></html>
