@@ -516,7 +516,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
   }
 
   if (/^(KHAN_TRACK_ORDERS|TRACK_ORDERS|FUATILIA_ODA)$/i.test(incoming)) {
-    const tracking = await admin.rpc("whatsapp_customer_recent_orders", {
+    const tracking = await admin.rpc("whatsapp_customer_delivery_tracking", {
       p_phone_number_id: phoneNumberId,
       p_customer_phone: String(message.from),
     });
@@ -532,9 +532,22 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
         "Bado hatujapata oda iliyounganishwa na namba hii kwenye " + connection.shop_name + ".");
       return;
     }
+    const deliveryLabels: Record<string,string> = {
+      not_started: "Delivery haijaanza",
+      preparing: "Inaandaliwa",
+      ready_for_pickup: "Tayari kuchukuliwa",
+      assigned: "Courier amepangiwa",
+      picked_up: "Courier amechukua",
+      in_transit: "Ipo njiani",
+      delivered: "Imefikishwa",
+      failed: "Delivery imekwama",
+      returned: "Imerejeshwa",
+    };
     const lines = orders.map((order: any, index: number) =>
       String(index + 1) + ". " + order.order_reference +
-      " — " + statusText(order.status) +
+      " — Oda: " + statusText(order.order_status) +
+      " — Delivery: " + (deliveryLabels[order.delivery_status] || "Haijulikani") +
+      (order.courier_name ? " · Courier: " + order.courier_name : "") +
       " — " + money(order.total_amount, order.currency)
     );
     await sendShopText(phoneNumberId, connection.token, String(message.from),
