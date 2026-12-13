@@ -41,7 +41,7 @@ assert.ok(trackingMigration.includes("whatsapp_customer_delivery_tracking"), "Cu
 assert.ok(courierMigration.includes("courier_sender_hash"), "Courier assignment identity missing");
 assert.ok(courierMigration.includes("Courier delivery transition not allowed"), "Courier transition guard missing");
 assert.ok(courierMigration.includes("whatsapp_manager_prepare_fulfillment_v2"), "Registered courier assignment RPC missing");
-assert.ok(webhook.includes("COURIER\\\\s+JIUNGE"), "Courier self-registration command missing");
+assert.ok(webhook.includes("COURIER\\s+JIUNGE"), "Courier self-registration command missing");
 assert.ok(docs.includes("## WhatsApp delivery and fulfillment"), "Delivery documentation missing");
 assert.ok(docs.includes("not_started → preparing"), "Delivery transition documentation missing");
 console.log("WhatsApp delivery fulfillment contract checks passed.");
