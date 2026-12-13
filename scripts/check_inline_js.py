@@ -14,8 +14,12 @@ class PageParser(HTMLParser):
         self.ids = set()
         self.duplicates = set()
         self.labels_for = set()
+        self.controls = []
+        self.dangling_label_targets = []
+        self.dangling_aria_labelledby = []
         self.controls_without_names = []
         self.images_without_alt = []
+        self._label_depth = 0
         self.blank_links_without_rel = []
         self.inline_scripts = []
         self._capture_script = False
@@ -31,22 +35,26 @@ class PageParser(HTMLParser):
                 self.duplicates.add(element_id)
             self.ids.add(element_id)
 
-        if tag == "label" and attrs.get("for"):
-            self.labels_for.add(attrs["for"])
+        if tag == "label":
+            self._label_depth += 1
+            if attrs.get("for"):
+                self.labels_for.add(attrs["for"])
 
         if tag in ("input", "select", "textarea"):
             if not (tag == "input" and attrs.get("type", "").lower() == "hidden"):
-                has_name = bool(
-                    attrs.get("aria-label")
-                    or attrs.get("data-i18n-aria-label")
-                    or attrs.get("aria-labelledby")
-                    or attrs.get("title")
-                    or (element_id and element_id in self.labels_for)
-                )
-                if not has_name:
-                    self.controls_without_names.append(
-                        f"<{tag}> id={element_id or '(missing)'}"
-                    )
+                self.controls.append({
+                    "tag": tag,
+                    "id": element_id,
+                    "attrs": attrs,
+                    "inside_label": self._label_depth > 0,
+                })
+
+        labelledby = attrs.get("aria-labelledby")
+        if labelledby:
+            self.dangling_aria_labelledby.extend(
+                (element_id or f"<{tag}>", target)
+                for target in labelledby.split()
+            )
 
         if tag == "img" and "alt" not in attrs:
             self.images_without_alt.append(element_id or "(image without id)")
@@ -66,6 +74,8 @@ class PageParser(HTMLParser):
             self._script_parts.append(data)
 
     def handle_endtag(self, tag):
+        if tag.lower() == "label" and self._label_depth:
+            self._label_depth -= 1
         if tag.lower() == "script" and self._capture_script:
             source = "".join(self._script_parts)
             if source.strip() and not self._script_has_src:
@@ -88,10 +98,40 @@ def main():
             parser.feed(path.read_text(encoding="utf-8"))
             parser.close()
 
+            for control in parser.controls:
+                attrs = control["attrs"]
+                control_id = control["id"]
+                has_name = bool(
+                    attrs.get("aria-label")
+                    or attrs.get("data-i18n-aria-label")
+                    or attrs.get("aria-labelledby")
+                    or attrs.get("title")
+                    or control["inside_label"]
+                    or (control_id and control_id in parser.labels_for)
+                )
+                if not has_name:
+                    parser.controls_without_names.append(
+                        f"<{control['tag']}> id={control_id or '(missing)'}"
+                    )
+
+            parser.dangling_label_targets = [
+                target for target in parser.labels_for if target not in parser.ids
+            ]
+            parser.dangling_aria_labelledby = [
+                (source, target)
+                for source, target in parser.dangling_aria_labelledby
+                if target not in parser.ids
+            ]
+
             if parser.duplicates:
                 failures.append(f"{page}: duplicate HTML IDs: {', '.join(sorted(parser.duplicates))}")
             if parser.controls_without_names:
                 failures.append(f"{page}: controls missing accessible names: {', '.join(parser.controls_without_names)}")
+            if parser.dangling_label_targets:
+                failures.append(f"{page}: labels reference missing IDs: {', '.join(sorted(parser.dangling_label_targets))}")
+            if parser.dangling_aria_labelledby:
+                refs = ", ".join(f"{source} -> {target}" for source, target in parser.dangling_aria_labelledby)
+                failures.append(f"{page}: aria-labelledby references missing IDs: {refs}")
             if parser.images_without_alt:
                 failures.append(f"{page}: images missing alt attributes: {', '.join(parser.images_without_alt)}")
             if parser.blank_links_without_rel:
