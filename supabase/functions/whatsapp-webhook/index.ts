@@ -671,6 +671,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "KHAN DIGITAL · " + String(operator.shop_name).toUpperCase(),
       "Amri zinazopatikana:",
       "MUHTASARI — muhtasari wa biashara",
+      "RIPOTI — takwimu za oda, malipo na madeni za siku 7 zilizopita",
       "BIDHAA — bidhaa 10 za karibuni",
       "ODA — oda 5 za karibuni",
       "STOCK — angalia stock, iliyohifadhiwa na inayopatikana",
@@ -682,10 +683,39 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "THIBITISHA ODA rejea — kubali oda",
       "KAMILISHA ODA rejea — kamilisha oda",
       "GHAIRI ODA rejea — ghairi oda",
+      "DENI — angalia madeni ya wateja",
+      "DENI ONGEZA jina | simu | rejea | kiasi — sajili deni la oda",
+      "DENI LIPA simu | kiasi — sajili malipo ya taslimu yaliyopokelewa",
       "THIBITISHA msimbo — thibitisha mabadiliko",
       "GHAIRI msimbo — kataa mabadiliko",
       "",
       "Mfano: ONGEZA Sukari 1kg | 3000",
+    ].join("\n");
+  }
+
+  if (/^(RIPOTI|RIPOTI 7|REPORT)$/i.test(message)) {
+    const result = await admin.rpc("whatsapp_manager_business_report", {
+      p_sender_hash: senderHash,
+    });
+    if (result.error) {
+      if ((result.error.message || "").includes("Permission denied")) {
+        return "Ripoti za fedha zinapatikana kwa mmiliki na meneja wa duka pekee.";
+      }
+      throw new Error("whatsapp_business_report_failed");
+    }
+    const report = result.data || {};
+    return [
+      "RIPOTI YA BIASHARA · SIKU 7 ZILIZOPITA",
+      "Oda zote: " + report.orders_total,
+      "Zinazosubiri: " + report.orders_pending,
+      "Zilizothibitishwa: " + report.orders_confirmed,
+      "Zilizokamilika: " + report.orders_completed,
+      "Zilizoghairiwa: " + report.orders_cancelled,
+      "",
+      "Thamani ya oda zilizothibitishwa/kukamilika: " + money(report.sales_total, currency),
+      "Malipo yaliyothibitishwa: " + money(report.paid_total, currency),
+      "Thamani ya oda ambazo bado hazijathibitishwa kulipwa: " + money(report.unpaid_total, currency),
+      "Deni la wateja lililobaki (jumla): " + money(report.credit_outstanding, currency),
     ].join("\n");
   }
 
