@@ -834,20 +834,28 @@ productForm.addEventListener("submit", async event => {
 
     if (result.error) throw result.error;
 
+    let oldImageCleanupError = null;
     if (file && editingProduct && editingProduct.image_url) {
       const marker = "/storage/v1/object/public/product-images/";
       const at = editingProduct.image_url.indexOf(marker);
       if (at >= 0) {
-        const oldPath = decodeURIComponent(editingProduct.image_url.slice(at + marker.length));
-        await db.storage.from("product-images").remove([oldPath]);
+        try {
+          const oldPath = decodeURIComponent(editingProduct.image_url.slice(at + marker.length));
+          const { error: cleanupError } = await db.storage.from("product-images").remove([oldPath]);
+          if (cleanupError) oldImageCleanupError = cleanupError;
+        } catch (cleanupError) {
+          oldImageCleanupError = cleanupError;
+        }
       }
     }
 
     resetProductForm();
-    productMessage.textContent = t("product_saved");
+    productMessage.textContent = oldImageCleanupError
+      ? t("product_image_cleanup_error") + oldImageCleanupError.message
+      : t("product_saved");
     await loadProducts();
     await loadOverview();
-    productMessage.textContent = t("product_saved");
+    if (!oldImageCleanupError) productMessage.textContent = t("product_saved");
   } catch (error) {
     if (uploadedPath) await db.storage.from("product-images").remove([uploadedPath]);
     productMessage.textContent = t("product_error") + error.message;
