@@ -50,6 +50,42 @@ button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#64748b}
   </section>
   <p id="error" class="muted" role="alert"></p>
 </section></main>
+<section class="card" id="metaBusinessConnection" style="margin-top:18px">
+  <span class="kicker">WHATSAPP BUSINESS PLATFORM</span>
+  <h2>Unganisha namba ya biashara ya duka</h2>
+  <p class="muted">Hii ndiyo namba ambayo wateja wataitumia kuwasiliana na duka lako, kuona katalogi ya WhatsApp na kutuma oda. Haibadilishi namba yako binafsi unayotumia kuwasiliana na Khan Digital Assistant.</p>
+  <div id="metaStatus" class="status" role="status" aria-live="polite">Inakagua usanidi wa Meta...</div>
+  <div id="metaSetupHelp" hidden>
+    <p class="muted">Meta App ID, Embedded Signup Config ID na App Secret vinahitajika kwenye upande wa seva. Ukurasa huu hautaonyesha wala kuhifadhi App Secret.</p>
+  </div>
+  <div id="metaConnectPanel" hidden>
+    <button id="connectMetaWhatsApp" type="button">Unganisha WhatsApp Business kupitia Meta</button>
+    <p class="muted">Meta itakuomba uingie kwenye Business Portfolio, uchague au utengeneze WhatsApp Business Account na uthibitishe namba yako.</p>
+  </div>
+  <div id="metaConnectedPanel" hidden>
+    <h3 id="metaConnectedTitle">Namba ya biashara imeunganishwa</h3>
+    <p id="metaConnectedDetails" class="muted"></p>
+    <div id="metaCatalogPicker" hidden>
+      <label for="metaCatalogSelect">Chagua katalogi ya duka</label>
+      <select id="metaCatalogSelect" aria-label="Chagua katalogi ya biashara"></select>
+      <button id="useMetaCatalog" type="button" style="margin-top:10px">Unganisha katalogi hii na duka</button>
+      <p class="muted">Kama huoni katalogi, tengeneza Commerce Catalog ndani ya Meta Commerce Manager kisha urudi hapa.</p>
+      <p><a href="https://business.facebook.com/commerce" target="_blank" rel="noopener noreferrer">Fungua Meta Commerce Manager</a></p>
+      <label for="metaManualCatalogId">Au weka Catalog ID uliyotengeneza</label>
+      <input id="metaManualCatalogId" inputmode="numeric" autocomplete="off" placeholder="Catalog ID">
+      <button id="attachMetaCatalog" class="secondary" type="button" style="margin-top:10px">Unganisha Catalog ID</button>
+    </div>
+    <div id="metaCatalogReady" hidden>
+      <p id="metaCatalogInfo" class="status"></p>
+      <button id="syncMetaCatalog" type="button">Sawazisha bidhaa sasa</button>
+    </div>
+    <div class="actions">
+      <button id="refreshMetaStatus" class="secondary" type="button">Pakia upya hali</button>
+      <button id="disconnectMetaWhatsApp" class="secondary" type="button">Tenganisha WhatsApp Business</button>
+    </div>
+  </div>
+  <p id="metaMessage" class="muted" role="status" aria-live="polite"></p>
+</section>
 <footer>© 2026 Khan Digital · <a href="./privacy.html">Sera ya Faragha</a></footer>
 <script>
 const SUPABASE_URL="https://mrtfagryspzupulbutra.supabase.co";
@@ -59,35 +95,50 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 const $=id=>document.getElementById(id);
 let assistantReady=false;
+let metaConfig=null;
+let metaSignupSession=null;
+let metaAuthCode=null;
+let metaCompleting=false;
+let metaCancelled=false;
+
 function showError(message){$("error").textContent=message||"";}
 function showStatus(message){$("status").textContent=message;}
-async function invoke(action){
-  const {data,error}=await db.functions.invoke("whatsapp-link",{body:{action}});
+function showMetaMessage(message){$("metaMessage").textContent=message||"";}
+
+async function invoke(action,extra={}){
+  const {data,error}=await db.functions.invoke("whatsapp-link",{body:{action,...extra}});
   if(error)throw new Error(error.message||"Huduma ya WhatsApp haipatikani.");
   if(data&&data.error)throw new Error(data.error);
   return data;
 }
+async function metaInvoke(action,extra={}){
+  const {data,error}=await db.functions.invoke("whatsapp-platform",{body:{action,...extra}});
+  if(error)throw new Error(error.message||"Meta WhatsApp service is unavailable.");
+  if(data&&data.error)throw new Error(data.error);
+  return data;
+}
+
 async function loadStatus(){
   const {data:{user},error}=await db.auth.getUser();
   if(error||!user){location.href="./login.html";return;}
   const {data:shop,error:shopError}=await db.from("shops").select("id,shop_name").eq("owner_id",user.id).maybeSingle();
   if(shopError)throw shopError;
-  if(!shop){showStatus("Kwanza sanidi duka lako kwenye Dashboard.");return;}
+  if(!shop){showStatus("Kwanza sanidi duka lako kwenye Dashboard.");$("metaStatus").textContent="Kwanza sanidi duka lako kwenye Dashboard.";return;}
   const result=await invoke("status");
   assistantReady=result.assistantReady===true;
   const state=result.status||{};
   showStatus("Duka: "+(state.shop_name||shop.shop_name));
   if(state.linked){
     $("connectedPanel").hidden=false;$("linkPanel").hidden=true;$("notReady").hidden=true;
-    $("connectedTitle").textContent="WhatsApp imeunganishwa na "+(state.shop_name||shop.shop_name);
-    return;
+    $("connectedTitle").textContent="Namba yako ya msimamizi imeunganishwa";
+  }else{
+    $("linkPanel").hidden=false;$("notReady").hidden=assistantReady;
+    $("assistantHint").textContent=assistantReady
+      ? "Namba ya Khan Digital Assistant: "+(result.assistantNumber||"Imesanidiwa.")
+      : "Namba ya Khan Digital Assistant bado haijawezeshwa na Meta. Msimbo hautafanya kazi mpaka hatua hiyo ikamilike.";
+    $("generate").disabled=!assistantReady;
+    $("generate").textContent=assistantReady?"Tengeneza msimbo wa kuunganisha":"Subiri usanidi wa WhatsApp Assistant";
   }
-  $("linkPanel").hidden=false;$("notReady").hidden=assistantReady;
-  $("assistantHint").textContent=assistantReady
-    ? "Namba ya Khan Digital Assistant: "+(result.assistantNumber||"Imesanidiwa.")
-    : "Namba ya Khan Digital Assistant bado haijawezeshwa na Meta. Msimbo hautafanya kazi mpaka hatua hiyo ikamilike.";
-  $("generate").disabled=!assistantReady;
-  $("generate").textContent=assistantReady?"Tengeneza msimbo wa kuunganisha":"Subiri usanidi wa WhatsApp Assistant";
 }
 $("generate").addEventListener("click",async()=>{
   $("generate").disabled=true;showError("");$("code").hidden=true;
@@ -103,12 +154,217 @@ $("copy").addEventListener("click",async()=>{
   catch{$("copy").textContent="Nakili msimbo: "+$("code").textContent;}
 });
 $("disconnect").addEventListener("click",async()=>{
-  if(!confirm("Unataka kweli kutenganisha namba hii na duka lako?"))return;
+  if(!confirm("Unataka kweli kutenganisha namba yako ya msimamizi?"))return;
   $("disconnect").disabled=true;showError("");
   try{await invoke("revoke");$("connectedPanel").hidden=true;await loadStatus();}
   catch(error){showError(error.message);}
   finally{$("disconnect").disabled=false;}
 });
-loadStatus().catch(error=>{showStatus("Imeshindikana kupakia taarifa za akaunti.");showError(error.message);});
+
+function loadMetaSdk(appId,version){
+  return new Promise((resolve,reject)=>{
+    if(window.FB){window.FB.init({appId,autoLogAppEvents:true,xfbml:false,version});resolve();return;}
+    window.fbAsyncInit=function(){
+      try{window.FB.init({appId,autoLogAppEvents:true,xfbml:false,version});resolve();}
+      catch(error){reject(error);}
+    };
+    if(!document.getElementById("facebook-jssdk")){
+      const script=document.createElement("script");
+      script.id="facebook-jssdk";script.async=true;script.defer=true;script.crossOrigin="anonymous";
+      script.src="https://connect.facebook.net/en_US/sdk.js";
+      script.onerror=()=>reject(new Error("Meta JavaScript SDK haikupakiwa."));
+      document.head.appendChild(script);
+    }
+  });
+}
+function captureMetaSignupMessage(event){
+  let host="";
+  try{host=new URL(event.origin).hostname;}catch{return;}
+  if(!/(^|\.)facebook\.com$/i.test(host))return;
+  let data=event.data;
+  if(typeof data==="string"){try{data=JSON.parse(data);}catch{return;}}
+  if(!data||data.type!=="WA_EMBEDDED_SIGNUP")return;
+  const payload=data.data||{};
+  if(data.event==="CANCEL"){
+    metaCancelled=true;
+    showMetaMessage("Umeacha hatua ya Meta kwenye: "+String(payload.current_step||"signup")+". Unaweza kujaribu tena.");
+    $("connectMetaWhatsApp").disabled=false;
+    return;
+  }
+  if(data.event==="FINISH"||data.event==="FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING"){
+    metaSignupSession={
+      waba_id:String(payload.waba_id||payload.wabaId||""),
+      phone_number_id:String(payload.phone_number_id||payload.phoneNumberId||""),
+      business_id:String(payload.business_id||payload.businessId||"")
+    };
+    tryCompleteMetaSignup();
+  }
+}
+window.addEventListener("message",captureMetaSignupMessage);
+
+async function tryCompleteMetaSignup(){
+  if(metaCompleting||metaCancelled||!metaAuthCode||!metaSignupSession)return;
+  if(!metaSignupSession.waba_id||!metaSignupSession.phone_number_id){
+    showMetaMessage("Meta haikurudishia WhatsApp Business Account ID au Phone Number ID. Anza tena Embedded Signup.");
+    $("connectMetaWhatsApp").disabled=false;return;
+  }
+  metaCompleting=true;$("connectMetaWhatsApp").disabled=true;
+  showMetaMessage("Meta imekamilisha hatua ya namba. Khan Digital inahakiki ruhusa na kuunganisha akaunti...");
+  try{
+    const result=await metaInvoke("complete_signup",{
+      code:metaAuthCode,
+      waba_id:metaSignupSession.waba_id,
+      phone_number_id:metaSignupSession.phone_number_id,
+      business_id:metaSignupSession.business_id||null
+    });
+    renderMetaConnection(result.connection||{},result.catalogs||[]);
+    if(result.catalog_sync){
+      showMetaMessage("Muunganisho umekamilika. Katalogi: "+JSON.stringify(result.catalog_sync));
+    }else if(result.requires_catalog_creation){
+      showMetaMessage("Namba imeunganishwa. Tengeneza Commerce Catalog ndani ya Meta Commerce Manager kisha uiunganishe hapa.");
+    }else if(result.requires_catalog_selection){
+      showMetaMessage("Namba imeunganishwa. Chagua katalogi sahihi ya duka lako.");
+    }else if(result.permissions&&!result.permissions.catalog_management){
+      showMetaMessage("Namba imeunganishwa, lakini ruhusa ya catalog_management bado haijatolewa kwa app. Katalogi haiwezi kusawazishwa mpaka Meta App Review ikubali ruhusa hiyo.");
+    }else{
+      showMetaMessage("Namba ya WhatsApp Business imeunganishwa.");
+    }
+    await refreshMetaConnection();
+  }catch(error){
+    showMetaMessage(error.message||"Muunganisho wa Meta umeshindikana.");
+  }finally{
+    metaCompleting=false;metaAuthCode=null;metaSignupSession=null;
+    $("connectMetaWhatsApp").disabled=false;
+  }
+}
+
+async function startEmbeddedSignup(){
+  showMetaMessage("");
+  if(!metaConfig||!metaConfig.configured){
+    showMetaMessage("Meta App ID, App Secret au Embedded Signup Config ID haijawekwa kwenye Supabase Edge Function Secrets.");
+    return;
+  }
+  $("connectMetaWhatsApp").disabled=true;
+  try{
+    await loadMetaSdk(metaConfig.appId,metaConfig.graphVersion||"v27.0");
+    metaSignupSession=null;metaAuthCode=null;metaCancelled=false;
+    showMetaMessage("Fungua dirisha la Meta na ufuate hatua za kuunganisha namba ya biashara yako.");
+    window.FB.login(function(response){
+      if(response&&response.authResponse&&response.authResponse.code){
+        metaAuthCode=response.authResponse.code;
+        tryCompleteMetaSignup();
+      }else{
+        $("connectMetaWhatsApp").disabled=false;
+        if(!metaCancelled)showMetaMessage("Meta haikurudisha authorization code. Hakiki Facebook Login for Business configuration kisha ujaribu tena.");
+      }
+    },{
+      config_id:metaConfig.configId,
+      response_type:"code",
+      override_default_response_type:true,
+      extras:{feature:"app_only_install",version:4,sessionInfoVersion:4}
+    });
+  }catch(error){
+    $("connectMetaWhatsApp").disabled=false;
+    showMetaMessage(error.message||"Imeshindikana kufungua Meta Embedded Signup.");
+  }
+}
+
+function renderMetaConnection(connection,catalogs){
+  const connected=connection&&connection.waba_id;
+  $("metaConnectedPanel").hidden=!connected;
+  $("metaConnectPanel").hidden=!!connected;
+  if(!connected)return;
+  $("metaConnectedTitle").textContent="Namba ya biashara: "+(connection.display_phone_number||connection.phone_number_id);
+  $("metaConnectedDetails").textContent="WABA: "+connection.waba_id+" · Hali ya katalogi: "+(connection.catalog_status||"needs_catalog");
+  const hasCatalog=Boolean(connection.catalog_id);
+  $("metaCatalogReady").hidden=!hasCatalog;
+  $("metaCatalogPicker").hidden=hasCatalog;
+  if(hasCatalog){
+    $("metaCatalogInfo").textContent="Catalog ID: "+connection.catalog_id+" · Katalogi imeunganishwa na duka.";
+  }
+  const select=$("metaCatalogSelect");
+  select.innerHTML="";
+  for(const catalog of catalogs){
+    const option=document.createElement("option");
+    option.value=catalog.id;option.textContent=catalog.name+" ("+catalog.id+")";
+    select.appendChild(option);
+  }
+}
+async function refreshMetaConnection(){
+  try{
+    const result=await metaInvoke("status");
+    metaConfig=result.config;
+    const state=result.status||{};
+    if(!state.shop_id){
+      $("metaStatus").textContent="Kwanza tengeneza duka lako.";
+      $("metaConnectPanel").hidden=true;return;
+    }
+    if(state.connected){
+      renderMetaConnection(state,[]);
+      $("metaStatus").textContent="Duka: "+(state.shop_name||"Duka lako")+" · WhatsApp Business imeunganishwa.";
+      if(state.catalog_status==="missing_permissions"){
+        $("metaCatalogReady").hidden=true;
+        showMetaMessage("Meta app haina ruhusa ya catalog_management. Omba Advanced Access kupitia Meta App Review.");
+      }
+    }else{
+      $("metaConnectPanel").hidden=false;
+      $("metaStatus").textContent=result.config.configured
+        ?"Meta Embedded Signup iko tayari kwa kuunganisha namba ya biashara."
+        :"Usanidi wa Meta bado haujakamilika. App ID, Config ID na App Secret zinahitajika upande wa seva.";
+      $("metaSetupHelp").hidden=result.config.configured;
+    }
+  }catch(error){
+    $("metaStatus").textContent="Imeshindikana kupakia hali ya Meta WhatsApp.";
+    showMetaMessage(error.message);
+  }
+}
+$("connectMetaWhatsApp").addEventListener("click",startEmbeddedSignup);
+$("refreshMetaStatus").addEventListener("click",refreshMetaConnection);
+$("useMetaCatalog").addEventListener("click",async()=>{
+  const id=$("metaCatalogSelect").value;
+  if(!id){showMetaMessage("Hakuna katalogi ya kuchagua.");return;}
+  $("useMetaCatalog").disabled=true;
+  try{
+    const result=await metaInvoke("set_catalog",{catalog_id:id});
+    showMetaMessage("Katalogi imeunganishwa. "+JSON.stringify(result.sync));
+    await refreshMetaConnection();
+  }catch(error){showMetaMessage(error.message);}
+  finally{$("useMetaCatalog").disabled=false;}
+});
+$("attachMetaCatalog").addEventListener("click",async()=>{
+  const id=$("metaManualCatalogId").value.trim();
+  if(!/^[0-9]{5,30}$/.test(id)){showMetaMessage("Weka Catalog ID sahihi.");return;}
+  $("attachMetaCatalog").disabled=true;
+  try{
+    const result=await metaInvoke("set_catalog",{catalog_id:id});
+    showMetaMessage("Katalogi imeunganishwa. "+JSON.stringify(result.sync));
+    await refreshMetaConnection();
+  }catch(error){showMetaMessage(error.message);}
+  finally{$("attachMetaCatalog").disabled=false;}
+});
+$("syncMetaCatalog").addEventListener("click",async()=>{
+  $("syncMetaCatalog").disabled=true;showMetaMessage("Inasawazisha bidhaa kutoka Khan Digital kwenda Meta...");
+  try{
+    const result=await metaInvoke("sync");
+    showMetaMessage("Bidhaa zilizochakatwa: "+result.sync.processed+" · Zilizosawazishwa: "+result.sync.synced+" · Zenye hitilafu: "+result.sync.failed+".");
+    await refreshMetaConnection();
+  }catch(error){showMetaMessage(error.message);}
+  finally{$("syncMetaCatalog").disabled=false;}
+});
+$("disconnectMetaWhatsApp").addEventListener("click",async()=>{
+  if(!confirm("Unataka kutenganisha namba ya WhatsApp Business ya duka hili? Katalogi haitasawazishwa tena."))return;
+  $("disconnectMetaWhatsApp").disabled=true;
+  try{
+    await metaInvoke("disconnect");
+    showMetaMessage("Namba ya biashara imetenganishwa.");
+    await refreshMetaConnection();
+  }catch(error){showMetaMessage(error.message);}
+  finally{$("disconnectMetaWhatsApp").disabled=false;}
+});
+
+(async()=>{
+  await loadStatus().catch(error=>{showStatus("Imeshindikana kupakia akaunti.");showError(error.message);});
+  await refreshMetaConnection();
+})();
 </script>
 </body></html>
