@@ -28,6 +28,8 @@ jobs:
         run: node scripts/check_whatsapp_customer_credit_self_service.mjs
       - name: Check WhatsApp seven-day business report
         run: node scripts/check_whatsapp_manager_report.mjs
+      - name: Check WhatsApp operator invitations and role management
+        run: node scripts/check_whatsapp_operator_management.mjs
       - name: Check WhatsApp delivery fulfillment
         run: node scripts/check_whatsapp_fulfillment.mjs
       - name: Check WhatsApp store share link
