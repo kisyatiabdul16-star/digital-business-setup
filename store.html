@@ -38,7 +38,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:28px 12px}
 <body>
 <header><div class="top"><div class="brand">Digital Business Setup</div><div class="top-actions"><button class="light" id="languageBtn" type="button">English</button><button id="shareBtn" type="button">Shiriki duka</button></div></div></header>
 <main>
-<section id="loading" class="panel" data-i18n="loading">Inapakia duka...</section>
+<section id="loading" class="panel" data-i18n="loading">Inapakia duka...<p><button id="retryLoad" type="button" hidden>Jaribu tena</button></p></section>
 <section id="notFound" class="panel" hidden><h2>Duka halijapatikana</h2><p class="muted">Link hii si sahihi au duka halipatikani kwa sasa.</p></section>
 <section id="storeContent" hidden>
 <div class="shop-hero"><img id="shopLogo" class="logo" alt="" hidden><div><h1 id="shopName"></h1><p id="shopDescription" class="muted"></p><p id="shopAddress" class="muted"></p></div></div>
@@ -72,8 +72,8 @@ let shop=null,products=[],cart=new Map(),language=localStorage.getItem("dbs-lang
 let orderSubmitting=false;
 if(language!=="sw"&&language!=="en")language="sw";
 const copy={
-sw:{loading:"Inapakia duka...",notFound:"Duka halijapatikana",notFoundText:"Link hii si sahihi au duka halipatikani kwa sasa.",products:"Bidhaa",search:"Tafuta bidhaa...",searchLabel:"Tafuta bidhaa kwenye duka",noProducts:"Hakuna bidhaa zinazopatikana kwa sasa.",cart:"Kikapu chako",total:"Jumla",name:"Jina lako *",phone:"Namba yako ya simu *",note:"Maelezo ya oda / eneo la kufikishiwa",place:"Tuma oda kupitia WhatsApp",add:"Ongeza kikapuni",added:"Bidhaa imeongezwa kikapuni.",empty:"Kikapu chako bado hakina bidhaa.",needItems:"Ongeza angalau bidhaa moja kwenye kikapu.",sending:"Inatuma oda...",orderError:"Oda haijafanikiwa kuhifadhiwa: ",orderSuccess:"Oda imepokelewa. WhatsApp inafunguliwa...",share:"Shiriki duka",shareDone:"Link ya duka imenakiliwa.",shareFail:"Nakili link hii: ",currency:"TZS",poweredBy:"Inaendeshwa na Digital Business Setup",loadProductsError:"Imeshindikana kupakia bidhaa: ",loadShopError:"Imeshindikana kupakia duka. Tafadhali jaribu tena.",missingWhatsApp:"Namba ya WhatsApp ya duka haijawekwa.",invalidWhatsApp:"Namba ya WhatsApp ya duka si sahihi. Muuzaji ahakikishe ameweka namba yenye msimbo wa nchi.",retryUnavailable:"Kifaa hiki hakiwezi kuthibitisha ombi la kurudia. Tafadhali jaribu kivinjari cha kisasa.",nameRequired:"Tafadhali weka jina lako.",phoneRequired:"Tafadhali weka namba yako ya simu.",invalidPhone:"Weka namba halali yenye tarakimu 8 hadi 15, pamoja na country code. Mfano: 2557XXXXXXXX.",savedOpenWhatsApp:"Oda imehifadhiwa. Fungua WhatsApp kwa namba ya duka: ",reduceQuantity:"Punguza idadi",increaseQuantity:"Ongeza idadi"},
-en:{loading:"Loading shop...",notFound:"Shop not found",notFoundText:"This link is invalid or the shop is currently unavailable.",products:"Products",search:"Search products...",searchLabel:"Search products in this shop",noProducts:"No products are currently available.",cart:"Your cart",total:"Total",name:"Your name *",phone:"Your phone number *",note:"Order note / delivery location",place:"Send order via WhatsApp",add:"Add to cart",added:"Product added to cart.",empty:"Your cart is empty.",needItems:"Add at least one product to your cart.",sending:"Submitting order...",orderError:"Could not save the order: ",orderSuccess:"Order received. Opening WhatsApp...",share:"Share shop",shareDone:"Shop link copied.",shareFail:"Copy this shop link: ",currency:"TZS",poweredBy:"Powered by Digital Business Setup",loadProductsError:"Could not load products: ",loadShopError:"Could not load this shop. Please try again.",missingWhatsApp:"The shop WhatsApp number is missing.",invalidWhatsApp:"The shop WhatsApp number is invalid. Ask the seller to check the number and country code.",retryUnavailable:"This browser cannot safely identify a retry. Please use a modern browser.",nameRequired:"Please enter your name.",phoneRequired:"Please enter your phone number.",invalidPhone:"Enter a valid phone number with 8 to 15 digits, including the country code. Example: 2557XXXXXXXX.",savedOpenWhatsApp:"Order saved. Open WhatsApp for the shop number: ",reduceQuantity:"Reduce quantity",increaseQuantity:"Increase quantity"}
+sw:{loading:"Inapakia duka...",notFound:"Duka halijapatikana",notFoundText:"Link hii si sahihi au duka halipatikani kwa sasa.",products:"Bidhaa",search:"Tafuta bidhaa...",searchLabel:"Tafuta bidhaa kwenye duka",noProducts:"Hakuna bidhaa zinazopatikana kwa sasa.",cart:"Kikapu chako",total:"Jumla",name:"Jina lako *",phone:"Namba yako ya simu *",note:"Maelezo ya oda / eneo la kufikishiwa",place:"Tuma oda kupitia WhatsApp",add:"Ongeza kikapuni",added:"Bidhaa imeongezwa kikapuni.",empty:"Kikapu chako bado hakina bidhaa.",needItems:"Ongeza angalau bidhaa moja kwenye kikapu.",sending:"Inatuma oda...",orderError:"Oda haijafanikiwa kuhifadhiwa: ",orderSuccess:"Oda imepokelewa. WhatsApp inafunguliwa...",share:"Shiriki duka",shareDone:"Link ya duka imenakiliwa.",shareFail:"Nakili link hii: ",currency:"TZS",poweredBy:"Inaendeshwa na Digital Business Setup",loadProductsError:"Imeshindikana kupakia bidhaa: ",loadShopError:"Imeshindikana kupakia duka. Tafadhali jaribu tena.",retryLoad:"Jaribu tena",missingWhatsApp:"Namba ya WhatsApp ya duka haijawekwa.",invalidWhatsApp:"Namba ya WhatsApp ya duka si sahihi. Muuzaji ahakikishe ameweka namba yenye msimbo wa nchi.",retryUnavailable:"Kifaa hiki hakiwezi kuthibitisha ombi la kurudia. Tafadhali jaribu kivinjari cha kisasa.",nameRequired:"Tafadhali weka jina lako.",phoneRequired:"Tafadhali weka namba yako ya simu.",invalidPhone:"Weka namba halali yenye tarakimu 8 hadi 15, pamoja na country code. Mfano: 2557XXXXXXXX.",savedOpenWhatsApp:"Oda imehifadhiwa. Fungua WhatsApp kwa namba ya duka: ",reduceQuantity:"Punguza idadi",increaseQuantity:"Ongeza idadi"},
+en:{loading:"Loading shop...",notFound:"Shop not found",notFoundText:"This link is invalid or the shop is currently unavailable.",products:"Products",search:"Search products...",searchLabel:"Search products in this shop",noProducts:"No products are currently available.",cart:"Your cart",total:"Total",name:"Your name *",phone:"Your phone number *",note:"Order note / delivery location",place:"Send order via WhatsApp",add:"Add to cart",added:"Product added to cart.",empty:"Your cart is empty.",needItems:"Add at least one product to your cart.",sending:"Submitting order...",orderError:"Could not save the order: ",orderSuccess:"Order received. Opening WhatsApp...",share:"Share shop",shareDone:"Shop link copied.",shareFail:"Copy this shop link: ",currency:"TZS",poweredBy:"Powered by Digital Business Setup",loadProductsError:"Could not load products: ",loadShopError:"Could not load this shop. Please try again.",retryLoad:"Try again",missingWhatsApp:"The shop WhatsApp number is missing.",invalidWhatsApp:"The shop WhatsApp number is invalid. Ask the seller to check the number and country code.",retryUnavailable:"This browser cannot safely identify a retry. Please use a modern browser.",nameRequired:"Please enter your name.",phoneRequired:"Please enter your phone number.",invalidPhone:"Enter a valid phone number with 8 to 15 digits, including the country code. Example: 2557XXXXXXXX.",savedOpenWhatsApp:"Order saved. Open WhatsApp for the shop number: ",reduceQuantity:"Reduce quantity",increaseQuantity:"Increase quantity"}
 };
 function t(k){return (copy[language]||copy.sw)[k]||copy.sw[k]||k}
 function money(v){return Number(v).toLocaleString(language==="sw"?"sw-TZ":"en-US",{maximumFractionDigits:2})+" "+(shop?.currency||"TZS")}
@@ -81,7 +81,7 @@ function applyLanguage(){
 document.documentElement.lang=language;
 document.getElementById("languageBtn").textContent=language==="sw"?"English":"Kiswahili";
 document.getElementById("shareBtn").textContent=t("share");
-document.getElementById("loading").textContent=t("loading");
+document.getElementById("loading").firstChild.textContent=t("loading");document.getElementById("retryLoad").textContent=t("retryLoad");
 document.getElementById("poweredBy").textContent=t("poweredBy");
 if(!document.getElementById("notFound").hidden)showNotFound();
 document.getElementById("catalogTitle").textContent=t("products");
@@ -130,6 +130,8 @@ document.getElementById("cartTotal").textContent=money(total);
 }
 async function loadStore(){
 if(!slug){showNotFound();return}
+const loading=document.getElementById("loading");const retry=document.getElementById("retryLoad");
+loading.hidden=false;retry.hidden=true;loading.firstChild.textContent=t("loading");
 try{
 const {data:store,error}=await db.from("public_shop_catalog").select("*").eq("slug",slug).maybeSingle();
 if(error)throw error;
@@ -142,18 +144,19 @@ if(store.logo_url){const logo=document.getElementById("shopLogo");logo.src=store
 const pageSize=500;let offset=0;products=[];
 while(true){
 const {data:list,error:productsError}=await db.from("products").select("id,name,description,price,image_url,is_available").eq("shop_id",store.id).eq("is_available",true).order("created_at",{ascending:false}).order("id",{ascending:false}).range(offset,offset+pageSize-1);
-if(productsError){document.getElementById("loading").textContent=t("loadProductsError")+productsError.message;return}
+if(productsError){loading.firstChild.textContent=t("loadProductsError")+productsError.message;retry.hidden=false;return}
 const page=list||[];products.push(...page);offset+=page.length;
 if(page.length<pageSize)break;
 }
-document.getElementById("loading").hidden=true;document.getElementById("storeContent").hidden=false;
+loading.hidden=true;document.getElementById("storeContent").hidden=false;
 applyLanguage();
 }catch(error){
 console.error("Store loading failed:",error);
-document.getElementById("loading").textContent=t("loadShopError");
+loading.firstChild.textContent=t("loadShopError");retry.hidden=false;
 }
 }
 function showNotFound(){document.getElementById("loading").hidden=true;document.getElementById("notFound").hidden=false;document.querySelector("#notFound h2").textContent=t("notFound");document.querySelector("#notFound p").textContent=t("notFoundText")}
+document.getElementById("retryLoad").addEventListener("click",loadStore);
 document.getElementById("search").addEventListener("input",renderProducts);
 document.getElementById("languageBtn").addEventListener("click",()=>{language=language==="sw"?"en":"sw";localStorage.setItem("dbs-language",language);applyLanguage()});
 document.getElementById("shareBtn").addEventListener("click",async()=>{const url=location.href;try{await navigator.clipboard.writeText(url);alert(t("shareDone"))}catch(e){alert(t("shareFail")+url)}});
