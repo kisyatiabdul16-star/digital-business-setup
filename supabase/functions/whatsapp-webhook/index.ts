@@ -757,10 +757,10 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "Mfano: DELIVERY KD-12345 | preparing",
       "Kwa kumkabidhi courier: DELIVERY KD-12345 | assigned | Juma | 255712345678",
       "Mabadiliko yanahitaji msimbo wa uthibitisho wa mara moja."
-    ].join("\\n");
+    ].join("\n");
   }
 
-  const deliveryMatch = message.match(/^DELIVERY\\s+([A-Z0-9_-]{3,80})\\s*\\|\\s*(preparing|ready_for_pickup|assigned|picked_up|in_transit|delivered|failed|returned)(?:\\s*\\|\\s*([^|]{2,100}?))?(?:\\s*\\|\\s*([+0-9() .-]{8,20}))?$/i);
+  const deliveryMatch = message.match(/^DELIVERY\s+([A-Z0-9_-]{3,80})\s*\|\s*(preparing|ready_for_pickup|assigned|picked_up|in_transit|delivered|failed|returned)(?:\s*\|\s*([^|]{2,100}?))?(?:\s*\|\s*([+0-9() .-]{8,20}))?$/i);
   if (deliveryMatch) {
     const status = deliveryMatch[2].toLowerCase();
     const courierName = deliveryMatch[3]?.trim() || null;
@@ -793,7 +793,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "",
       "Tuma THIBITISHA " + confirmationCode + " kutekeleza.",
       "Msimbo unaisha ndani ya dakika 5. Tuma GHAIRI " + confirmationCode + " kuacha."
-    ].filter(Boolean).join("\\n");
+    ].filter(Boolean).join("\n");
   }
 
   if (/^(ODA|ODA ZANGU|ORDERS)$/i.test(message)) {
@@ -1095,9 +1095,9 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     });
     if (fulfillmentResult.error) throw new Error("whatsapp_fulfillment_confirm_failed");
     if (fulfillmentResult.data && fulfillmentResult.data.success === true) {
-      return "DELIVERY IMESASISHWA\\nOda: " + fulfillmentResult.data.order_reference +
-        "\\nHali: " + fulfillmentResult.data.old_status + " → " + fulfillmentResult.data.new_status +
-        (fulfillmentResult.data.courier_name ? "\\nCourier: " + fulfillmentResult.data.courier_name : "");
+      return "DELIVERY IMESASISHWA\nOda: " + fulfillmentResult.data.order_reference +
+        "\nHali: " + fulfillmentResult.data.old_status + " → " + fulfillmentResult.data.new_status +
+        (fulfillmentResult.data.courier_name ? "\nCourier: " + fulfillmentResult.data.courier_name : "");
     }
     const fulfillmentReason = fulfillmentResult.data && fulfillmentResult.data.reason;
     if (fulfillmentReason === "confirmation_expired") return "Muda wa uthibitisho umeisha. Anzisha ombi jipya.";
