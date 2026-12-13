@@ -24,7 +24,7 @@ async function sha256Hex(value: string): Promise<string> {
 function randomCode(): string {
   const bytes = new Uint32Array(1);
   crypto.getRandomValues(bytes);
-  return String(10_000_000 + (bytes[0] % 90_000_000));
+  return String(1_000_000_000 + bytes[0]);
 }
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL");
