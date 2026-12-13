@@ -31,4 +31,5 @@ jobs:
       - name: Test live DBS flows
         env:
           DBS_SMOKE_SHOP_SLUG: khan-test-store-36a2d1a6
+          DBS_SMOKE_VERSION: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: node scripts/smoke_test.mjs
