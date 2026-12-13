@@ -68,7 +68,7 @@ const SUPABASE_KEY="sb_publishable_K8BBuF6ZJgqDpha-ItDSOg_L13kax0b";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const params=new URLSearchParams(location.search);
 const slug=(params.get("shop")||"").trim();
-let shop=null,products=[],cart=new Map(),language=localStorage.getItem("khan-language")||"sw";
+let shop=null,products=[],cart=new Map(),language=localStorage.getItem("dbs-language")||"sw";
 let orderSubmitting=false;
 if(language!=="sw"&&language!=="en")language="sw";
 const copy={
@@ -150,7 +150,7 @@ document.getElementById("loading").textContent=t("loadShopError");
 }
 function showNotFound(){document.getElementById("loading").hidden=true;document.getElementById("notFound").hidden=false;document.querySelector("#notFound h2").textContent=t("notFound");document.querySelector("#notFound p").textContent=t("notFoundText")}
 document.getElementById("search").addEventListener("input",renderProducts);
-document.getElementById("languageBtn").addEventListener("click",()=>{language=language==="sw"?"en":"sw";localStorage.setItem("khan-language",language);applyLanguage()});
+document.getElementById("languageBtn").addEventListener("click",()=>{language=language==="sw"?"en":"sw";localStorage.setItem("dbs-language",language);applyLanguage()});
 document.getElementById("shareBtn").addEventListener("click",async()=>{const url=location.href;try{await navigator.clipboard.writeText(url);alert(t("shareDone"))}catch(e){alert(t("shareFail")+url)}});
 document.getElementById("orderForm").addEventListener("submit",async event=>{
 event.preventDefault();const msg=document.getElementById("orderMessage");
