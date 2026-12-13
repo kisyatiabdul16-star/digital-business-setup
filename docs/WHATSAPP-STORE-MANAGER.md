@@ -319,3 +319,8 @@ select public.whatsapp_business_insights_snapshot(null, 7);
 ```
 
 Pass a shop UUID to scope the results to one shop. The period is configurable from 1 to 90 days. The snapshot reports order counts by status and currency, verified paid totals only (cancelled orders excluded), top products from verified-paid orders, tracked low-stock products against each configured threshold, delayed fulfillment candidates (preparation over 60 minutes or assigned/picked-up/in-transit over 120 minutes), and customer-credit outstanding by currency. It excludes customer phone numbers and sender hashes. This is decision support only: it does not mutate stock, orders, payments, delivery or credit records. A zero count means no matching records were found in the current data, not that all real-world workflows have been tested.
+
+
+### WhatsApp command
+
+An active shop owner or manager can send `INTEL` to the connected shop WhatsApp number to receive the seven-day business intelligence summary. The command is restricted to owner/manager roles and returns verified-paid product leaders, configured tracked low-stock warnings, delayed fulfillment candidates, and credit outstanding totals. Staff roles are denied. This command is a read-only view and does not initiate payments, stock changes, order changes, or customer messages.
