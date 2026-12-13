@@ -349,6 +349,23 @@ await sellerLoadMore.click();
   await dashboardPage.locator("#productList .product-item").nth(49).waitFor({ state: "visible" });
   assert(await sellerLoadMore.isVisible(), "Language change did not reset seller pagination.");
   assert.equal((await sellerLoadMore.innerText()).trim(), "Load more products");
+
+  // Seller workspace must remain usable on a narrow phone viewport.
+  await dashboardPage.setViewportSize({ width: 390, height: 844 });
+  await dashboardPage.waitForTimeout(150);
+  const sellerMobileLayout = await dashboardPage.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    document: document.documentElement.scrollWidth,
+    navigationVisible: [...document.querySelectorAll(".side-nav .nav-link")]
+      .every(link => link.getBoundingClientRect().height > 0),
+    productCards: document.querySelectorAll("#productList .product-item").length
+  }));
+  assert(
+    sellerMobileLayout.document <= sellerMobileLayout.viewport + 1,
+    "Seller dashboard overflows horizontally on mobile: " + JSON.stringify(sellerMobileLayout)
+  );
+  assert(sellerMobileLayout.navigationVisible, "Seller dashboard navigation is hidden on mobile.");
+  assert.equal(sellerMobileLayout.productCards, 123, "Mobile layout lost loaded seller products.");
   await dashboardPage.close();
 
   assert.deepEqual(pageErrors, [], `Browser JavaScript errors: ${pageErrors.join("; ")}`);
