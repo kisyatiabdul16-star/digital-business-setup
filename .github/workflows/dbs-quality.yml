@@ -58,5 +58,7 @@ jobs:
         run: node scripts/check_whatsapp_inventory_reconciliation.mjs
       - name: Check WhatsApp order exception queue
         run: node scripts/check_whatsapp_order_exception_queue.mjs
+      - name: Check WhatsApp business insights snapshot
+        run: node scripts/check_whatsapp_business_insights.mjs
       - name: Check WhatsApp webhook claim leases
         run: node scripts/check_whatsapp_webhook_claim_leases.mjs
