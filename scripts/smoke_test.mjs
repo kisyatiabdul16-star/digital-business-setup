@@ -14,6 +14,44 @@ const page = await context.newPage();
 page.on("pageerror", error => pageErrors.push(error.message));
 
 try {
+  // Google discovery basics: verify the deployed homepage metadata, robots policy and sitemap.
+  const homeResponse = await page.goto(liveUrl("/index.html"), { waitUntil: "domcontentloaded" });
+  assert(homeResponse?.ok(), "Homepage HTTP response was not successful.");
+  const seo = await page.evaluate(() => {
+    const structured = document.querySelector('script[type="application/ld+json"]');
+    return {
+      title: document.title,
+      description: document.querySelector('meta[name="description"]')?.content || "",
+      robots: document.querySelector('meta[name="robots"]')?.content || "",
+      canonical: document.querySelector('link[rel="canonical"]')?.href || "",
+      structuredData: structured?.textContent || ""
+    };
+  });
+  assert(seo.title.includes("Khan Digital"), "Homepage title does not identify Khan Digital.");
+  assert(seo.description.length >= 80, "Homepage meta description is missing or too short.");
+  assert(/index,follow/i.test(seo.robots), "Homepage robots directive must allow indexing.");
+  assert.equal(seo.canonical, baseUrl + "/", "Homepage canonical URL is incorrect.");
+  const appData = JSON.parse(seo.structuredData);
+  assert.equal(appData.name, "Khan Digital", "SoftwareApplication structured data has the wrong name.");
+
+  const robotsResponse = await page.request.get(liveUrl("/robots.txt"));
+  assert(robotsResponse.ok(), "robots.txt is not publicly reachable.");
+  const robotsText = await robotsResponse.text();
+  assert(/User-agent:\\s*\\*/i.test(robotsText), "robots.txt has no wildcard crawler policy.");
+  assert(robotsText.includes(baseUrl + "/sitemap.xml"), "robots.txt does not advertise the sitemap.");
+
+  const sitemapResponse = await page.request.get(liveUrl("/sitemap.xml"));
+  assert(sitemapResponse.ok(), "sitemap.xml is not publicly reachable.");
+  const sitemapText = await sitemapResponse.text();
+  assert(sitemapText.includes(baseUrl + "/"), "sitemap.xml does not include the canonical homepage.");
+
+  for (const privatePath of ["/dashboard.html", "/orders.html"]) {
+    const privateResponse = await page.request.get(liveUrl(privatePath));
+    assert(privateResponse.ok(), privatePath + " is not publicly reachable.");
+    assert(/<meta[^>]+name=["']robots["'][^>]+content=["'][^"']*noindex/i.test(await privateResponse.text()),
+      privatePath + " must remain noindex.");
+  }
+
   // Public storefront: verify the real Supabase-backed catalogue and cart.
   const storeResponse = await page.goto(
     liveUrl(`/store.html?shop=${encodeURIComponent(shopSlug)}`),
@@ -159,7 +197,7 @@ try {
   mobilePage.on("pageerror", error => pageErrors.push(error.message));
   await mobilePage.setViewportSize({ width: 390, height: 844 });
   await mobilePage.goto(
-    `${baseUrl}/store.html?shop=${encodeURIComponent(shopSlug)}`,
+    liveUrl(`/store.html?shop=${encodeURIComponent(shopSlug)}`),
     { waitUntil: "domcontentloaded" }
   );
   await mobilePage.locator("#storeContent").waitFor({ state: "visible", timeout: 60000 });
@@ -282,7 +320,7 @@ try {
       })
     };
   });
-  await dashboardPage.goto(`${baseUrl}/dashboard.html`, { waitUntil: "domcontentloaded" });
+  await dashboardPage.goto(liveUrl("/dashboard.html"), { waitUntil: "domcontentloaded" });
   await dashboardPage.locator("#productList .product-item").nth(49).waitFor({ state: "visible" });
   assert.equal((await dashboardPage.locator("#productList .product-item").count()), 50);
   assert.equal((await dashboardPage.locator("#productCount").innerText()).trim(), "123");
