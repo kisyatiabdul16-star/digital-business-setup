@@ -525,6 +525,61 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
   }
 }
 
+async function sendManagerMenu(recipient: string): Promise<void> {
+  if (!accessToken || !assistantPhoneNumberId || !/^v[0-9]+\\.[0-9]+$/.test(graphVersion)) {
+    throw new Error("whatsapp_manager_menu_sender_not_configured");
+  }
+
+  const response = await fetch(
+    "https://graph.facebook.com/" + graphVersion + "/" + assistantPhoneNumberId + "/messages",
+    {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + accessToken,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: recipient,
+        type: "interactive",
+        interactive: {
+          type: "list",
+          header: { type: "text", text: "KHAN DIGITAL" },
+          body: {
+            text: "Chagua huduma ya kusimamia duka lako. Mabadiliko ya bei na oda yatahitaji uthibitisho kabla ya kutekelezwa.",
+          },
+          footer: { text: "WhatsApp Store Manager" },
+          action: {
+            button: "Fungua menyu",
+            sections: [{
+              title: "Huduma za duka",
+              rows: [
+                { id: "KM_SUMMARY", title: "Muhtasari", description: "Angalia hali ya biashara na oda." },
+                { id: "KM_PRODUCTS", title: "Bidhaa", description: "Orodha ya bidhaa za duka lako." },
+                { id: "KM_ORDERS", title: "Oda", description: "Oda za karibuni na hali zake." },
+                { id: "KM_ADD_PRODUCT", title: "Ongeza bidhaa", description: "Ongeza bidhaa mpya na bei yake." },
+                { id: "KM_CHANGE_PRICE", title: "Badili bei", description: "Badili bei ya bidhaa iliyopo." },
+                { id: "KM_CONFIRM_ORDER", title: "Thibitisha oda", description: "Kubali oda kwa kutumia rejea yake." },
+                { id: "KM_COMPLETE_ORDER", title: "Kamilisha oda", description: "Weka oda kuwa imekamilika." },
+                { id: "KM_CANCEL_ORDER", title: "Ghairi oda", description: "Ghairi oda kwa kutumia rejea yake." },
+                { id: "KM_HELP", title: "Msaada", description: "Pata mifano ya kutumia WhatsApp Manager." },
+              ],
+            }],
+          },
+        },
+      }),
+      signal: AbortSignal.timeout(20000),
+    },
+  );
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    console.error("WhatsApp merchant manager menu failed:", response.status, detail.slice(0, 400));
+    throw new Error("whatsapp_manager_menu_send_failed");
+  }
+}
+
 async function handleCommand(senderHash: string, input: string): Promise<string> {
   const message = cleanText(input);
   const linkMatch = message.match(/^(?:UNGANISHA|LINK)\s+([0-9]{10})$/i);
@@ -901,12 +956,44 @@ Deno.serve(async (req: Request) => {
           message.type==="interactive"?String(message.interactive?.button_reply?.id||
             message.interactive?.button_reply?.title||message.interactive?.list_reply?.id||
             message.interactive?.list_reply?.title||""):
-          message.type==="button"?String(message.button?.text||""):"";
-        const answer=limit.data!==true
-          ?"Umetuma ujumbe mwingi kwa muda mfupi. Tafadhali subiri dakika chache kisha ujaribu tena."
-          :incomingText?await handleCommand(senderHash,incomingText)
-          :"Kwa sasa tuma ujumbe wa maandishi. Tuma MENYU kuona huduma.";
-        await sendText(sender,answer);
+          message.type==="button"?String(message.button?.payload||message.button?.text||""):"";
+        const selectedId=message.type==="interactive"
+          ?String(message.interactive?.list_reply?.id||message.interactive?.button_reply?.id||"")
+          :"";
+        const managerPrompts: Record<string,string> = {
+          KM_ADD_PRODUCT:"Tuma bidhaa mpya kwa muundo huu:\\nONGEZA Jina la bidhaa | Bei\\nMfano: ONGEZA Sukari 1kg | 3000",
+          KM_CHANGE_PRICE:"Tuma mabadiliko ya bei kwa muundo huu:\\nBEI Jina la bidhaa | Bei mpya\\nMfano: BEI Sukari 1kg | 3500",
+          KM_CONFIRM_ORDER:"Tuma: THIBITISHA ODA REJEA\\nMfano: THIBITISHA ODA KD-12345",
+          KM_COMPLETE_ORDER:"Tuma: KAMILISHA ODA REJEA\\nMfano: KAMILISHA ODA KD-12345",
+          KM_CANCEL_ORDER:"Tuma: GHAIRI ODA REJEA\\nMfano: GHAIRI ODA KD-12345",
+          KM_HELP:"WhatsApp Manager\\n• Muhtasari: angalia biashara na oda.\\n• Bidhaa: tazama bidhaa zako.\\n• Oda: angalia oda za karibuni.\\n• Ongeza bidhaa: ONGEZA Jina | Bei.\\n• Badili bei: BEI Jina | Bei mpya.\\nMabadiliko yote nyeti yanahitaji uthibitisho wa mara moja unaoisha ndani ya dakika 5."
+        };
+        const managerCommands: Record<string,string> = {
+          KM_SUMMARY:"MUHTASARI",
+          KM_PRODUCTS:"BIDHAA",
+          KM_ORDERS:"ODA"
+        };
+        if(limit.data!==true){
+          await sendText(sender,"Umetuma ujumbe mwingi kwa muda mfupi. Tafadhali subiri dakika chache kisha ujaribu tena.");
+        }else if(managerPrompts[selectedId]){
+          await sendText(sender,managerPrompts[selectedId]);
+        }else if(/^(MENYU|MENU|MSAADA|HELP)$/i.test(incomingText)){
+          const managerContext=await admin.rpc("whatsapp_manager_context",{p_sender_hash:senderHash});
+          if(managerContext.error)throw new Error("whatsapp_operator_lookup_failed");
+          const managerRows=Array.isArray(managerContext.data)?managerContext.data:
+            (managerContext.data?[managerContext.data]:[]);
+          if(managerRows[0]?.shop_id){
+            await sendManagerMenu(sender);
+          }else{
+            await sendText(sender,await handleCommand(senderHash,incomingText));
+          }
+        }else{
+          const command=managerCommands[selectedId]||incomingText;
+          const answer=command
+            ?await handleCommand(senderHash,command)
+            :"Kwa sasa chagua huduma kwenye menyu au tuma MENYU kuona chaguo.";
+          await sendText(sender,answer);
+        }
       }else{
         const shopConnection=await admin.rpc("whatsapp_get_meta_webhook_connection",{
           p_phone_number_id:phoneNumberId,
