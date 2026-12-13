@@ -141,6 +141,20 @@
       box-shadow: 0 15px 50px #142b3b0c;
     }
 
+    .text-action {
+      display: inline-block;
+      margin-top: 12px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--green);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .recovery-actions { display: flex; flex-direction: column; gap: 8px; }
+
     .mobile-brand { display: none; }
 
     .auth h2 {
@@ -373,7 +387,32 @@
             </button>
           </form>
 
-          <p class="switch">
+          <button class="text-action" id="forgotPasswordBtn" type="button">Forgot password?</button>
+
+          <section id="recoveryRequestPanel" hidden>
+            <h2 id="recoveryHeading">Reset your password</h2>
+            <p class="intro" id="recoveryIntro">Enter your account email and we will send you a secure reset link.</p>
+            <form id="recoveryRequestForm">
+              <label for="recoveryEmail" id="recoveryEmailLabel">Email address</label>
+              <input id="recoveryEmail" type="email" autocomplete="email" required>
+              <button class="submit" id="recoverySendBtn" type="submit">Send reset link</button>
+            </form>
+            <button class="text-action" id="backToLoginBtn" type="button">Back to sign in</button>
+          </section>
+
+          <section id="passwordUpdatePanel" hidden>
+            <h2 id="newPasswordHeading">Choose a new password</h2>
+            <p class="intro" id="newPasswordIntro">Use at least 6 characters for your new password.</p>
+            <form id="passwordUpdateForm">
+              <label for="newPassword" id="newPasswordLabel">New password</label>
+              <input id="newPassword" type="password" minlength="6" autocomplete="new-password" required>
+              <label for="confirmPassword" id="confirmPasswordLabel">Confirm new password</label>
+              <input id="confirmPassword" type="password" minlength="6" autocomplete="new-password" required>
+              <button class="submit" id="passwordUpdateBtn" type="submit">Update password</button>
+            </form>
+          </section>
+
+          <p class="switch" id="authSwitch">
             <span id="switchText">Don't have an account?</span>
             <button id="switchBtn" type="button">Create account</button>
           </p>
@@ -419,6 +458,20 @@
         haveAccount: "Already have an account?",
         create: "Create account",
         login: "Sign in",
+        forgotPassword: "Forgot password?",
+        recoveryHeading: "Reset your password",
+        recoveryIntro: "Enter your account email and we will send you a secure reset link.",
+        sendReset: "Send reset link",
+        backToLogin: "Back to sign in",
+        resetEmailSent: "If an account exists for this email, a password reset link has been sent. Check your inbox.",
+        newPasswordHeading: "Choose a new password",
+        newPasswordIntro: "Use at least 6 characters for your new password.",
+        newPassword: "New password",
+        confirmPassword: "Confirm new password",
+        updatePassword: "Update password",
+        passwordMismatch: "The passwords do not match.",
+        passwordUpdated: "Your password has been updated. You can now sign in.",
+        recoveryError: "Could not start password recovery. Please try again.",
         show: "Show",
         hide: "Hide",
         secure: "🔒 Secure account authentication",
@@ -455,6 +508,20 @@
         haveAccount: "Tayari una akaunti?",
         create: "Jisajili",
         login: "Ingia",
+        forgotPassword: "Umesahau nenosiri?",
+        recoveryHeading: "Weka upya nenosiri",
+        recoveryIntro: "Weka barua pepe ya akaunti yako tutakutumia kiungo salama cha kubadilisha nenosiri.",
+        sendReset: "Tuma kiungo cha kubadilisha",
+        backToLogin: "Rudi kuingia",
+        resetEmailSent: "Ikiwa akaunti yenye barua pepe hii ipo, kiungo cha kubadilisha nenosiri kimetumwa. Angalia inbox yako.",
+        newPasswordHeading: "Chagua nenosiri jipya",
+        newPasswordIntro: "Tumia angalau herufi 6 kwa nenosiri lako jipya.",
+        newPassword: "Nenosiri jipya",
+        confirmPassword: "Thibitisha nenosiri jipya",
+        updatePassword: "Hifadhi nenosiri jipya",
+        passwordMismatch: "Nenosiri ulizoingiza hazifanani.",
+        passwordUpdated: "Nenosiri limebadilishwa. Sasa unaweza kuingia.",
+        recoveryError: "Imeshindikana kuanza mchakato wa kubadilisha nenosiri. Jaribu tena.",
         show: "Onyesha",
         hide: "Ficha",
         secure: "🔒 Usalama wa akaunti yako",
@@ -504,6 +571,18 @@
       $("secureText").textContent = t.secure;
       $("showPassword").textContent =
         $("password").type === "password" ? t.show : t.hide;
+      $("forgotPasswordBtn").textContent = t.forgotPassword;
+      $("recoveryHeading").textContent = t.recoveryHeading;
+      $("recoveryIntro").textContent = t.recoveryIntro;
+      $("recoveryEmailLabel").textContent = t.email;
+      $("recoverySendBtn").textContent = t.sendReset;
+      $("backToLoginBtn").textContent = t.backToLogin;
+      $("newPasswordHeading").textContent = t.newPasswordHeading;
+      $("newPasswordIntro").textContent = t.newPasswordIntro;
+      $("newPasswordLabel").textContent = t.newPassword;
+      $("confirmPasswordLabel").textContent = t.confirmPassword;
+      $("passwordUpdateBtn").textContent = t.updatePassword;
+      $("forgotPasswordBtn").hidden = isRegister;
     }
 
     $("languageBtn").addEventListener("click", () => {
@@ -522,6 +601,91 @@
       $("password").autocomplete = isRegister ? "new-password" : "current-password";
       render();
     });
+
+    let authView = "auth";
+
+    function setAuthView(view) {
+      authView = view;
+      $("authForm").hidden = view !== "auth";
+      $("authSwitch").hidden = view !== "auth";
+      $("forgotPasswordBtn").hidden = view !== "auth" || isRegister;
+      $("recoveryRequestPanel").hidden = view !== "recovery";
+      $("passwordUpdatePanel").hidden = view !== "update";
+      $("heading").hidden = view !== "auth";
+      $("intro").hidden = view !== "auth";
+      $("message").textContent = "";
+      $("message").className = "";
+      if (view === "recovery") $("recoveryEmail").value = $("email").value.trim();
+      if (view === "recovery") $("recoveryEmail").focus();
+      if (view === "update") $("newPassword").focus();
+    }
+
+    $("forgotPasswordBtn").addEventListener("click", () => setAuthView("recovery"));
+    $("backToLoginBtn").addEventListener("click", () => setAuthView("auth"));
+
+    $("recoveryRequestForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const button = $("recoverySendBtn");
+      const t = translations[language];
+      const email = $("recoveryEmail").value.trim();
+      button.disabled = true;
+      button.textContent = t.waiting;
+      try {
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.origin + window.location.pathname
+        });
+        if (error) throw error;
+        showMessage(t.resetEmailSent, "success");
+      } catch (error) {
+        console.error("Password recovery request failed:", error);
+        showMessage(t.recoveryError, "error");
+      } finally {
+        button.disabled = false;
+        render();
+      }
+    });
+
+    $("passwordUpdateForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const t = translations[language];
+      const password = $("newPassword").value;
+      const confirmation = $("confirmPassword").value;
+      if (password !== confirmation) {
+        showMessage(t.passwordMismatch, "error");
+        $("confirmPassword").focus();
+        return;
+      }
+      const button = $("passwordUpdateBtn");
+      button.disabled = true;
+      button.textContent = t.waiting;
+      try {
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) throw error;
+        await supabase.auth.signOut();
+        $("passwordUpdateForm").reset();
+        $("authForm").reset();
+        isRegister = false;
+        render();
+        setAuthView("auth");
+        showMessage(t.passwordUpdated, "success");
+      } catch (error) {
+        console.error("Password update failed:", error);
+        showMessage(t.recoveryError, "error");
+      } finally {
+        button.disabled = false;
+        render();
+      }
+    });
+
+    supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setAuthView("update");
+      }
+    });
+
+    if (new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery") {
+      setAuthView("update");
+    }
 
     $("showPassword").addEventListener("click", () => {
       $("password").type =
