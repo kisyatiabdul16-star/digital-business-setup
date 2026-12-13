@@ -82,6 +82,40 @@ en:{loading:"Loading shop...",notFound:"Shop not found",notFoundText:"This link 
 };
 function t(k){return (copy[language]||copy.sw)[k]||copy.sw[k]||k}
 function money(v,currency){return Number(v).toLocaleString(language==="sw"?"sw-TZ":"en-US",{maximumFractionDigits:2})+" "+(currency||shop?.currency||"TZS")}
+function buildWhatsAppMessage(items,order,customerName,customerPhone,deliveryNote){
+const clean=value=>String(value??"").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim();
+const cleanNote=clean(deliveryNote);
+const header="Habari "+clean(shop.shop_name).slice(0,50)+", naomba kuagiza:";
+const note=cleanNote.slice(0,100)+(cleanNote.length>100?"...":"");
+const footer=[
+"Jumla iliyothibitishwa: "+money(order.total_amount,order.currency),
+"Jina: "+clean(customerName).slice(0,50),
+"Simu: "+clean(customerPhone),
+"Maelezo: "+(note||"-"),
+"Namba ya oda: "+clean(order.order_reference)
+];
+const lines=items.map(item=>{
+const product=products.find(row=>row.id===item.product_id);
+return clean(product?.name||"Bidhaa").slice(0,80)+" x"+item.quantity;
+});
+const omittedLine=count=>language==="sw"
+?"+ "+count+" bidhaa nyingine zimehifadhiwa kwenye oda "+order.order_reference+"."
+:"+ "+count+" more items are saved in order "+order.order_reference+".";
+const fits=(visible,omitted)=>encodeURIComponent([
+header,...visible,...(omitted?[omittedLine(omitted)]:[]),...footer
+].join("\n")).length<=1750;
+const visible=[];
+let omitted=0;
+for(const line of lines){
+if(fits([...visible,line],0))visible.push(line);
+else omitted++;
+}
+while(omitted>0&&visible.length&&!fits(visible,omitted)){
+visible.pop();omitted++;
+}
+return [header,...visible,...(omitted?[omittedLine(omitted)]:[]),...footer].join("\n");
+}
+
 function applyLanguage(){
 document.documentElement.lang=language;
 document.getElementById("languageBtn").textContent=language==="sw"?"English":"Kiswahili";
@@ -244,7 +278,6 @@ const {data,error}=await db.rpc("create_public_order",{p_shop_id:shop.id,p_custo
 if(error)throw error;
 const order=Array.isArray(data)?data[0]:data;
 if(!order||!order.order_reference)throw new Error("Order reference was not returned.");
-const lines=items.map(item=>{const p=products.find(x=>x.id===item.product_id);return (p?.name||"Bidhaa")+" x"+item.quantity}).join("\n");
 const orderWaDigits=String(order.whatsapp_phone||"").replace(/[^0-9]/g,"");
 const orderWa=orderWaDigits.length===10&&orderWaDigits.startsWith("0")?"255"+orderWaDigits.slice(1):orderWaDigits;
 if(orderWa.length<9||orderWa.length>15||orderWa.startsWith("0")){
@@ -252,7 +285,7 @@ msg.className="error";msg.textContent=t("savedOpenWhatsApp")+String(order.whatsa
 if(waWindow)waWindow.close();
 return;
 }
-const message="Habari "+shop.shop_name+", naomba kuagiza:\n"+lines+"\nJumla iliyothibitishwa: "+money(order.total_amount,order.currency)+"\nJina: "+name+"\nSimu: "+phone+"\nMaelezo: "+(note||"-")+"\nNamba ya oda: "+order.order_reference;
+const message=buildWhatsAppMessage(items,order,name,phone,note);
 const waUrl="https://wa.me/"+orderWa+"?text="+encodeURIComponent(message);
 msg.textContent=t("orderSuccess");
 try{
