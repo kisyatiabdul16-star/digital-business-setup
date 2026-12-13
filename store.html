@@ -99,6 +99,7 @@ document.getElementById("nameLabel").textContent=t("name");
 document.getElementById("phoneLabel").textContent=t("phone");
 document.getElementById("noteLabel").textContent=t("note");
 document.getElementById("placeOrder").textContent=t("place");
+const loadMoreButton=document.getElementById("loadMoreProducts");if(!loadMoreButton.disabled)loadMoreButton.textContent=t("loadMore");
 renderProducts();renderCart();
 }
 function renderProducts(){
