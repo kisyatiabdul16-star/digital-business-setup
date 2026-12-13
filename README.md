@@ -1,21 +1,21 @@
 # Khan Digital
 
-A lightweight, mobile-first storefront platform for small businesses. Sellers manage a simple online catalogue; customers browse products and submit orders through WhatsApp.
+A WhatsApp-first business operating system for Tanzania, Africa and global markets. Customers discover products, order and follow up in WhatsApp; merchants progressively manage the complete business lifecycle—store setup, catalogue, stock, orders, customers, payments, delivery, staff and reporting—inside WhatsApp. Web tools are optional supporting surfaces, never the required day-to-day operating channel.
 
 **Live site:** https://kisyatiabdul16-star.github.io/digital-business-setup/
 
 ## Product purpose
 
-Khan Digital helps a business establish a shareable online catalogue without needing to build or maintain its own website. The product is designed around a practical workflow:
+Khan Digital is designed so a merchant can run the business and a customer can buy without being pushed out of WhatsApp. The long-term product contract is WhatsApp-first end to end. The current codebase still contains transitional web-based account and Meta connection setup; these are migration work, not the intended daily operating experience. No capability should be described as WhatsApp-complete until its full workflow is available and tested in WhatsApp. The product workflow is:
 
 1. A seller creates an account and configures a shop.
 2. The seller adds products, prices, descriptions and optional images.
 3. Khan Digital publishes a public shop link that can be shared with customers.
 4. Customers browse the catalogue, add products to a cart and submit an order.
 5. Khan Digital records the order in Supabase with a `DBS-` reference and opens WhatsApp with the order summary.
-6. The seller reviews and updates the order from the dashboard.
+6. The seller receives, reviews and updates the order in WhatsApp.
 
-The interface supports Kiswahili and English. The initial market focus is Tanzania, with a lightweight web experience that can be opened from a phone.
+The customer and merchant WhatsApp experiences are the primary interface. Kiswahili and English are supported; the initial market focus is Tanzania, with architecture intended to support additional African and global markets.
 
 ## Multi-user SaaS model
 
@@ -40,9 +40,9 @@ The shop URL uses a readable name prefix plus a 64-bit random suffix to reduce s
 | `about.html` | Public information about Khan Digital, its Tanzania focus and Khan Developer |
 | `privacy.html` | Privacy policy for sellers and customers |
 | `terms.html` | Terms of use for sellers and customers |
-| `dashboard.html` | Shop profile and product management |
+| `dashboard.html` | Transitional/optional web support for shop profile and product management; WhatsApp-native setup and management remains the target |
 | `store.html?shop=<slug>` | Public customer catalogue, cart and WhatsApp checkout |
-| `orders.html` | Seller order management |
+| `orders.html` | Transitional/optional web support for order management; WhatsApp-native order operations remain the target |
 | `whatsapp-manager.html` | Authenticated WhatsApp merchant-link setup (gated until Meta credentials are configured) |
 
 Shared styles are in `assets/css/dbs-design.css`. Static quality checks are in `scripts/check_inline_js.py` and run through the GitHub Actions workflow in `.github/workflows/dbs-quality.yml`.
@@ -199,4 +199,4 @@ These features should be introduced only after the core catalogue and order work
 
 ## Product direction
 
-The guiding principle is **simple for the seller and customer, reliable behind the scenes**. Prioritize fast loading, clear product information, secure ownership boundaries and a dependable order workflow before adding complex features.
+The non-negotiable principle is **the whole business should be operable inside WhatsApp**. A merchant must not need a website to create a store, manage products and stock, handle orders, customers, payments, delivery, staff or reports. A customer must not need a website to discover a store, browse, order, pay and track. Use native WhatsApp interactive lists, reply buttons, product catalogues and WhatsApp Flows where supported; use conversational prompts only when they are clearer. Keep complex validation, permissions, inventory, payments, audit and orchestration behind the scenes. Web surfaces may provide optional advanced support, but may not be a mandatory step in the normal business journey. Each capability must have end-to-end WhatsApp acceptance tests before being called complete.
