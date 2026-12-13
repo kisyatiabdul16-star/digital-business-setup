@@ -54,10 +54,10 @@ const secretKeysRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
 const legacyServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 let serviceKey = legacyServiceKey;
 
-if (secretKeysRaw) {
+if (!serviceKey && secretKeysRaw) {
   try {
     const keys = JSON.parse(secretKeysRaw);
-    serviceKey = keys.default || serviceKey;
+    serviceKey = keys.default || "";
   } catch {
     // Use only the platform-injected fallback when the secret map is unavailable.
   }
@@ -72,11 +72,11 @@ const admin = createClient(supabaseUrl, serviceKey, {
 });
 
 const verifyToken = Deno.env.get("WHATSAPP_VERIFY_TOKEN") || "";
-const appSecret = Deno.env.get("WHATSAPP_APP_SECRET") || "";
+const appSecret = Deno.env.get("META_APP_SECRET") || Deno.env.get("WHATSAPP_APP_SECRET") || "";
 const accessToken = Deno.env.get("WHATSAPP_ACCESS_TOKEN") || "";
 const assistantPhoneNumberId = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID") || "";
 const senderHashSecret = Deno.env.get("WHATSAPP_SENDER_HASH_SECRET") || "";
-const graphVersion = Deno.env.get("WHATSAPP_GRAPH_API_VERSION") || "";
+const graphVersion = Deno.env.get("META_GRAPH_API_VERSION") || Deno.env.get("WHATSAPP_GRAPH_API_VERSION") || "v27.0";
 const assistantDisplayNumber = Deno.env.get("WHATSAPP_ASSISTANT_DISPLAY_NUMBER") || "";
 
 async function sendText(recipient: string, body: string): Promise<void> {
@@ -124,6 +124,207 @@ function statusText(value: string): string {
     cancelled: "Imeghairiwa",
   };
   return labels[value] || value;
+}
+
+async function triggerCatalogSync(shopId: string): Promise<void> {
+  if (!serviceKey) return;
+  try {
+    await fetch(supabaseUrl + "/functions/v1/whatsapp-catalog-sync", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + serviceKey,
+        "apikey": serviceKey,
+      },
+      body: JSON.stringify({ shop_id: shopId, source: "whatsapp-command" }),
+      signal: AbortSignal.timeout(50000),
+    });
+  } catch (error) {
+    console.warn("WhatsApp catalogue sync is queued for retry:", String(error));
+  }
+}
+
+async function sendShopText(phoneNumberId: string, token: string, recipient: string, body: string): Promise<void> {
+  const response = await fetch(
+    "https://graph.facebook.com/" + graphVersion + "/" + phoneNumberId + "/messages",
+    {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: recipient,
+        type: "text",
+        text: { preview_url: false, body: body.slice(0, 3800) },
+      }),
+      signal: AbortSignal.timeout(20000),
+    },
+  );
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    console.error("Merchant WhatsApp text response failed:", response.status, detail.slice(0, 400));
+    throw new Error("merchant_whatsapp_send_failed");
+  }
+}
+
+async function sendShopCatalog(phoneNumberId: string, token: string, recipient: string, shopName: string): Promise<void> {
+  const response = await fetch(
+    "https://graph.facebook.com/" + graphVersion + "/" + phoneNumberId + "/messages",
+    {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: recipient,
+        type: "interactive",
+        interactive: {
+          type: "catalog_message",
+          body: { text: "Karibu " + shopName + "! Gusa kitufe hapa chini kuona bidhaa na bei kwenye katalogi ya WhatsApp." },
+          action: { name: "catalog_message" },
+        },
+      }),
+      signal: AbortSignal.timeout(20000),
+    },
+  );
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    console.error("Merchant WhatsApp catalogue response failed:", response.status, detail.slice(0, 400));
+    throw new Error("merchant_whatsapp_catalog_send_failed");
+  }
+}
+
+async function deterministicUuid(value: string): Promise<string> {
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode("khan-whatsapp-order:" + value))).slice(0,16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x50;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hexValue = hex(bytes);
+  return hexValue.slice(0,8) + "-" + hexValue.slice(8,12) + "-" + hexValue.slice(12,16) + "-" +
+    hexValue.slice(16,20) + "-" + hexValue.slice(20);
+}
+
+async function createOrderFromWhatsApp(message: any, value: any, connection: any): Promise<string> {
+  const rawItems = message.order?.product_items;
+  if (!Array.isArray(rawItems) || rawItems.length < 1 || rawItems.length > 100) {
+    return "Oda haikuwa na bidhaa zinazosomeka. Tafadhali fungua katalogi tena kisha jaribu kuagiza.";
+  }
+
+  const quantities = new Map<string, number>();
+  for (const item of rawItems) {
+    const productId = String(item.product_retailer_id || "");
+    const quantity = Number(item.quantity);
+    if (!/^[0-9a-f-]{36}$/i.test(productId) || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10000) {
+      return "Baadhi ya bidhaa au idadi ya oda si sahihi. Fungua katalogi ya duka tena.";
+    }
+    quantities.set(productId, (quantities.get(productId) || 0) + quantity);
+  }
+  const items = Array.from(quantities.entries()).map(([product_id, quantity]) => ({ product_id, quantity }));
+  if (items.some((item) => item.quantity > 10000)) {
+    return "Idadi ya bidhaa kwenye oda imezidi kiwango kinachoruhusiwa.";
+  }
+
+  const sender = String(message.from || "");
+  if (!/^[0-9]{8,15}$/.test(sender)) {
+    return "Namba ya WhatsApp ya mteja haikuweza kuthibitishwa.";
+  }
+  const contact = (value.contacts || []).find((item: any) => String(item.wa_id || "") === sender);
+  const profileName = String(contact?.profile?.name || "WhatsApp Customer").trim().slice(0,100);
+  const requestId = await deterministicUuid(String(message.id));
+
+  const { data, error } = await admin.rpc("create_public_order", {
+    p_shop_id: connection.shop_id,
+    p_customer_name: profileName.length >= 2 ? profileName : "WhatsApp Customer",
+    p_customer_phone: sender,
+    p_delivery_note: "Oda imetumwa kupitia WhatsApp.",
+    p_items: items,
+    p_request_id: requestId,
+  });
+  if (error) {
+    const detail = error.message || "";
+    if (detail.includes("One or more products are unavailable")) {
+      return "Samahani, bidhaa moja au zaidi hazipatikani kwa sasa. Tafadhali tuma oda mpya baada ya kuangalia katalogi.";
+    }
+    if (detail.includes("Invalid product or quantity") || detail.includes("Invalid order items")) {
+      return "Oda ina bidhaa au idadi isiyo sahihi. Tafadhali jaribu tena kupitia katalogi.";
+    }
+    console.error("WhatsApp order save failed:", detail);
+    throw new Error("whatsapp_order_save_failed");
+  }
+
+  const order = Array.isArray(data) ? data[0] : data;
+  if (!order?.order_reference) throw new Error("whatsapp_order_reference_missing");
+  return [
+    "Tumepokea oda yako kwa " + connection.shop_name + ".",
+    "Namba ya oda: " + order.order_reference,
+    "Jumla: " + money(order.total_amount, order.currency),
+    "Muuzaji atathibitisha upatikanaji na maelezo ya kukabidhi bidhaa.",
+  ].join("\n");
+}
+
+async function processShopCustomerMessage(message: any, value: any, phoneNumberId: string, senderHash: string): Promise<void> {
+  const connectionResult = await admin.rpc("whatsapp_get_meta_webhook_connection", {
+    p_phone_number_id: phoneNumberId,
+  });
+  if (connectionResult.error) throw new Error("merchant_connection_lookup_failed");
+  const connection = connectionResult.data;
+  if (!connection?.shop_id || !connection?.token) return;
+
+  const eventType = String(message.type || "unknown");
+  let responseText = "";
+  if (eventType === "order") {
+    responseText = await createOrderFromWhatsApp(message, value, connection);
+    await sendShopText(phoneNumberId, connection.token, String(message.from), responseText);
+    return;
+  }
+
+  let incoming = "";
+  if (eventType === "text") incoming = String(message.text?.body || "").trim();
+  if (eventType === "interactive") {
+    incoming = String(
+      message.interactive?.button_reply?.id ||
+      message.interactive?.button_reply?.title ||
+      message.interactive?.list_reply?.id ||
+      message.interactive?.list_reply?.title || ""
+    ).trim();
+  }
+  if (eventType === "button") incoming = String(message.button?.text || "").trim();
+
+  if (/^(katalogi|catalog|bidhaa|products|menu|menyu|hi|hello|habari)$/i.test(incoming)) {
+    if (connection.catalog_id && connection.catalog_status === "ready") {
+      await sendShopCatalog(phoneNumberId, connection.token, String(message.from), connection.shop_name);
+    } else {
+      const shopUrl = "https://kisyatiabd16-star.github.io/digital-business-setup/store.html?shop=" +
+        encodeURIComponent(connection.shop_slug);
+      await sendShopText(
+        phoneNumberId,
+        connection.token,
+        String(message.from),
+        "Karibu " + connection.shop_name + "! Tazama bidhaa na bei hapa: " + shopUrl +
+        "\nKatalogi ya ndani ya WhatsApp inaandaliwa kwa sasa."
+      );
+    }
+    return;
+  }
+
+  if (connection.catalog_id && connection.catalog_status === "ready") {
+    await sendShopText(
+      phoneNumberId,
+      connection.token,
+      String(message.from),
+      "Karibu " + connection.shop_name + "! Andika KATALOGI kuona bidhaa. Ukishatuma oda kutoka kwenye katalogi, oda yako itaingia moja kwa moja kwenye mfumo wa duka."
+    );
+  } else {
+    const shopUrl = "https://kisyatiabd16-star.github.io/digital-business-setup/store.html?shop=" +
+      encodeURIComponent(connection.shop_slug);
+    await sendShopText(phoneNumberId, connection.token, String(message.from),
+      "Karibu " + connection.shop_name + "! Tazama bidhaa na tuma oda hapa: " + shopUrl);
+  }
 }
 
 async function handleCommand(senderHash: string, input: string): Promise<string> {
@@ -338,8 +539,9 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     });
     if (addResult.error) throw new Error("whatsapp_product_confirm_failed");
     if (addResult.data && addResult.data.success === true) {
+      await triggerCatalogSync(operator.shop_id);
       return "Bidhaa imeongezwa.\n" + addResult.data.name + " — " + money(addResult.data.price, currency) +
-        "\nSasa inaonekana kwenye katalogi ya Khan Digital.";
+        "\nSasa inaonekana kwenye katalogi ya Khan Digital. Usawazishaji wa WhatsApp umeanzishwa.";
     }
     const addReason = addResult.data && addResult.data.reason;
     if (addReason && addReason !== "confirmation_not_found") {
@@ -355,9 +557,11 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     });
     if (priceResult.error) throw new Error("whatsapp_price_confirm_failed");
     if (priceResult.data && priceResult.data.success === true) {
+      await triggerCatalogSync(operator.shop_id);
       return "Bei imebadilishwa.\n" + priceResult.data.product_name +
         "\nBei ya zamani: " + money(priceResult.data.old_price, currency) +
-        "\nBei mpya: " + money(priceResult.data.new_price, currency);
+        "\nBei mpya: " + money(priceResult.data.new_price, currency) +
+        "\nUsawazishaji wa katalogi umeanzishwa.";
     }
     const priceReason = priceResult.data && priceResult.data.reason;
     if (priceReason && priceReason !== "confirmation_not_found") {
@@ -457,87 +661,89 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "Invalid JSON." }, 400);
   }
 
-  const inbound: any[] = [];
+  const inbound: Array<{message:any;value:any;phoneNumberId:string}> = [];
   for (const entry of payload?.entry || []) {
     for (const change of entry?.changes || []) {
       const value = change?.value;
-      if (!value || !value.metadata) continue;
-      if (String(value.metadata.phone_number_id || "") !== assistantPhoneNumberId) continue;
+      const phoneId = String(value?.metadata?.phone_number_id || "");
+      if (!phoneId) continue;
       for (const message of value.messages || []) {
-        inbound.push(message);
+        inbound.push({message,value,phoneNumberId:phoneId});
       }
     }
   }
 
-  for (const message of inbound) {
-    if (!message || !message.id || !message.from) continue;
-
-    const sender = String(message.from);
-    const senderHash = await hmac(senderHashSecret, sender);
-    const messageType = ["text", "interactive", "button", "image", "document", "audio", "video"].includes(message.type)
+  for (const item of inbound) {
+    const message=item.message;
+    if (!message?.id || !message?.from) continue;
+    const sender=String(message.from);
+    const senderHash=await hmac(senderHashSecret,sender);
+    const phoneNumberId=item.phoneNumberId;
+    const isAssistantNumber=Boolean(assistantPhoneNumberId && phoneNumberId===assistantPhoneNumberId);
+    const messageType=["text","interactive","button","image","document","audio","video","order"].includes(message.type)
       ? message.type
       : "unknown";
 
-    const recorded = await admin.rpc("whatsapp_record_webhook_event", {
-      p_provider_message_id: String(message.id),
-      p_receiver_phone_number_id: assistantPhoneNumberId,
-      p_sender_hash: senderHash,
-      p_message_type: messageType,
-      p_payload_hash: await sha256(rawBody),
+    const recorded=await admin.rpc("whatsapp_record_webhook_event",{
+      p_provider_message_id:String(message.id),
+      p_receiver_phone_number_id:phoneNumberId,
+      p_sender_hash:senderHash,
+      p_message_type:messageType,
+      p_payload_hash:await sha256(rawBody),
     });
-
-    if (recorded.error) {
-      console.error("WhatsApp event insert failed:", recorded.error.message);
-      return jsonResponse({ error: "Could not record WhatsApp event." }, 503);
+    if(recorded.error){
+      console.error("WhatsApp event record failed:",recorded.error.message);
+      return jsonResponse({error:"Could not record WhatsApp event."},503);
     }
-    if (recorded.data !== true) continue;
+    if(recorded.data!==true)continue;
 
-    try {
-      const limit = await admin.rpc("whatsapp_consume_sender_limit", {
-        p_sender_hash: senderHash,
-      });
-      if (limit.error) throw new Error("whatsapp_rate_limit_failed");
-
-      let reply: string;
-      if (limit.data !== true) {
-        reply = "Umetuma ujumbe mwingi kwa muda mfupi. Tafadhali subiri dakika chache kisha ujaribu tena.";
-      } else {
-        let incomingText = "";
-        if (message.type === "text") incomingText = message.text?.body || "";
-        if (message.type === "interactive") {
-          incomingText = message.interactive?.button_reply?.id ||
-            message.interactive?.button_reply?.title ||
-            message.interactive?.list_reply?.id ||
-            message.interactive?.list_reply?.title || "";
+    try{
+      if(isAssistantNumber){
+        const limit=await admin.rpc("whatsapp_consume_sender_limit",{p_sender_hash:senderHash});
+        if(limit.error)throw new Error("whatsapp_rate_limit_failed");
+        const incomingText=message.type==="text"?String(message.text?.body||""):
+          message.type==="interactive"?String(message.interactive?.button_reply?.id||
+            message.interactive?.button_reply?.title||message.interactive?.list_reply?.id||
+            message.interactive?.list_reply?.title||""):
+          message.type==="button"?String(message.button?.text||""):"";
+        const answer=limit.data!==true
+          ?"Umetuma ujumbe mwingi kwa muda mfupi. Tafadhali subiri dakika chache kisha ujaribu tena."
+          :incomingText?await handleCommand(senderHash,incomingText)
+          :"Kwa sasa tuma ujumbe wa maandishi. Tuma MENYU kuona huduma.";
+        await sendText(sender,answer);
+      }else{
+        const shopConnection=await admin.rpc("whatsapp_get_meta_webhook_connection",{
+          p_phone_number_id:phoneNumberId,
+        });
+        if(shopConnection.error)throw new Error("merchant_connection_lookup_failed");
+        if(!shopConnection.data?.shop_id){
+          await admin.rpc("whatsapp_finish_webhook_event",{
+            p_provider_message_id:String(message.id),p_status:"ignored",p_error_code:"unmapped_business_number",
+          });
+          continue;
         }
-        if (message.type === "button") incomingText = message.button?.text || "";
-
-        if (!incomingText) {
-          reply = "Kwa sasa tuma ujumbe wa maandishi. Tuma MENYU kuona huduma.";
-        } else {
-          reply = await handleCommand(senderHash, incomingText);
+        const limit=await admin.rpc("whatsapp_consume_sender_limit",{p_sender_hash:senderHash});
+        if(limit.error)throw new Error("merchant_rate_limit_failed");
+        if(limit.data!==true){
+          await sendShopText(phoneNumberId,shopConnection.data.token,sender,
+            "Umetuma ujumbe mwingi kwa muda mfupi. Tafadhali subiri dakika chache kisha ujaribu tena.");
+        }else{
+          await processShopCustomerMessage(message,item.value,phoneNumberId,senderHash);
         }
       }
 
-      await sendText(sender, reply);
-      const finished = await admin.rpc("whatsapp_finish_webhook_event", {
-        p_provider_message_id: String(message.id),
-        p_status: "processed",
-        p_error_code: null,
+      const finished=await admin.rpc("whatsapp_finish_webhook_event",{
+        p_provider_message_id:String(message.id),p_status:"processed",p_error_code:null,
       });
-      if (finished.error) {
-        console.error("WhatsApp event completion failed:", finished.error.message);
-      }
-    } catch (error) {
-      console.error("WhatsApp message processing failed:", String(error));
-      await admin.rpc("whatsapp_finish_webhook_event", {
-        p_provider_message_id: String(message.id),
-        p_status: "failed",
-        p_error_code: "message_processing_failed",
+      if(finished.error)console.error("WhatsApp event completion failed:",finished.error.message);
+    }catch(error){
+      console.error("WhatsApp message processing failed:",String(error));
+      await admin.rpc("whatsapp_finish_webhook_event",{
+        p_provider_message_id:String(message.id),p_status:"failed",p_error_code:"message_processing_failed",
       });
-      return jsonResponse({ error: "Message processing failed." }, 503);
+      return jsonResponse({error:"Message processing failed."},503);
     }
   }
 
-  return jsonResponse({ received: true, assistantNumberConfigured: Boolean(assistantDisplayNumber) });
+  return jsonResponse({received:true,assistantNumberConfigured:Boolean(assistantPhoneNumberId)});
 });
