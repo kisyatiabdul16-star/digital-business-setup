@@ -103,3 +103,15 @@ body{background:var(--dash-bg)!important}
  .workspace-footer{flex-direction:column}.header-actions button{padding:10px 12px!important}
  .content-grid>.card,.side-column>.card,.products-card{padding:19px!important}
 }
+
+
+/* Shop branding and QR sharing */
+.shop-logo-field .field-help{display:block;margin-top:7px;color:var(--dash-muted);font-size:11px;line-height:1.55}
+.shop-logo-preview{display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px;background:#f5f9f7;border:1px solid var(--dash-line);border-radius:13px;color:var(--dash-muted);font-size:11px}
+.shop-logo-preview img{width:64px;height:64px;object-fit:contain;border-radius:11px;background:#fff;border:1px solid var(--dash-line);padding:5px}
+.shop-qr-panel{display:flex;flex-direction:column;align-items:center;gap:9px;margin:15px 0 17px;padding:16px 12px;background:#f6faf8;border:1px solid var(--dash-line);border-radius:15px;text-align:center}
+#shopQrCode{display:grid;place-items:center;min-width:192px;min-height:192px;padding:8px;background:#fff;border:1px solid var(--dash-line);border-radius:12px}
+#shopQrCode img,#shopQrCode canvas{display:block;max-width:100%;height:auto}
+.shop-qr-panel .subtitle{font-size:11px;margin:0;line-height:1.5}
+.shop-qr-panel button{width:100%;max-width:220px}
+#qrMessage{font-size:11px;color:var(--dash-muted);margin:0;line-height:1.5}
