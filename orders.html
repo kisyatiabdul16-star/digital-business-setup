@@ -13,18 +13,19 @@
 <main>
 <section class="panel"><h2 id="shopTitle">...</h2><p class="muted" data-i18n="intro">Oda zilizowekwa na wateja wa duka lako.</p>
 <div class="toolbar"><input id="search" type="search" data-i18n-placeholder="search" data-i18n-aria-label="searchLabel" placeholder="Tafuta kwa namba ya oda, jina au simu"><button id="refresh" class="secondary" data-i18n="refresh">Refresh</button></div>
-<p id="status" class="muted" role="status" aria-live="polite"></p><div id="orders"></div></section>
+<p id="status" class="muted" role="status" aria-live="polite"></p><div id="orders"></div><div class="toolbar" style="justify-content:center;margin-top:16px"><button id="loadMore" class="secondary" type="button" hidden>Pakua oda zaidi</button></div></section>
 </main>
 <script>
 const SUPABASE_URL="https://mrtfagryspzupulbutra.supabase.co";
 const SUPABASE_KEY="sb_publishable_K8BBuF6ZJgqDpha-ItDSOg_L13kax0b";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const words={
-sw:{title:"Oda za Wateja",dashboard:"Rudi Dashboard",intro:"Oda zilizowekwa na wateja wa duka lako.",search:"Tafuta kwa namba ya oda, jina au simu",searchLabel:"Tafuta oda kwa namba, jina au simu",refresh:"Pakia upya",loading:"Inapakia oda...",empty:"Bado hakuna oda zilizopokelewa.",loadError:"Imeshindikana kupakia oda: ",pending:"Inasubiri",confirmed:"Imethibitishwa",completed:"Imekamilika",cancelled:"Imeghairiwa",customer:"Mteja",phone:"Simu",address:"Maelezo / eneo",date:"Tarehe",items:"Bidhaa zilizoagizwa",product:"Bidhaa",qty:"Idadi",unit:"Bei",line:"Jumla",total:"Jumla ya oda",confirm:"Thibitisha oda",complete:"Weka imekamilika",cancel:"Ghairi oda",working:"Inasasisha...",updated:"Hali ya oda imesasishwa.",updateError:"Imeshindikana kusasisha oda: ",noMatch:"Hakuna oda inayolingana na utafutaji.",confirmCancel:"Una uhakika unataka kughairi oda hii?",badTransition:"Mabadiliko haya ya hali hayaruhusiwi.",notLogged:"Tafadhali ingia tena.",noShop:"Akaunti hii haina duka lililosanidiwa."},
-en:{title:"Customer Orders",dashboard:"Back to Dashboard",intro:"Orders placed by customers of your shop.",search:"Search by order number, name or phone",searchLabel:"Search orders by number, name or phone",refresh:"Refresh",loading:"Loading orders...",empty:"No orders have been received yet.",loadError:"Unable to load orders: ",pending:"Pending",confirmed:"Confirmed",completed:"Completed",cancelled:"Cancelled",customer:"Customer",phone:"Phone",address:"Notes / delivery area",date:"Date",items:"Ordered items",product:"Product",qty:"Qty",unit:"Unit price",line:"Line total",total:"Order total",confirm:"Confirm order",complete:"Mark completed",cancel:"Cancel order",working:"Updating...",updated:"Order status updated.",updateError:"Unable to update order: ",noMatch:"No orders match your search.",confirmCancel:"Are you sure you want to cancel this order?",badTransition:"This status transition is not allowed.",notLogged:"Please sign in again.",noShop:"This account has no configured shop."}
+sw:{title:"Oda za Wateja",dashboard:"Rudi Dashboard",intro:"Oda zilizowekwa na wateja wa duka lako.",search:"Tafuta kwa namba ya oda, jina au simu",searchLabel:"Tafuta oda kwa namba, jina au simu",refresh:"Pakia upya",loading:"Inapakia oda...",empty:"Bado hakuna oda zilizopokelewa.",loadError:"Imeshindikana kupakia oda: ",pending:"Inasubiri",confirmed:"Imethibitishwa",completed:"Imekamilika",cancelled:"Imeghairiwa",customer:"Mteja",phone:"Simu",address:"Maelezo / eneo",date:"Tarehe",items:"Bidhaa zilizoagizwa",product:"Bidhaa",qty:"Idadi",unit:"Bei",line:"Jumla",total:"Jumla ya oda",confirm:"Thibitisha oda",complete:"Weka imekamilika",cancel:"Ghairi oda",working:"Inasasisha...",updated:"Hali ya oda imesasishwa.",updateError:"Imeshindikana kusasisha oda: ",noMatch:"Hakuna oda inayolingana na utafutaji.",confirmCancel:"Una uhakika unataka kughairi oda hii?",badTransition:"Mabadiliko haya ya hali hayaruhusiwi.",notLogged:"Tafadhali ingia tena.",noShop:"Akaunti hii haina duka lililosanidiwa.",loadMore:"Pakia oda zaidi",loadingMore:"Inapakia oda zaidi...",searchLoaded:"Utafutaji unahusu oda zilizopakiwa. Pakia zaidi kutafuta oda za zamani.",loadMoreError:"Imeshindikana kupakia oda zaidi: "},
+en:{title:"Customer Orders",dashboard:"Back to Dashboard",intro:"Orders placed by customers of your shop.",search:"Search by order number, name or phone",searchLabel:"Search orders by number, name or phone",refresh:"Refresh",loading:"Loading orders...",empty:"No orders have been received yet.",loadError:"Unable to load orders: ",pending:"Pending",confirmed:"Confirmed",completed:"Completed",cancelled:"Cancelled",customer:"Customer",phone:"Phone",address:"Notes / delivery area",date:"Date",items:"Ordered items",product:"Product",qty:"Qty",unit:"Unit price",line:"Line total",total:"Order total",confirm:"Confirm order",complete:"Mark completed",cancel:"Cancel order",working:"Updating...",updated:"Order status updated.",updateError:"Unable to update order: ",noMatch:"No orders match your search.",confirmCancel:"Are you sure you want to cancel this order?",badTransition:"This status transition is not allowed.",notLogged:"Please sign in again.",noShop:"This account has no configured shop.",loadMore:"Load more orders",loadingMore:"Loading more orders...",searchLoaded:"Search covers the orders loaded so far. Load more to include older orders.",loadMoreError:"Unable to load more orders: "}
 };
 let lang=localStorage.getItem("dbs-language")||"sw";if(!words[lang])lang="sw";
-let shop=null,allOrders=[];
+let shop=null,allOrders=[],ordersOffset=0,ordersHasMore=false,ordersLoading=false;
+const ORDERS_PAGE_SIZE=50;
 const $=id=>document.getElementById(id), t=k=>words[lang][k]||k;
 function applyLang(){document.documentElement.lang=lang;document.querySelectorAll("[data-i18n]").forEach(e=>e.textContent=t(e.dataset.i18n));document.querySelectorAll("[data-i18n-placeholder]").forEach(e=>e.placeholder=t(e.dataset.i18nPlaceholder));document.querySelectorAll("[data-i18n-aria-label]").forEach(e=>e.setAttribute("aria-label",t(e.dataset.i18nAriaLabel)));$("language").value=lang;renderOrders();}
 $("language").addEventListener("change",e=>{lang=e.target.value;localStorage.setItem("dbs-language",lang);applyLang();});
@@ -45,23 +46,31 @@ console.error("Orders page initialization failed:",error);
 $("status").textContent=t("loadError")+(error.message||"Network error");
 }
 }
-async function loadOrders(){
-$("status").textContent=t("loading");
+async function loadOrders(reset=true){
+if(!shop||ordersLoading)return;
+if(reset){allOrders=[];ordersOffset=0;ordersHasMore=true;$("orders").replaceChildren();$("status").textContent=t("loading");}
+if(!ordersHasMore){renderOrders();return;}
+ordersLoading=true;$("loadMore").disabled=true;$("loadMore").textContent=t("loadingMore");
 try{
-const {data,error}=await db.from("orders").select("id,order_reference,customer_name,customer_phone,delivery_note,total_amount,currency,status,created_at,order_items(id,product_name_snapshot,unit_price_snapshot,quantity,line_total)").eq("shop_id",shop.id).order("created_at",{ascending:false});
+const from=ordersOffset,to=from+ORDERS_PAGE_SIZE-1;
+const {data,error}=await db.from("orders").select("id,order_reference,customer_name,customer_phone,delivery_note,total_amount,currency,status,created_at,order_items(id,product_name_snapshot,unit_price_snapshot,quantity,line_total)").eq("shop_id",shop.id).order("created_at",{ascending:false}).order("id",{ascending:false}).range(from,to);
 if(error)throw error;
-allOrders=data||[];$("status").textContent="";renderOrders();
+const page=data||[];allOrders=reset?page:allOrders.concat(page);ordersOffset+=page.length;ordersHasMore=page.length===ORDERS_PAGE_SIZE;
+$("status").textContent="";renderOrders();
 }catch(error){
 console.error("Orders loading failed:",error);
-$("status").textContent=t("loadError")+(error.message||"Network error");
+$("status").textContent=(reset?t("loadError"):t("loadMoreError"))+(error.message||"Network error");
+}finally{
+ordersLoading=false;$("loadMore").disabled=false;$("loadMore").textContent=t("loadMore");renderLoadMore();
 }
 }
+function renderLoadMore(){const button=$("loadMore");button.hidden=!ordersHasMore;button.disabled=ordersLoading;button.textContent=t("loadMore");}
 function renderOrders(){
 if(!shop)return;const term=$("search").value.trim().toLowerCase();
 const filtered=allOrders.filter(o=>[o.order_reference,o.customer_name,o.customer_phone].some(v=>String(v||"").toLowerCase().includes(term)));
 const root=$("orders");root.replaceChildren();
-if(!filtered.length){$("status").textContent=allOrders.length?t("noMatch"):t("empty");return;}
-$("status").textContent="";
+if(!filtered.length){$("status").textContent=allOrders.length?t("noMatch"):t("empty");renderLoadMore();return;}
+$("status").textContent=ordersHasMore&&term?t("searchLoaded"):"";
 filtered.forEach(o=>{
 const card=document.createElement("article");card.className="order";
 const status=(o.status||"pending").toLowerCase();
@@ -72,6 +81,7 @@ if(status==="confirmed")actions='<button class="success" data-action="completed"
 card.innerHTML='<div class="order-head"><div><div class="ref">'+safe(o.order_reference)+'</div><div class="meta"><span>'+t("date")+": "+safe(date(o.created_at))+'</span></div></div><span class="pill '+safe(status)+'">'+safe(t(status))+'</span></div><div class="meta"><span>'+t("customer")+": "+safe(o.customer_name)+'</span><span>'+t("phone")+": "+safe(o.customer_phone)+'</span></div><div class="details"><strong>'+t("items")+'</strong><table class="items"><thead><tr><th>'+t("product")+'</th><th>'+t("qty")+'</th><th>'+t("unit")+'</th><th>'+t("line")+'</th></tr></thead><tbody>'+items+'</tbody></table><p class="right"><strong>'+t("total")+": "+safe(money(o.total_amount,o.currency))+'</strong></p><p>'+t("address")+": "+safe(o.delivery_note||"—")+'</p><div class="status-actions">'+actions+'</div></div>';
 card.querySelectorAll("button[data-action]").forEach(btn=>btn.addEventListener("click",()=>changeStatus(o,btn.dataset.action,btn)));root.appendChild(card);
 });
+renderLoadMore();
 }
 async function changeStatus(order,next,button){
 if(next==="cancelled"&&!confirm(t("confirmCancel")))return;
@@ -88,6 +98,6 @@ $("status").textContent=t("updateError")+(error.message||"Network error");
 button.disabled=false;
 }
 }
-$("refresh").addEventListener("click",loadOrders);$("search").addEventListener("input",renderOrders);
+$("refresh").addEventListener("click",()=>loadOrders(true));$("loadMore").addEventListener("click",()=>loadOrders(false));$("search").addEventListener("input",renderOrders);
 applyLang();init();
 </script></body></html>
