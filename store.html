@@ -65,7 +65,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:28px 12px}
 <script>
 const SUPABASE_URL="https://mrtfagryspzupulbutra.supabase.co";
 const SUPABASE_KEY="sb_publishable_K8BBuF6ZJgqDpha-ItDSOg_L13kax0b";
-const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+// The public storefront must always use the anon role, even if this browser
+// has an authenticated seller session saved for the dashboard.
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
+ auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}
+});
 const params=new URLSearchParams(location.search);
 const slug=(params.get("shop")||"").trim();
 let shop=null,products=[],cart=new Map(),language=localStorage.getItem("dbs-language")||"sw";
