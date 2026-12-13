@@ -14,10 +14,16 @@
   - `BIDHAA`
   - `ODA`
   - `ONGEZA <jina la bidhaa> | <bei>`
+  - `BEI <jina la bidhaa> | <bei mpya>`
+  - `THIBITISHA ODA <rejea>`
+  - `KAMILISHA ODA <rejea>`
+  - `GHAIRI ODA <rejea>`
   - `THIBITISHA <msimbo wa tarakimu 8>`
   - `GHAIRI <msimbo wa tarakimu 8>`
-- Product creation is confirmed with a single-use code that expires after
-  five minutes. No arbitrary SQL or free-form AI execution is accepted.
+- Product creation, price changes and order-status transitions are confirmed
+  with a single-use code that expires after five minutes. Existing order
+  transition rules are enforced again at commit time. No arbitrary SQL or
+  free-form AI execution is accepted.
 
 ## Deployment prerequisites
 
