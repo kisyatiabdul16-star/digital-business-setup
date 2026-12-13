@@ -274,8 +274,13 @@ orderSubmitting=false;button.disabled=false;return;
 }
 msg.textContent=t("sending");
 try{
-const {data,error}=await db.rpc("create_public_order",{p_shop_id:shop.id,p_customer_name:name,p_customer_phone:phone,p_delivery_note:note||null,p_items:items,p_request_id:requestId});
-if(error)throw error;
+const {data,error}=await db.functions.invoke("public-order",{body:{p_shop_id:shop.id,p_customer_name:name,p_customer_phone:phone,p_delivery_note:note||null,p_items:items,p_request_id:requestId}});
+if(error){
+let errorMessage=error.message||"Order request failed.";
+try{const responseBody=await error.context?.json();if(responseBody?.error)errorMessage=responseBody.error}catch(responseParseError){}
+throw new Error(errorMessage);
+}
+if(data?.error)throw new Error(data.error);
 const order=Array.isArray(data)?data[0]:data;
 if(!order||!order.order_reference)throw new Error("Order reference was not returned.");
 const orderWaDigits=String(order.whatsapp_phone||"").replace(/[^0-9]/g,"");
