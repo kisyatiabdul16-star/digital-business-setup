@@ -62,6 +62,8 @@ The application currently relies on these database objects:
 - The public shop view must use `security_invoker` and column-level grants must keep owner identifiers private.
 - Keep `anon` and `authenticated` table grants minimal; in particular, neither role should retain unnecessary `TRUNCATE` or `TRIGGER` privileges.
 - Sellers should access only their own shop data and orders.
+- Product categories must belong to the same shop as their products; the composite foreign key enforces this even for direct API requests.
+- Product prices are positive, stored to two decimal places, and capped to the maximum supported order-total range.
 - Order creation must go through the database RPC, which validates products and calculates prices on the server.
 - `create_public_order(...)` is intentionally executable by `anon` because customers do not sign in. It must remain narrowly validated, idempotent, use a fixed empty `search_path`, and calculate totals from database prices. Do not expose other write RPCs to anonymous users.
 - `seller_update_order_status(...)` is authenticated-only and must verify that the caller owns the order's shop before changing status.
@@ -112,7 +114,7 @@ The current GitHub Actions quality workflow checks the four application pages fo
 - Images without `alt` attributes
 - New-tab links missing `noopener noreferrer`
 
-The Playwright browser smoke workflow additionally checks the live catalogue, cart quantity controls, client-side invalid-phone rejection, product search, language switching, unknown-shop handling, password recovery entry, password policy UI, and redirects from protected seller pages. It does not submit a real customer order or test authenticated seller changes. These checks do not replace accessibility testing with assistive technology or direct Supabase policy/RPC tests.
+The Playwright browser smoke workflow additionally checks the live catalogue, cart quantity controls, client-side invalid-phone rejection, product search, language switching, unknown-shop handling, password recovery entry, password policy UI, and redirects from protected seller pages. The storefront loads products in 24-item pages so customers do not need to download a very large catalogue before seeing the first products. It does not submit a real customer order or test authenticated seller changes. These checks do not replace accessibility testing with assistive technology or direct Supabase policy/RPC tests.
 
 ## Current MVP boundaries
 
