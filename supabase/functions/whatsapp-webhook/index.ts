@@ -156,7 +156,11 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     return "Karibu Khan Digital. Ili kusimamia duka lako, ingia kwenye akaunti yako ya Khan Digital, fungua WhatsApp Manager na tengeneza msimbo wa kuunganisha. Kisha tuma UNGANISHA ikifuatiwa na msimbo huo.";
   }
 
-  const currency = operator.currency || "TZS";
+  const currencyResult = await admin.rpc("whatsapp_manager_currency", {
+    p_sender_hash: senderHash,
+  });
+  if (currencyResult.error || !currencyResult.data) throw new Error("whatsapp_currency_lookup_failed");
+  const currency = String(currencyResult.data);
 
   if (/^(MENYU|MENU|MSAADA|HELP)$/i.test(message)) {
     return [
