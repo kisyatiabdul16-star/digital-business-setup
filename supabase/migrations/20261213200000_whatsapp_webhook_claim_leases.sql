@@ -63,7 +63,7 @@ AS $function$
 BEGIN
   IF p_provider_message_id IS NULL OR pg_catalog.length(p_provider_message_id) NOT BETWEEN 1 AND 200
      OR p_claim_token IS NULL OR p_claim_token !~ '^[0-9a-f-]{36}$'
-     OR p_status NOT IN ('processed','ignored','failed') THEN
+     OR p_status IS NULL OR p_status NOT IN ('processed','ignored','failed') THEN
     RAISE EXCEPTION 'Invalid webhook result';
   END IF;
   UPDATE private.whatsapp_webhook_events
@@ -83,3 +83,6 @@ GRANT EXECUTE ON FUNCTION public.whatsapp_record_webhook_event(text,text,text,te
 REVOKE ALL ON FUNCTION public.whatsapp_finish_webhook_event(text,text,text) FROM PUBLIC,anon,authenticated,service_role;
 REVOKE ALL ON FUNCTION public.whatsapp_finish_webhook_event(text,text,text,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.whatsapp_finish_webhook_event(text,text,text,text) TO service_role;
+
+DROP FUNCTION public.whatsapp_record_webhook_event(text,text,text,text,text);
+DROP FUNCTION public.whatsapp_finish_webhook_event(text,text,text);
