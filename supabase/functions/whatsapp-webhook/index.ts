@@ -412,8 +412,8 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
     }
     await sendShopButtons(phoneNumberId, connection.token, String(message.from), "Ungependa kuendelea na nini?", [
       { id: "KHAN_TRACK_ORDERS", title: "Fuatilia oda" },
+      { id: "KHAN_MY_CREDIT", title: "Deni langu" },
       { id: "KHAN_CATALOG", title: "Nunua tena" },
-      { id: "KHAN_SHOP_HELP", title: "Pata msaada" },
     ]);
     return;
   }
@@ -467,7 +467,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
   }
 
   if (/^(KHAN_MY_CREDIT|DENI LANGU|AKAUNTI|ACCOUNT)$/i.test(incoming)) {
-    const customerPhone = String(message.from || "").replace(/\\D/g, "");
+    const customerPhone = String(message.from || "").replace(/\D/g, "");
     if (!/^[0-9]{8,15}$/.test(customerPhone) || !senderHashSecret) {
       await sendShopText(phoneNumberId, connection.token, String(message.from),
         "Sijaweza kuthibitisha namba yako ya WhatsApp. Tafadhali jaribu tena.");
@@ -505,7 +505,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
       ...(history.length ? history : ["Hakuna miamala bado."]),
       "",
       "Kwa malipo au marekebisho ya kumbukumbu, wasiliana na duka. Usitume PIN au OTP hapa.",
-    ].join("\\n");
+    ].join("\n");
     await sendShopText(phoneNumberId, connection.token, String(message.from), response);
     await sendShopButtons(phoneNumberId, connection.token, String(message.from), "Ungependa kufanya nini sasa?", [
       { id: "KHAN_TRACK_ORDERS", title: "Fuatilia oda" },
