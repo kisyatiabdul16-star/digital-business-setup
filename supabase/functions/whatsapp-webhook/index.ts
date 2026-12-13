@@ -389,11 +389,11 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
   if (courierProfileResult.error) throw new Error("whatsapp_courier_profile_lookup_failed");
   const courierProfile = courierProfileResult.data;
 
-  if (!courierProfile && /^COURIER\\s+JIUNGE\\s*\\|/i.test(incomingText)) {
-    const join = incomingText.match(/^COURIER\\s+JIUNGE\\s*\\|\\s*(.{2,100}?)\\s*\\|\\s*(.{2,120}?)\\s*\\|\\s*(bicycle|motorcycle|car|van|truck|other)$/i);
+  if (!courierProfile && /^COURIER\s+JIUNGE\s*\|/i.test(incomingText)) {
+    const join = incomingText.match(/^COURIER\s+JIUNGE\s*\|\s*(.{2,100}?)\s*\|\s*(.{2,120}?)\s*\|\s*(bicycle|motorcycle|car|van|truck|other)$/i);
     if (!join) {
       await sendShopText(phoneNumberId, connection.token, String(message.from),
-        "Usajili wa courier: COURIER JIUNGE | Jina | Eneo | Aina ya chombo\\nMfano: COURIER JIUNGE | Juma | Kinondoni | motorcycle");
+        "Usajili wa courier: COURIER JIUNGE | Jina | Eneo | Aina ya chombo\nMfano: COURIER JIUNGE | Juma | Kinondoni | motorcycle");
       return;
     }
     const registered = await admin.rpc("whatsapp_courier_register", {
@@ -402,9 +402,9 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
     });
     if (registered.error) throw new Error("whatsapp_courier_registration_failed");
     await sendShopText(phoneNumberId, connection.token, String(message.from),
-      "Usajili wa courier umekamilika.\\nJina: " + registered.data.display_name +
-      "\\nEneo: " + registered.data.service_area + "\\nChombo: " + registered.data.vehicle_type +
-      "\\nTuma KAZI kuona delivery ulizopangiwa.");
+      "Usajili wa courier umekamilika.\nJina: " + registered.data.display_name +
+      "\nEneo: " + registered.data.service_area + "\nChombo: " + registered.data.vehicle_type +
+      "\nTuma KAZI kuona delivery ulizopangiwa.");
     return;
   }
 
@@ -414,15 +414,15 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
       const jobs = await admin.rpc("whatsapp_courier_jobs", { p_sender_hash: senderHash });
       if (jobs.error) throw new Error("whatsapp_courier_jobs_failed");
       const rows = Array.isArray(jobs.data) ? jobs.data : [];
-      courierReply = rows.length ? "KAZI ZAKO ZA DELIVERY\\n" + rows.map((job: any) =>
+      courierReply = rows.length ? "KAZI ZAKO ZA DELIVERY\n" + rows.map((job: any) =>
         job.order_reference + " — " + job.delivery_status +
-        (job.delivery_location_name ? "\\nEneo: " + job.delivery_location_name : "") +
-        (job.delivery_location_address ? "\\nAnwani: " + job.delivery_location_address : "") +
-        (job.delivery_note ? "\\nMaelekezo: " + job.delivery_note : "")
-      ).join("\\n\\n") : "Huna kazi za delivery ulizopangiwa kwa sasa.";
+        (job.delivery_location_name ? "\nEneo: " + job.delivery_location_name : "") +
+        (job.delivery_location_address ? "\nAnwani: " + job.delivery_location_address : "") +
+        (job.delivery_note ? "\nMaelekezo: " + job.delivery_note : "")
+      ).join("\n\n") : "Huna kazi za delivery ulizopangiwa kwa sasa.";
     } else {
-      const accept = incomingText.match(/^(KUBALI|NIMEPOKEA)\\s+([A-Z0-9_-]{3,80})$/i);
-      const update = incomingText.match(/^(NIMECHUKUA|NIKO\\s+NJIANI|NIMEFIKISHA|IMESHINDIKANA)\\s+([A-Z0-9_-]{3,80})$/i);
+      const accept = incomingText.match(/^(KUBALI|NIMEPOKEA)\s+([A-Z0-9_-]{3,80})$/i);
+      const update = incomingText.match(/^(NIMECHUKUA|NIKO\s+NJIANI|NIMEFIKISHA|IMESHINDIKANA)\s+([A-Z0-9_-]{3,80})$/i);
       if (accept) {
         const result = await admin.rpc("whatsapp_courier_accept_job", {
           p_sender_hash: senderHash,p_order_reference: accept[2],p_request_id: crypto.randomUUID(),
@@ -440,7 +440,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
         courierReply = result.error ? "Mabadiliko hayakukubaliwa. Hakikisha hatua ya awali imekamilika na oda imepangiwa wewe." :
           "Delivery " + update[2] + " imesasishwa: " + next + ".";
       } else {
-        courierReply = "HUDUMA ZA COURIER\\nKAZI — kuona kazi zako\\nKUBALI REJEA — kukubali kazi\\nNIMECHUKUA REJEA — kuchukua mzigo\\nNIKO NJIANI REJEA — kuanza safari\\nNIMEFIKISHA REJEA — kuthibitisha kufikisha\\nIMESHINDIKANA REJEA — kuripoti tatizo";
+        courierReply = "HUDUMA ZA COURIER\nKAZI — kuona kazi zako\nKUBALI REJEA — kukubali kazi\nNIMECHUKUA REJEA — kuchukua mzigo\nNIKO NJIANI REJEA — kuanza safari\nNIMEFIKISHA REJEA — kuthibitisha kufikisha\nIMESHINDIKANA REJEA — kuripoti tatizo";
       }
     }
     await sendShopText(phoneNumberId, connection.token, String(message.from), courierReply);
