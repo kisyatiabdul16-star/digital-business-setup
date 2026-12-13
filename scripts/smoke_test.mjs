@@ -325,7 +325,7 @@ try {
   await page.goto(liveUrl("/dashboard.html"), { waitUntil: "domcontentloaded" });
   await page.waitForURL(/login\.html/, { timeout: 15000 });
   await page.goto(liveUrl("/orders.html"), { waitUntil: "domcontentloaded" });
-  await page.waitForURL(/index\.html/, { timeout: 15000 });
+  await page.waitForURL(/login\.html/, { timeout: 15000 });
 
   // Seller dashboard pagination UI with a deterministic mocked Supabase response.
   const dashboardPage = await context.newPage();
