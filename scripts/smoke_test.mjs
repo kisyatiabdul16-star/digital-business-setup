@@ -48,7 +48,7 @@ try {
   await page.locator("#customerName").fill("Browser Test");
   await page.locator("#customerPhone").fill("invalid-abc12");
   await page.locator("#placeOrder").click();
-  await page.locator("#orderMessage").getByText(/namba halali/i).waitFor({ state: "visible" });
+  await page.waitForFunction(() => document.querySelector("#orderMessage")?.textContent.includes("Weka namba halali"));
 
   await page.locator("#languageBtn").click();
   assert.equal((await page.locator("#cartTitle").innerText()).trim(), "Your cart");
