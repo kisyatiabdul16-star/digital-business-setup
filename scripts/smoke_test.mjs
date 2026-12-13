@@ -57,6 +57,15 @@ try {
       privatePath + " must remain noindex.");
   }
 
+  const aboutResponse = await page.request.get(liveUrl("/about.html"));
+  assert(aboutResponse.ok(), "Khan Digital about page is not publicly reachable.");
+  const aboutHtml = await aboutResponse.text();
+  assert(aboutHtml.includes("<title>Kuhusu Khan Digital | Khan Digital Tanzania</title>"),
+    "About page title is missing or incorrect.");
+  assert(/<meta[^>]+name="description"/i.test(aboutHtml), "About page description is missing.");
+  assert(aboutHtml.includes('"name": "Khan Developer"'), "About page does not identify Khan Developer.");
+  assert(aboutHtml.includes('"@type": "WebPage"'), "About page WebPage structured data is missing.");
+
   // Public storefront: verify the real Supabase-backed catalogue and cart.
   const storeResponse = await page.goto(
     liveUrl(`/store.html?shop=${encodeURIComponent(shopSlug)}`),
