@@ -28,7 +28,7 @@ jobs:
         run: node scripts/check_whatsapp_customer_credit_self_service.mjs
       - name: Check WhatsApp seven-day business report
         run: node scripts/check_whatsapp_manager_report.mjs
-      - name: Check WhatsApp product availability controls
+      - name: Check WhatsApp product image upload\n        run: node scripts/check_whatsapp_product_image_upload.mjs\n      - name: Check WhatsApp product availability controls
         run: node scripts/check_whatsapp_product_availability.mjs
       - name: Check WhatsApp shop profile management
         run: node scripts/check_whatsapp_shop_profile.mjs
