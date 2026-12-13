@@ -588,6 +588,14 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
               flowSent = true;
             } catch (error) {
               console.error("WhatsApp checkout Flow could not be sent:", String(error));
+              const expired = await admin.rpc("whatsapp_expire_checkout_flow_session", {
+                p_phone_number_id: phoneNumberId,
+                p_sender_hash: senderHash,
+                p_flow_token: String(flowData.flow_token),
+              });
+              if (expired.error) {
+                console.error("Failed checkout Flow session cleanup failed:", expired.error.message);
+              }
             }
           }
         } else {
