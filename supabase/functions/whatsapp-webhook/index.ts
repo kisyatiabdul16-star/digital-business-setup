@@ -170,6 +170,69 @@ async function sendShopText(phoneNumberId: string, token: string, recipient: str
   }
 }
 
+async function sendShopButtons(
+  phoneNumberId: string,
+  token: string,
+  recipient: string,
+  body: string,
+  buttons: Array<{ id: string; title: string }>,
+): Promise<void> {
+  const safeButtons = buttons.slice(0, 3).filter((button) =>
+    /^[A-Za-z0-9_:-]{1,256}$/.test(button.id) && button.title.length > 0 && button.title.length <= 20
+  );
+  if (safeButtons.length === 0) return;
+  const response = await fetch(
+    "https://graph.facebook.com/" + graphVersion + "/" + phoneNumberId + "/messages",
+    {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: recipient,
+        type: "interactive",
+        interactive: {
+          type: "button",
+          body: { text: body.slice(0, 1024) },
+          action: {
+            buttons: safeButtons.map((button) => ({
+              type: "reply",
+              reply: { id: button.id, title: button.title },
+            })),
+          },
+        },
+      }),
+      signal: AbortSignal.timeout(20000),
+    },
+  );
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    console.error("Merchant WhatsApp quick replies failed:", response.status, detail.slice(0, 400));
+    throw new Error("merchant_whatsapp_buttons_send_failed");
+  }
+}
+
+async function sendShopUnavailableMenu(
+  phoneNumberId: string,
+  token: string,
+  recipient: string,
+  shopName: string,
+): Promise<void> {
+  await sendShopText(
+    phoneNumberId,
+    token,
+    recipient,
+    "Karibu " + shopName + "! Kwa sasa duka halijaunganisha katalogi ya bidhaa kwenye WhatsApp. Ili ununue bila kutoka WhatsApp, muuzaji anahitaji kukamilisha muunganisho wa katalogi. Tafadhali jaribu tena baadaye au omba msaada."
+  );
+  await sendShopButtons(phoneNumberId, token, recipient, "Ungependa kufanya nini?", [
+    { id: "KHAN_CATALOG_RETRY", title: "Jaribu tena" },
+    { id: "KHAN_SHOP_HELP", title: "Pata msaada" },
+  ]);
+}
+
 async function sendShopCatalog(phoneNumberId: string, token: string, recipient: string, shopName: string): Promise<void> {
   const response = await fetch(
     "https://graph.facebook.com/" + graphVersion + "/" + phoneNumberId + "/messages",
@@ -280,6 +343,10 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
   if (eventType === "order") {
     responseText = await createOrderFromWhatsApp(message, value, connection);
     await sendShopText(phoneNumberId, connection.token, String(message.from), responseText);
+    await sendShopButtons(phoneNumberId, connection.token, String(message.from), "Ungependa kuendelea na nini?", [
+      { id: "KHAN_CATALOG", title: "Nunua tena" },
+      { id: "KHAN_SHOP_HELP", title: "Pata msaada" },
+    ]);
     return;
   }
 
@@ -293,37 +360,33 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
       message.interactive?.list_reply?.title || ""
     ).trim();
   }
-  if (eventType === "button") incoming = String(message.button?.text || "").trim();
+  if (eventType === "button") {
+    incoming = String(message.button?.payload || message.button?.text || "").trim();
+  }
 
-  if (/^(katalogi|catalog|bidhaa|products|menu|menyu|hi|hello|habari)$/i.test(incoming)) {
+  if (/^(KHAN_SHOP_HELP|HELP|MSAADA)$/i.test(incoming)) {
+    await sendShopText(
+      phoneNumberId,
+      connection.token,
+      String(message.from),
+      "Msaada wa " + connection.shop_name + ":\\n1. Fungua katalogi kuona bidhaa.\\n2. Ongeza bidhaa kwenye kikapu cha WhatsApp.\\n3. Tuma kikapu kukamilisha oda.\\n4. Kwa tatizo la bidhaa au delivery, tuma ujumbe huu kwa duka."
+    );
+    return;
+  }
+
+  if (/^(KHAN_CATALOG|KHAN_CATALOG_RETRY|KATALOGI|CATALOG|BIDHAA|PRODUCTS|MENU|MENYU|HI|HELLO|HABARI)$/i.test(incoming)) {
     if (connection.catalog_id && connection.catalog_status === "ready") {
       await sendShopCatalog(phoneNumberId, connection.token, String(message.from), connection.shop_name);
     } else {
-      const shopUrl = "https://kisyatiabd16-star.github.io/digital-business-setup/store.html?shop=" +
-        encodeURIComponent(connection.shop_slug);
-      await sendShopText(
-        phoneNumberId,
-        connection.token,
-        String(message.from),
-        "Karibu " + connection.shop_name + "! Tazama bidhaa na bei hapa: " + shopUrl +
-        "\nKatalogi ya ndani ya WhatsApp inaandaliwa kwa sasa."
-      );
+      await sendShopUnavailableMenu(phoneNumberId, connection.token, String(message.from), connection.shop_name);
     }
     return;
   }
 
   if (connection.catalog_id && connection.catalog_status === "ready") {
-    await sendShopText(
-      phoneNumberId,
-      connection.token,
-      String(message.from),
-      "Karibu " + connection.shop_name + "! Andika KATALOGI kuona bidhaa. Ukishatuma oda kutoka kwenye katalogi, oda yako itaingia moja kwa moja kwenye mfumo wa duka."
-    );
+    await sendShopCatalog(phoneNumberId, connection.token, String(message.from), connection.shop_name);
   } else {
-    const shopUrl = "https://kisyatiabd16-star.github.io/digital-business-setup/store.html?shop=" +
-      encodeURIComponent(connection.shop_slug);
-    await sendShopText(phoneNumberId, connection.token, String(message.from),
-      "Karibu " + connection.shop_name + "! Tazama bidhaa na tuma oda hapa: " + shopUrl);
+    await sendShopUnavailableMenu(phoneNumberId, connection.token, String(message.from), connection.shop_name);
   }
 }
 
