@@ -674,6 +674,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "RIPOTI — takwimu za oda, malipo na madeni za siku 7 zilizopita",
       "BIDHAA — bidhaa 10 za karibuni",
       "ODA — oda 5 za karibuni",
+      "DELIVERY ODA | hatua | courier | simu — simamia delivery",
       "STOCK — angalia stock, iliyohifadhiwa na inayopatikana",
       "WEKA STOCK jina | kiasi — weka kiasi halisi cha stock",
       "ONGEZA STOCK jina | kiasi — ongeza stock",
@@ -746,6 +747,53 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       String(index + 1) + ". " + product.name + " — " + money(product.price, currency) +
       (product.available ? " · Inapatikana" : " · Haipatikani")
     ).join("\n");
+  }
+
+  if (/^DELIVERY$/i.test(message)) {
+    return [
+      "USIMAMIZI WA DELIVERY",
+      "Tuma: DELIVERY REJEA | HATUA | JINA LA COURIER | SIMU",
+      "Hatua: preparing, ready_for_pickup, assigned, picked_up, in_transit, delivered, failed, returned",
+      "Mfano: DELIVERY KD-12345 | preparing",
+      "Kwa kumkabidhi courier: DELIVERY KD-12345 | assigned | Juma | 255712345678",
+      "Mabadiliko yanahitaji msimbo wa uthibitisho wa mara moja."
+    ].join("\\n");
+  }
+
+  const deliveryMatch = message.match(/^DELIVERY\\s+([A-Z0-9_-]{3,80})\\s*\\|\\s*(preparing|ready_for_pickup|assigned|picked_up|in_transit|delivered|failed|returned)(?:\\s*\\|\\s*([^|]{2,100}?))?(?:\\s*\\|\\s*([+0-9() .-]{8,20}))?$/i);
+  if (deliveryMatch) {
+    const status = deliveryMatch[2].toLowerCase();
+    const courierName = deliveryMatch[3]?.trim() || null;
+    const courierPhone = deliveryMatch[4]?.trim() || null;
+    const confirmationCode = randomNumericCode(8);
+    const confirmationHash = await sha256(confirmationCode);
+    const result = await admin.rpc("whatsapp_manager_prepare_fulfillment", {
+      p_sender_hash: senderHash,
+      p_order_reference: deliveryMatch[1],
+      p_new_status: status,
+      p_courier_name: courierName,
+      p_courier_phone: courierPhone,
+      p_confirmation_hash: confirmationHash,
+    });
+    if (result.error) {
+      const detail = result.error.message || "";
+      if (detail.includes("Order not found")) return "Sijapata oda hiyo kwenye duka lako.";
+      if (detail.includes("transition not allowed")) return "Hatua hiyo hairuhusiwi kutoka hali ya sasa ya delivery.";
+      if (detail.includes("Courier name required")) return "Taja jina la courier. Mfano: DELIVERY KD-12345 | assigned | Juma | 255712345678";
+      if (detail.includes("Permission denied")) return "Mmiliki au meneja pekee ndiye anayeweza kusimamia delivery.";
+      return "Taarifa za delivery si sahihi. Tuma DELIVERY kuona muundo.";
+    }
+    const draft = result.data || {};
+    return [
+      "THIBITISHA MABADILIKO YA DELIVERY",
+      "Oda: " + draft.order_reference,
+      "Hali ya sasa: " + draft.old_status,
+      "Hali mpya: " + draft.new_status,
+      draft.courier_name ? "Courier: " + draft.courier_name : "",
+      "",
+      "Tuma THIBITISHA " + confirmationCode + " kutekeleza.",
+      "Msimbo unaisha ndani ya dakika 5. Tuma GHAIRI " + confirmationCode + " kuacha."
+    ].filter(Boolean).join("\\n");
   }
 
   if (/^(ODA|ODA ZANGU|ORDERS)$/i.test(message)) {
@@ -1040,6 +1088,22 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       if (priceReason === "product_changed") return "Bidhaa imebadilishwa sehemu nyingine. Angalia bei ya sasa kisha anzisha ombi jipya.";
       return "Mabadiliko ya bei hayakutekelezwa.";
     }
+
+    const fulfillmentResult = await admin.rpc("whatsapp_manager_confirm_fulfillment", {
+      p_sender_hash: senderHash,
+      p_confirmation_hash: confirmationHash,
+    });
+    if (fulfillmentResult.error) throw new Error("whatsapp_fulfillment_confirm_failed");
+    if (fulfillmentResult.data && fulfillmentResult.data.success === true) {
+      return "DELIVERY IMESASISHWA\\nOda: " + fulfillmentResult.data.order_reference +
+        "\\nHali: " + fulfillmentResult.data.old_status + " → " + fulfillmentResult.data.new_status +
+        (fulfillmentResult.data.courier_name ? "\\nCourier: " + fulfillmentResult.data.courier_name : "");
+    }
+    const fulfillmentReason = fulfillmentResult.data && fulfillmentResult.data.reason;
+    if (fulfillmentReason === "confirmation_expired") return "Muda wa uthibitisho umeisha. Anzisha ombi jipya.";
+    if (fulfillmentReason === "permission_denied") return "Ruhusa yako imeondolewa. Wasiliana na mmiliki wa duka.";
+    if (fulfillmentReason === "fulfillment_changed") return "Hali ya delivery imebadilishwa sehemu nyingine. Angalia hali ya sasa.";
+    if (fulfillmentReason === "order_not_fulfillable") return "Oda lazima iwe imethibitishwa au imekamilika kabla ya delivery.";
 
     const orderResult = await admin.rpc("whatsapp_manager_confirm_order_status", {
       p_sender_hash: senderHash,
