@@ -5,7 +5,7 @@ const webhook = await readFile(new URL("../supabase/functions/whatsapp-webhook/i
 const migration = await readFile(new URL("../supabase/migrations/20261213190000_whatsapp_checkout_flow_sessions.sql", import.meta.url), "utf8");
 const followup = await readFile(new URL("../supabase/migrations/20261213191000_whatsapp_checkout_flow_order_reference.sql", import.meta.url), "utf8");
 
-assert.match(webhook, /WHATSAPP_CHECKOUT_FLOW_ID/);
+assert.match(webhook, /connection\.checkout_flow_id/);
 assert.match(webhook, /type:\s*"flow"/);
 assert.match(webhook, /flow_message_version:\s*"3"/);
 assert.match(webhook, /flow_token:\s*flowToken/);
