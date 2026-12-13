@@ -185,6 +185,18 @@
       font-size: 12px;
     }
 
+    .about-link {
+      display: inline-block;
+      margin-top: 10px;
+      color: #d7eee7;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .about-link:hover { color: #ffffff; }
+
     .main {
       display: grid;
       place-items: center;
@@ -409,6 +421,7 @@
 
       <div class="copyright">
         © 2026 Khan Digital. <span id="rights">All rights reserved.</span>
+        <br><a class="about-link" id="aboutLink" href="./about.html">About Khan Digital</a>
       </div>
     </section>
 
@@ -526,6 +539,7 @@
         feature2: "Simple WhatsApp ordering",
         feature3: "Manage your shop in one place",
         rights: "All rights reserved.",
+        aboutLabel: "About Khan Digital",
         headingLogin: "Welcome back",
         headingRegister: "Create your account",
         introLogin: "Sign in to access your business account.",
@@ -577,6 +591,7 @@
         feature2: "Kupokea oda kupitia WhatsApp",
         feature3: "Simamia duka lako sehemu moja",
         rights: "Haki zote zimehifadhiwa.",
+        aboutLabel: "Kuhusu Khan Digital",
         headingLogin: "Karibu tena",
         headingRegister: "Tengeneza akaunti yako",
         introLogin: "Ingia ili kufungua akaunti yako ya biashara.",
@@ -642,6 +657,7 @@
       $("feature2").textContent = t.feature2;
       $("feature3").textContent = t.feature3;
       $("rights").textContent = t.rights;
+      $("aboutLink").textContent = t.aboutLabel;
 
       $("heading").textContent = isRegister ? t.headingRegister : t.headingLogin;
       $("intro").textContent = isRegister ? t.introRegister : t.introLogin;
