@@ -1147,6 +1147,57 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
   }
 
 
+  if (/^SUPPLIER\\s+ONGEZA\\s+/i.test(message)) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Usajili wa supplier unaruhusiwa kwa mmiliki au meneja pekee.";
+    const parts = message.replace(/^SUPPLIER\\s+ONGEZA\\s+/i,"").split("|").map((part:string)=>part.trim());
+    if (parts.length < 1 || parts.length > 3 || parts[0].length < 2) return "Tumia: SUPPLIER ONGEZA jina | simu | maelezo";
+    const created = await admin.rpc("whatsapp_create_supplier", {
+      p_shop_id:operator.shop_id,p_supplier_name:parts[0],p_contact_phone:parts[1] || null,p_notes:parts[2] || null,
+    });
+    if (created.error) {
+      if ((created.error.message || "").includes("Invalid supplier phone")) return "Namba ya supplier si sahihi.";
+      return "Supplier hakuweza kuhifadhiwa. Hakiki jina, simu na maelezo.";
+    }
+    return "SUPPLIER AMEHIFADHIWA ✓\\nJina: "+created.data.supplier_name+"\\nSasa unaweza kuandaa draft ya manunuzi: PO ANZA supplier | bidhaa | kiasi | gharama ya kipande.";
+  }
+
+  if (/^SUPPLIERS$/i.test(message)) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Orodha ya suppliers inapatikana kwa mmiliki au meneja pekee.";
+    const snapshot=await admin.rpc("whatsapp_purchase_order_snapshot",{p_shop_id:operator.shop_id});
+    if(snapshot.error) throw new Error("supplier_snapshot_failed");
+    const suppliers=Array.isArray(snapshot.data?.suppliers)?snapshot.data.suppliers:[];
+    return suppliers.length ? "SUPPLIERS WA DUKA\\n"+suppliers.map((s:any,i:number)=>(i+1)+". "+s.name+(s.phone?" — "+s.phone:"")).join("\\n") : "Bado hujasajili supplier. Tuma: SUPPLIER ONGEZA jina | simu | maelezo";
+  }
+
+  const poCreateMatch=message.match(/^PO\\s+ANZA\\s+(.{2,120}?)\\s*\\|\\s*(.{2,160}?)\\s*\\|\\s*([0-9]{1,10})\\s*\\|\\s*([0-9]{1,12}(?:\\.[0-9]{1,2})?)$/i);
+  if(poCreateMatch) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kuandaa manunuzi kunaruhusiwa kwa mmiliki au meneja pekee.";
+    const created=await admin.rpc("whatsapp_create_purchase_order_by_name",{
+      p_shop_id:operator.shop_id,p_supplier_name:poCreateMatch[1].trim(),p_product_name:poCreateMatch[2].trim(),
+      p_quantity:Number(poCreateMatch[3]),p_unit_cost:Number(poCreateMatch[4]),p_currency:String(operator.currency || "TZS"),
+      p_created_by:operator.user_id || null,
+    });
+    if(created.error) {
+      const detail=created.error.message || "";
+      if(detail.includes("Supplier not found")) return "Supplier huyo hajasajiliwa. Tuma SUPPLIERS kuona orodha au sajili kwa SUPPLIER ONGEZA.";
+      if(detail.includes("Product not found")) return "Bidhaa haijapatikana kwenye katalogi ya duka. Hakiki jina la bidhaa.";
+      return "Draft ya manunuzi haikuweza kutengenezwa. Hakiki kiasi na gharama.";
+    }
+    const po=created.data;
+    return ["DRAFT YA MANUNUZI IMETENGENEZWA ✓","Rejea: "+po.order_reference,"Supplier: "+poCreateMatch[1].trim(),
+      "Bidhaa: "+po.product_name,"Kiasi: "+po.quantity,"Gharama ya kipande: "+po.unit_cost+" "+po.currency,
+      "Jumla ya makadirio: "+po.total_cost+" "+po.currency,"Hali: DRAFT",
+      "Hii bado si oda iliyotumwa kwa supplier na haijabadilisha stock."].join("\\n");
+  }
+
+  if (/^(MANUNUZI|PURCHASE ORDERS)$/i.test(message)) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Taarifa za manunuzi zinapatikana kwa mmiliki au meneja pekee.";
+    const snapshot=await admin.rpc("whatsapp_purchase_order_snapshot",{p_shop_id:operator.shop_id});
+    if(snapshot.error) throw new Error("purchase_order_snapshot_failed");
+    const rows=Array.isArray(snapshot.data?.orders)?snapshot.data.orders:[];
+    return rows.length ? "MANUNUZI YA DUKA\\n"+rows.slice(0,10).map((po:any)=>po.reference+" · "+po.status.toUpperCase()+"\\n"+po.supplier+" — "+po.product+"\\n"+po.quantity_received+"/"+po.quantity_ordered+" received · "+po.unit_cost+" "+po.currency).join("\\n\\n") : "Bado hakuna draft ya manunuzi. Tumia PO ANZA supplier | bidhaa | kiasi | gharama ya kipande.";
+  }
+
   if (/^(MENYU|MENU|MSAADA|HELP)$/i.test(message)) {
     return [
       "KHAN DIGITAL · " + String(operator.shop_name).toUpperCase(),
@@ -1154,7 +1205,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "MUHTASARI — muhtasari wa biashara",
       "RIPOTI — takwimu za oda, malipo na madeni za siku 7 zilizopita",
       "INTEL — bidhaa zinazouza, stock ndogo na delivery zinazochelewa",
-      "REORDER — makadirio ya stock ya kuagiza tena",
+      "REORDER — makadirio ya stock ya kuagiza tena",\n      "SUPPLIER ONGEZA jina | simu | maelezo — sajili supplier",\n      "SUPPLIERS — orodha ya suppliers",\n      "PO ANZA supplier | bidhaa | kiasi | gharama ya kipande — tengeneza draft",\n      "MANUNUZI — angalia purchase orders",
       "BIDHAA — bidhaa 10 za karibuni",
       "MAKUNDI — angalia makundi ya bidhaa",
       "ONGEZA KUNDI jina — tengeneza kundi",
