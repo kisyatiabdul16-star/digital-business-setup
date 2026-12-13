@@ -138,6 +138,17 @@ Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field
 - Customer names and balances are shown only to the linked merchant in merchant summaries. A customer can send `DENI LANGU` or tap `Deni langu` to read only the account matching their own WhatsApp sender number and the shop number they contacted; raw phone numbers are not stored in the credit ledger.
 
 
+## WhatsApp delivery and fulfillment
+
+- Merchant owners and managers can advance delivery separately from the commercial order status using `DELIVERY`.
+- The command format is `DELIVERY ORDER_REFERENCE | STATUS | COURIER_NAME | COURIER_PHONE`; courier fields are required when assigning a courier. For the initial preparation step, use `DELIVERY ORDER_REFERENCE | preparing`.
+- Supported transitions are guarded server-side: `not_started → preparing → ready_for_pickup → assigned → picked_up → in_transit → delivered`. A delivery can enter `failed` from assigned/picked_up/in_transit, be reassigned from failed, or be marked returned after delivery.
+- Each proposed change requires a one-time confirmation code expiring in five minutes. The server rechecks operator role, order eligibility, prior delivery state and transition before committing.
+- Delivery state is stored separately from `orders.status`, so delivery progress does not falsely complete or cancel the order and does not interfere with inventory reservation/commit logic.
+- Private fulfillment records are RLS-enabled with direct table access revoked. Fulfillment events are append-only and retain the actor, order, prior/new state and courier name. Courier phone numbers are stored only in the private fulfillment table.
+- Customer-facing automatic courier notifications and live courier GPS tracking are not claimed in this release; those require an approved WhatsApp service-window/template design and courier location-consent workflow.
+
+
 ## WhatsApp business reporting
 
 - Owners and managers can send \`RIPOTI\` to receive a seven-day rolling report in WhatsApp.
