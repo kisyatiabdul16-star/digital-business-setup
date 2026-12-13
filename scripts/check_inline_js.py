@@ -38,6 +38,7 @@ class PageParser(HTMLParser):
             if not (tag == "input" and attrs.get("type", "").lower() == "hidden"):
                 has_name = bool(
                     attrs.get("aria-label")
+                    or attrs.get("data-i18n-aria-label")
                     or attrs.get("aria-labelledby")
                     or attrs.get("title")
                     or (element_id and element_id in self.labels_for)
