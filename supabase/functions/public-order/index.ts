@@ -121,7 +121,7 @@ Deno.serve(async (req: Request) => {
     if (!rate || rate.allowed !== true) {
       const retryAfter = Math.max(1, Number(rate?.retry_after_seconds) || 60);
       return jsonResponse(
-        { error: "Too many order attempts from this network. Please wait and try again." },
+        { error: "Too many order attempts from this network. Please wait and try again.", code: "RATE_LIMITED" },
         429,
         { "Retry-After": String(retryAfter) },
       );
