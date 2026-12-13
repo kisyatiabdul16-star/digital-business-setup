@@ -729,6 +729,11 @@ async function handleAssistantProductImage(senderHash: string, message: any): Pr
   if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) return "Picha lazima iwe JPG, PNG au WEBP. Tuma picha inayokidhi aina hizi.";
   if (Number(media.file_size || 0) > 5242880) return "Picha imezidi 5 MB. Punguza ukubwa kisha tuma tena.";
   if (!media.url || typeof media.url !== "string") throw new Error("whatsapp_product_media_url_missing");
+  const mediaUrl = new URL(media.url);
+  if (mediaUrl.protocol !== "https:" ||
+      !(mediaUrl.hostname === "lookaside.fbsbx.com" || mediaUrl.hostname.endsWith(".fbcdn.net") || mediaUrl.hostname.endsWith(".facebook.com"))) {
+    throw new Error("whatsapp_product_media_host_invalid");
+  }
   const download = await fetch(media.url, {
     headers: { Authorization: "Bearer " + accessToken },signal: AbortSignal.timeout(25000),
   });
@@ -1347,8 +1352,8 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     if (addResult.error) throw new Error("whatsapp_product_confirm_failed");
     if (addResult.data && addResult.data.success === true) {
       await triggerCatalogSync(operator.shop_id);
-      return "Bidhaa imeongezwa.\\n" + addResult.data.name + " — " + money(addResult.data.price, currency) +
-        "\\nTuma picha ya bidhaa hii sasa (JPG, PNG au WEBP, hadi 5 MB) ndani ya dakika 30. Unaweza pia kuruka hatua hii.";
+      return "Bidhaa imeongezwa.\n" + addResult.data.name + " — " + money(addResult.data.price, currency) +
+        "\nTuma picha ya bidhaa hii sasa (JPG, PNG au WEBP, hadi 5 MB) ndani ya dakika 30. Unaweza pia kuruka hatua hii.";
     }
     const addReason = addResult.data && addResult.data.reason;
     if (addReason && addReason !== "confirmation_not_found") {
