@@ -794,14 +794,26 @@ async function isValidProductImage(file) {
   if (!file || file.size <= 0 || file.size > 5 * 1024 * 1024) return false;
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const startsWith = signature => signature.every((value, index) => bytes[index] === value);
-  if (file.type === "image/jpeg") return startsWith([0xff, 0xd8, 0xff]);
-  if (file.type === "image/png") return startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  let signatureValid = false;
+  if (file.type === "image/jpeg") signatureValid = startsWith([0xff, 0xd8, 0xff]);
+  if (file.type === "image/png") signatureValid = startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   if (file.type === "image/webp") {
-    return bytes.length >= 12 &&
+    signatureValid = bytes.length >= 12 &&
       String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
       String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
   }
-  return false;
+  if (!signatureValid || typeof createImageBitmap !== "function") return false;
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+    return bitmap.width > 0 && bitmap.height > 0 &&
+      bitmap.width <= 6000 && bitmap.height <= 6000 &&
+      bitmap.width * bitmap.height <= 25000000;
+  } catch (error) {
+    return false;
+  } finally {
+    if (bitmap) bitmap.close();
+  }
 }
 
 productForm.addEventListener("submit", async event => {
