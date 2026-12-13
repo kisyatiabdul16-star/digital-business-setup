@@ -106,7 +106,7 @@ def main():
                 continue
             source_html = path.read_text(encoding="utf-8")
             sdk_versions = re.findall(r"""@supabase/supabase-js@([^/"']+)""", source_html)
-            if page.name in SUPABASE_PAGES and (
+            if page in SUPABASE_PAGES and (
                 not sdk_versions or any(version != SUPABASE_JS_VERSION for version in sdk_versions)
             ):
                 failures.append(
