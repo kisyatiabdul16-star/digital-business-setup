@@ -54,7 +54,7 @@ Meta's current Graph API documentation exposes the WABA `product_catalogs` edge.
 - Seller link codes are hashed in Postgres and expire after 10 minutes.
 - WhatsApp sender IDs are stored as keyed HMAC hashes, not raw phone numbers.
 - Webhook message IDs are deduplicated.
-- Commands are allowlisted; product creation requires explicit confirmation.
+- Commands are allowlisted; product creation, price edits and order status changes require explicit confirmation.
 - Command audit rows are append-only.
 - The Edge Function uses the server-side Supabase key; it is never shipped to the browser.
 
@@ -66,9 +66,9 @@ Meta's current Graph API documentation exposes the WABA `product_catalogs` edge.
 - Embedded Signup for each shop's own number is not yet implemented.
 - Syncing the product database into each seller's WhatsApp catalogue is not yet
   implemented.
-- Product stock quantity, editing existing products from WhatsApp, order-status
-  changes from WhatsApp, mobile-money collection and subscription billing are
-  outside this first slice.
+- Numeric stock quantities, editing product names/descriptions/images from
+  WhatsApp, mobile-money collection and subscription billing are outside this
+  first slice. Price edits and the existing order-status transitions are included.
 - A WhatsApp Business App number and the central Khan Digital Assistant number
   serve different purposes; the merchant must not confuse them.
 
@@ -81,8 +81,9 @@ Meta's current Graph API documentation exposes the WABA `product_catalogs` edge.
 5. A code links only one owner number, expires and cannot be reused.
 6. One linked sender sees only their own shop data.
 7. Summary, product and order commands show the correct shop-specific data.
-8. Add-product draft does not write a product before confirmation.
-9. Wrong, expired and reused confirmation codes do not mutate data.
-10. A confirmed product appears in the same seller catalogue.
-11. Revoking the WhatsApp link removes subsequent access.
-12. Current privacy notice, Meta terms and Tanzanian legal obligations are reviewed.
+8. Add-product and price-change drafts do not write before confirmation.
+9. Order-status drafts do not mutate the order before confirmation.
+10. Wrong, expired and reused confirmation codes do not mutate data.
+11. A confirmed product appears in the same seller catalogue.
+12. Revoking the WhatsApp link removes subsequent access.
+13. Current privacy notice, Meta terms and Tanzanian legal obligations are reviewed.
