@@ -709,6 +709,61 @@ async function sendManagerMenu(recipient: string): Promise<void> {
   }
 }
 
+async function handleAssistantProductImage(senderHash: string, message: any): Promise<string> {
+  if (!accessToken || !senderHashSecret) return "Huduma ya kupokea picha haijasanidiwa kwa sasa.";
+  const pending = await admin.rpc("whatsapp_manager_pending_product_image", { p_sender_hash: senderHash });
+  if (pending.error) return "Ili kuongeza picha, hakikisha namba hii imeunganishwa kama mmiliki, meneja au mfanyakazi mwenye ruhusa.";
+  const session = Array.isArray(pending.data) ? pending.data[0] : pending.data;
+  if (!session?.session_id || !session?.shop_id) {
+    return "Sijaona bidhaa inayosubiri picha. Kwanza ongeza bidhaa na uthibitishe, kisha tuma picha yake ndani ya dakika 30.";
+  }
+  const mediaId = String(message.image?.id || "");
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(mediaId)) return "Picha haikutambulika. Tafadhali itume tena kama picha ya kawaida.";
+  const metadataResponse = await fetch(
+    "https://graph.facebook.com/" + graphVersion + "/" + encodeURIComponent(mediaId),
+    { headers: { Authorization: "Bearer " + accessToken }, signal: AbortSignal.timeout(20000) },
+  );
+  if (!metadataResponse.ok) throw new Error("whatsapp_product_media_metadata_failed");
+  const media: any = await metadataResponse.json().catch(() => ({}));
+  const mime = String(media.mime_type || "");
+  if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) return "Picha lazima iwe JPG, PNG au WEBP. Tuma picha inayokidhi aina hizi.";
+  if (Number(media.file_size || 0) > 5242880) return "Picha imezidi 5 MB. Punguza ukubwa kisha tuma tena.";
+  if (!media.url || typeof media.url !== "string") throw new Error("whatsapp_product_media_url_missing");
+  const download = await fetch(media.url, {
+    headers: { Authorization: "Bearer " + accessToken },signal: AbortSignal.timeout(25000),
+  });
+  if (!download.ok) throw new Error("whatsapp_product_media_download_failed");
+  const bytes = new Uint8Array(await download.arrayBuffer());
+  if (bytes.byteLength < 12 || bytes.byteLength > 5242880) return "Ukubwa wa picha haukubaliki. Tuma picha isiyozidi 5 MB.";
+  const responseMime = (download.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  if (responseMime && responseMime !== mime) return "Aina ya picha haijathibitishwa. Tuma JPG, PNG au WEBP tena.";
+  const jpeg = mime === "image/jpeg" && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const png = mime === "image/png" && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  const webp = mime === "image/webp" && String.fromCharCode(...bytes.slice(0,4)) === "RIFF" &&
+    String.fromCharCode(...bytes.slice(8,12)) === "WEBP";
+  if (!jpeg && !png && !webp) return "Faili halionekani kuwa picha halali ya aina iliyotajwa. Tuma picha nyingine.";
+  const extension = mime === "image/jpeg" ? "jpg" : mime === "image/png" ? "png" : "webp";
+  const storagePath = String(session.shop_id) + "/" + crypto.randomUUID() + "." + extension;
+  const upload = await admin.storage.from("product-images").upload(storagePath, bytes, {
+    contentType: mime,upsert: false,cacheControl: "31536000",
+  });
+  if (upload.error) throw new Error("whatsapp_product_image_storage_upload_failed");
+  const publicUrl = admin.storage.from("product-images").getPublicUrl(storagePath).data.publicUrl;
+  const completed = await admin.rpc("whatsapp_manager_complete_product_image", {
+    p_sender_hash: senderHash,p_session_id: session.session_id,p_storage_path: storagePath,
+    p_public_url: publicUrl,p_content_type: mime,p_file_size: bytes.byteLength,
+  });
+  if (completed.error || completed.data?.success !== true) {
+    const removed = await admin.storage.from("product-images").remove([storagePath]);
+    if (removed.error) console.error("Orphan product image cleanup failed:", removed.error.message);
+    if (completed.data?.reason === "image_session_expired") return "Muda wa kupokea picha umeisha. Anzisha tena kuongeza picha ya bidhaa.";
+    throw new Error("whatsapp_product_image_record_failed");
+  }
+  await triggerCatalogSync(String(session.shop_id));
+  return "Picha ya bidhaa imehifadhiwa na kuunganishwa na " + String(completed.data.product_name) +
+    ". Usawazishaji wa katalogi ya WhatsApp umeanzishwa.";
+}
+
 async function handleCommand(senderHash: string, input: string): Promise<string> {
   const message = cleanText(input);
   const operatorJoinMatch = message.match(/^JIUNGE\s+([0-9]{8})$/i);
@@ -1292,8 +1347,8 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     if (addResult.error) throw new Error("whatsapp_product_confirm_failed");
     if (addResult.data && addResult.data.success === true) {
       await triggerCatalogSync(operator.shop_id);
-      return "Bidhaa imeongezwa.\n" + addResult.data.name + " — " + money(addResult.data.price, currency) +
-        "\nSasa inaonekana kwenye katalogi ya Khan Digital. Usawazishaji wa WhatsApp umeanzishwa.";
+      return "Bidhaa imeongezwa.\\n" + addResult.data.name + " — " + money(addResult.data.price, currency) +
+        "\\nTuma picha ya bidhaa hii sasa (JPG, PNG au WEBP, hadi 5 MB) ndani ya dakika 30. Unaweza pia kuruka hatua hii.";
     }
     const addReason = addResult.data && addResult.data.reason;
     if (addReason && addReason !== "confirmation_not_found") {
@@ -1521,6 +1576,8 @@ Deno.serve(async (req: Request) => {
         };
         if(limit.data!==true){
           await sendText(sender,"Umetuma ujumbe mwingi kwa muda mfupi. Tafadhali subiri dakika chache kisha ujaribu tena.");
+        }else if(message.type==="image"){
+          await sendText(sender,await handleAssistantProductImage(senderHash,message));
         }else if(managerPrompts[selectedId]){
           await sendText(sender,managerPrompts[selectedId]);
         }else if(/^(MENYU|MENU|MSAADA|HELP)$/i.test(incomingText)){
