@@ -62,5 +62,9 @@ jobs:
         run: node scripts/check_whatsapp_business_insights.mjs
       - name: Check WhatsApp smart reorder forecast
         run: node scripts/check_whatsapp_smart_reorder.mjs
+      - name: Check WhatsApp supplier and purchase orders
+        run: node scripts/check_whatsapp_supplier_purchase_orders.mjs
+      - name: Check WhatsApp purchase order goods receiving
+        run: node scripts/check_whatsapp_purchase_order_receiving.mjs
       - name: Check WhatsApp webhook claim leases
         run: node scripts/check_whatsapp_webhook_claim_leases.mjs
