@@ -384,6 +384,69 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
   const connection = connectionResult.data;
   if (!connection?.shop_id || !connection?.token) return;
 
+  const incomingText = message.type === "text" ? cleanText(String(message.text?.body || "")) : "";
+  const courierProfileResult = await admin.rpc("whatsapp_courier_get_profile", { p_sender_hash: senderHash });
+  if (courierProfileResult.error) throw new Error("whatsapp_courier_profile_lookup_failed");
+  const courierProfile = courierProfileResult.data;
+
+  if (!courierProfile && /^COURIER\\s+JIUNGE\\s*\\|/i.test(incomingText)) {
+    const join = incomingText.match(/^COURIER\\s+JIUNGE\\s*\\|\\s*(.{2,100}?)\\s*\\|\\s*(.{2,120}?)\\s*\\|\\s*(bicycle|motorcycle|car|van|truck|other)$/i);
+    if (!join) {
+      await sendShopText(phoneNumberId, connection.token, String(message.from),
+        "Usajili wa courier: COURIER JIUNGE | Jina | Eneo | Aina ya chombo\\nMfano: COURIER JIUNGE | Juma | Kinondoni | motorcycle");
+      return;
+    }
+    const registered = await admin.rpc("whatsapp_courier_register", {
+      p_sender_hash: senderHash,p_display_name: join[1].trim(),
+      p_service_area: join[2].trim(),p_vehicle_type: join[3].toLowerCase(),
+    });
+    if (registered.error) throw new Error("whatsapp_courier_registration_failed");
+    await sendShopText(phoneNumberId, connection.token, String(message.from),
+      "Usajili wa courier umekamilika.\\nJina: " + registered.data.display_name +
+      "\\nEneo: " + registered.data.service_area + "\\nChombo: " + registered.data.vehicle_type +
+      "\\nTuma KAZI kuona delivery ulizopangiwa.");
+    return;
+  }
+
+  if (courierProfile) {
+    let courierReply = "";
+    if (/^(KAZI|KAZI ZANGU|MY JOBS)$/i.test(incomingText)) {
+      const jobs = await admin.rpc("whatsapp_courier_jobs", { p_sender_hash: senderHash });
+      if (jobs.error) throw new Error("whatsapp_courier_jobs_failed");
+      const rows = Array.isArray(jobs.data) ? jobs.data : [];
+      courierReply = rows.length ? "KAZI ZAKO ZA DELIVERY\\n" + rows.map((job: any) =>
+        job.order_reference + " — " + job.delivery_status +
+        (job.delivery_location_name ? "\\nEneo: " + job.delivery_location_name : "") +
+        (job.delivery_location_address ? "\\nAnwani: " + job.delivery_location_address : "") +
+        (job.delivery_note ? "\\nMaelekezo: " + job.delivery_note : "")
+      ).join("\\n\\n") : "Huna kazi za delivery ulizopangiwa kwa sasa.";
+    } else {
+      const accept = incomingText.match(/^(KUBALI|NIMEPOKEA)\\s+([A-Z0-9_-]{3,80})$/i);
+      const update = incomingText.match(/^(NIMECHUKUA|NIKO\\s+NJIANI|NIMEFIKISHA|IMESHINDIKANA)\\s+([A-Z0-9_-]{3,80})$/i);
+      if (accept) {
+        const result = await admin.rpc("whatsapp_courier_accept_job", {
+          p_sender_hash: senderHash,p_order_reference: accept[2],p_request_id: crypto.randomUUID(),
+        });
+        courierReply = result.error ? "Sijaweza kukubali kazi hiyo. Hakikisha umepewa oda hiyo." :
+          "Umekubali delivery " + accept[2] + ". Tuma NIMECHUKUA " + accept[2] + " utakapoichukua.";
+      } else if (update) {
+        const action = update[1].toUpperCase();
+        const next = action === "NIMECHUKUA" ? "picked_up" :
+          action === "NIKO NJIANI" ? "in_transit" :
+          action === "NIMEFIKISHA" ? "delivered" : "failed";
+        const result = await admin.rpc("whatsapp_courier_update_status", {
+          p_sender_hash: senderHash,p_order_reference: update[2],p_new_status: next,p_request_id: crypto.randomUUID(),
+        });
+        courierReply = result.error ? "Mabadiliko hayakukubaliwa. Hakikisha hatua ya awali imekamilika na oda imepangiwa wewe." :
+          "Delivery " + update[2] + " imesasishwa: " + next + ".";
+      } else {
+        courierReply = "HUDUMA ZA COURIER\\nKAZI — kuona kazi zako\\nKUBALI REJEA — kukubali kazi\\nNIMECHUKUA REJEA — kuchukua mzigo\\nNIKO NJIANI REJEA — kuanza safari\\nNIMEFIKISHA REJEA — kuthibitisha kufikisha\\nIMESHINDIKANA REJEA — kuripoti tatizo";
+      }
+    }
+    await sendShopText(phoneNumberId, connection.token, String(message.from), courierReply);
+    return;
+  }
+
   const eventType = String(message.type || "unknown");
   let responseText = "";
   if (eventType === "order") {
@@ -780,19 +843,20 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     const courierPhone = deliveryMatch[4]?.trim() || null;
     const confirmationCode = randomNumericCode(8);
     const confirmationHash = await sha256(confirmationCode);
-    const result = await admin.rpc("whatsapp_manager_prepare_fulfillment", {
-      p_sender_hash: senderHash,
-      p_order_reference: deliveryMatch[1],
-      p_new_status: status,
-      p_courier_name: courierName,
-      p_courier_phone: courierPhone,
-      p_confirmation_hash: confirmationHash,
+    const normalizedCourierPhone = courierPhone ? courierPhone.replace(/\\D/g, "") : "";
+    const courierSenderHash = status === "assigned" && normalizedCourierPhone
+      ? await hmac(senderHashSecret, normalizedCourierPhone)
+      : null;
+    const result = await admin.rpc("whatsapp_manager_prepare_fulfillment_v2", {
+      p_sender_hash: senderHash,p_order_reference: deliveryMatch[1],p_new_status: status,
+      p_courier_name: courierName,p_courier_phone: courierPhone,
+      p_courier_sender_hash: courierSenderHash,p_confirmation_hash: confirmationHash,
     });
     if (result.error) {
       const detail = result.error.message || "";
       if (detail.includes("Order not found")) return "Sijapata oda hiyo kwenye duka lako.";
       if (detail.includes("transition not allowed")) return "Hatua hiyo hairuhusiwi kutoka hali ya sasa ya delivery.";
-      if (detail.includes("Courier name required")) return "Taja jina la courier. Mfano: DELIVERY KD-12345 | assigned | Juma | 255712345678";
+      if (detail.includes("Courier name required")) return "Taja jina la courier. Mfano: DELIVERY KD-12345 | assigned | Juma | 255712345678";\n      if (detail.includes("Courier must register")) return "Courier lazima ajisajili kwanza kupitia WhatsApp ya duka: COURIER JIUNGE | Jina | Eneo | Aina ya chombo.";
       if (detail.includes("Permission denied")) return "Mmiliki au meneja pekee ndiye anayeweza kusimamia delivery.";
       return "Taarifa za delivery si sahihi. Tuma DELIVERY kuona muundo.";
     }
