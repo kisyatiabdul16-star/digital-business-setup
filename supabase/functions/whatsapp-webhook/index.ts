@@ -618,7 +618,7 @@ async function sendManagerMenu(recipient: string): Promise<void> {
               title: "Huduma za duka",
               rows: [
                 { id: "KM_SUMMARY", title: "Muhtasari", description: "Angalia hali ya biashara na oda." },
-                { id: "KM_PRODUCTS", title: "Bidhaa", description: "Orodha ya bidhaa za duka lako." },
+                { id: "KM_DELIVERY", title: "Delivery", description: "Panga courier na fuatilia hatua za usafirishaji." },
                 { id: "KM_ORDERS", title: "Oda", description: "Oda za karibuni na hali zake." },
                 { id: "KM_STOCK", title: "Stock", description: "Angalia bidhaa, stock iliyopo na iliyohifadhiwa." },
                 { id: "KM_ADD_PRODUCT", title: "Ongeza bidhaa", description: "Ongeza bidhaa mpya na bei yake." },
@@ -1255,6 +1255,8 @@ Deno.serve(async (req: Request) => {
           ?String(message.interactive?.list_reply?.id||message.interactive?.button_reply?.id||"")
           :"";
         const managerPrompts: Record<string,string> = {
+          KM_DELIVERY:"Usimamizi wa delivery\\nTuma: DELIVERY REJEA | HATUA | COURIER | SIMU\\nMfano: DELIVERY KD-12345 | preparing\\nKukabidhi courier: DELIVERY KD-12345 | assigned | Juma | 255712345678\\nHatua zinazofuata: ready_for_pickup, picked_up, in_transit, delivered. Mabadiliko yanahitaji uthibitisho.",
+
           KM_ADD_PRODUCT:"Tuma bidhaa mpya kwa muundo huu:\nONGEZA Jina la bidhaa | Bei\nMfano: ONGEZA Sukari 1kg | 3000",
           KM_CHANGE_PRICE:"Tuma mabadiliko ya bei kwa muundo huu:\nBEI Jina la bidhaa | Bei mpya\nMfano: BEI Sukari 1kg | 3500",
           KM_CONFIRM_ORDER:"Tuma: THIBITISHA ODA REJEA\nMfano: THIBITISHA ODA KD-12345",
