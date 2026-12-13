@@ -23,6 +23,7 @@ KhanWHSP is the WhatsApp-first business operating system within Khan Digital. Cu
 | Courier | Courier self-registration, assignment, acceptance, pickup, in-transit, delivered and failed states |
 | Staff | Owner-issued manager/staff invitation codes bound to the invited WhatsApp sender; one-time acceptance and confirmed revocation |
 | Payments | Payment intent ledger, amount/currency-bound verification, provider transaction uniqueness, idempotent callback handling, rejection of late callbacks and rejection of automatic verification for manual/COD payments |
+| WhatsApp checkout Flow | Version 7.3 static checkout-details draft covering customer identity, delivery area/address/notes and payment preference; contract test added. Not yet published or wired to order persistence.
 | Security | Private tables with RLS and direct API grants revoked; privileged RPCs execute only as service_role; shop and sender scoping |
 | Operations | Rate limits, webhook signature verification, duplicate event handling, retry-safe catalog sync and CI contract checks |
 
@@ -37,6 +38,7 @@ KhanWHSP is the WhatsApp-first business operating system within Khan Digital. Cu
 - Supabase performance advisor currently reports no warning-level performance issues.
 - New WhatsApp management RPCs are not executable by anon or authenticated; service_role is the only granted executor.
 - GitHub DBS Quality Checks run #340 passed with the payment integrity contract check included.
+- WhatsApp checkout Flow draft JSON and a structural contract test were committed. The test file is present, but the CI workflow result for these latest commits has not yet been confirmed.
 - WhatsApp webhook is deployed and ACTIVE at version 25.
 
 ## Still incomplete / blocked by external setup
@@ -47,7 +49,8 @@ KhanWHSP is the WhatsApp-first business operating system within Khan Digital. Cu
 - Meta Business Verification, Tech Provider review, App Review and required Advanced Access remain external approvals.
 - The central Khan Digital WhatsApp number must be activated, subscribed to the webhook and tested.
 - A controlled merchant must complete Embedded Signup and attach a Commerce Catalog before end-to-end acceptance can pass.
-- WhatsApp Flows must be created/published on the WABA and any dynamic endpoint must implement Meta's encrypted request/response protocol.
+- The initial checkout Flow JSON exists as an unpublished draft at `whatsapp-flows/checkout-details.draft.json`; it collects name, delivery area/address/notes and payment preference, and explicitly warns customers not to submit PIN/OTP. It is not yet wired to order creation, so do not send it to customers.
+- WhatsApp Flows must be created/published on the WABA. Dynamic Flows additionally require a verified encrypted request/response endpoint, key provisioning and Meta Flow configuration. Flow publication cannot be completed without an active WABA and authorized Meta credentials.
 - Native WhatsApp-only seller account/shop creation remains incomplete; current owner account/shop creation and Meta Embedded Signup still have transitional web steps.
 
 ### Payments
