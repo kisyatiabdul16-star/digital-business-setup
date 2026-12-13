@@ -40,6 +40,7 @@ KhanWHSP is the WhatsApp-first business operating system within Khan Digital. Cu
 - GitHub DBS Quality Checks run #340 passed with the payment integrity contract check included.
 - WhatsApp checkout Flow draft JSON and a structural contract test were committed. The test file is present, but the CI workflow result for these latest commits has not yet been confirmed.
 - WhatsApp webhook is deployed and ACTIVE at version 27, including the `nfm_reply` checkout handler.
+- Checkout Flow session, order-binding and per-WABA Flow-ID migrations were applied. The three checkout RPCs are executable only by `service_role`; anon/authenticated execution is false. The private session table has RLS enabled and no direct API grants.
 
 ## Still incomplete / blocked by external setup
 
