@@ -36,6 +36,7 @@ Shared styles are in `assets/css/dbs-design.css`. Static quality checks are in `
 - **Supabase browser SDK:** `@supabase/supabase-js` pinned to `2.120.0` across all pages
 - **Product images:** Supabase Storage
 - **Hosting:** GitHub Pages
+- **Order API:** Supabase Edge Function with database-backed per-shop/IP rate limits
 - **Order communication:** WhatsApp click-to-chat
 
 There is no frontend build step at present. The HTML pages load the Supabase JavaScript client from its CDN.
@@ -52,7 +53,8 @@ The application currently relies on these database objects:
 - `orders`
 - `order_items`
 - `public_shop_catalog` view
-- `create_public_order(...)` RPC
+- `public-order` Edge Function → `create_public_order(...)` RPC
+- `consume_public_order_rate_limit(...)` internal rate-limit RPC
 - `seller_update_order_status(...)` RPC
 - `product-images` Storage bucket
 
@@ -69,7 +71,7 @@ The application currently relies on these database objects:
 - Order creation must go through the database RPC, which validates products and calculates prices on the server; new references use the `DBS-` prefix.
 - Checkout uses the WhatsApp destination and currency returned by the server for the saved order, and it fails closed if a retry identifier cannot be persisted in session storage.
 - `create_public_order(...)` is intentionally executable by `anon` because customers do not sign in. It must remain narrowly validated, idempotent, use a fixed empty `search_path`, and calculate totals from database prices. Do not expose other write RPCs to anonymous users.
-- The public order RPC is not yet protected by an application-level CAPTCHA or per-client rate limit. Add edge-level bot protection before broad public rollout; keep this visible as a launch risk for limited pilots.
+- Public order creation now passes through the `public-order` Edge Function. It applies atomic database-backed limits of 10 attempts per 10 minutes and 60 attempts per UTC day for each shop + hashed client IP. The raw IP is not stored. Direct `anon`/`authenticated` execution of `create_public_order(...)` is revoked; only the Edge Function's server-side secret-key client can call it. This is baseline abuse resistance, not a guarantee against distributed bots; add CAPTCHA/WAF protection before broad public rollout if abuse appears or pilot traffic warrants it.
 - `seller_update_order_status(...)` is authenticated-only and must verify that the caller owns the order's shop before changing status.
 - The public shop catalogue view uses `security_invoker`; anonymous access is limited by column grants and an active-shop RLS policy.
 - Seller write grants are column-scoped: owners cannot change shop ownership/status, product ownership, primary IDs, or creation timestamps through the Data API.
@@ -78,7 +80,7 @@ The application currently relies on these database objects:
 - Storage write/delete policies must restrict sellers to their own shop folder.
 - Configure Supabase Auth to require at least 8 password characters and enable leaked-password protection before public launch. The frontend now enforces 8 characters for new registrations and password resets while preserving sign-in for existing accounts; the current project advisor reports leaked-password protection is disabled, and the server-side settings still need to be changed in Supabase Dashboard.
 
-**Database migration tracking:** Incremental live hardening migrations are now recorded in Supabase, including public-catalog view security, least-privilege grants and query indexes. However, the complete baseline SQL migration history is not yet maintained in this repository. Treat this as an outstanding release-engineering task: export and review the actual database definitions before attempting to recreate the project in another Supabase environment. Do not infer a production schema from this README alone.
+**Database migration tracking:** Incremental live hardening migrations are now recorded in Supabase, including public-catalog view security, least-privilege grants, query indexes and the order rate limiter. The latest rate-limit migration is also committed under `supabase/migrations/`. However, the complete baseline SQL migration history is not yet maintained in this repository. Treat this as an outstanding release-engineering task: export and review the actual database definitions before attempting to recreate the project in another Supabase environment. Do not infer a production schema from this README alone.
 ## Manual release gates
 
 Before accepting the first paying business, complete these checks in the Supabase Dashboard and with a real test seller account:
