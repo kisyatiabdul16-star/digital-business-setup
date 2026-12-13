@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: 22
       - name: Install pinned Playwright
-        run: npm install --no-save --package-lock=false playwright@1.66.0 @axe-core/playwright@4.10.3
+        run: npm install --no-save --package-lock=false playwright@1.66.0 @axe-core/playwright@4.10.1
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Test live DBS flows
