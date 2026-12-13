@@ -69,7 +69,7 @@ The application currently relies on these database objects:
 - Do not grant `TRUNCATE`, `TRIGGER` or `REFERENCES` to `anon` or `authenticated` on application tables unless a reviewed feature explicitly needs them.
 - Never place a Supabase `service_role` key or any other secret in frontend code, GitHub Pages, or this repository.
 - Storage write/delete policies must restrict sellers to their own shop folder.
-- Enable Supabase Auth leaked-password protection before public launch; the current project advisor reports that this setting is disabled.
+- Configure Supabase Auth to require at least 8 password characters and enable leaked-password protection before public launch. The frontend now enforces 8 characters for new registrations and password resets while preserving sign-in for existing accounts; the current project advisor reports leaked-password protection is disabled, and the server-side settings still need to be changed in Supabase Dashboard.
 
 **Database migration tracking:** Incremental live hardening migrations are now recorded in Supabase, including public-catalog view security, least-privilege grants and query indexes. However, the complete baseline SQL migration history is not yet maintained in this repository. Treat this as an outstanding release-engineering task: export and review the actual database definitions before attempting to recreate the project in another Supabase environment. Do not infer a production schema from this README alone.
 
