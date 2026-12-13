@@ -25,7 +25,13 @@ const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
 function response(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8" },
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Access-Control-Allow-Origin": APP_ORIGIN,
+      "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Vary": "Origin",
+    },
   });
 }
 
@@ -81,10 +87,7 @@ async function processShop(shopId: string, maxJobs = 20) {
   });
   if (tokenError || !token) throw new Error("catalog_token_unavailable");
 
-  let synced = 0;
-  let failed = 0;
-
-  for (const job of rows) {
+  async function processJob(job: any): Promise<boolean> {
     try {
       if (job.operation === "delete") {
         if (job.product_item_id) await graph(String(job.product_item_id), String(token), "DELETE");
@@ -95,8 +98,7 @@ async function processShop(shopId: string, maxJobs = 20) {
           p_error_code: null,
         });
         if (finalized.error) throw new Error("catalog_delete_finalize_failed");
-        synced++;
-        continue;
+        return true;
       }
 
       const product = job.product_snapshot || {};
@@ -134,22 +136,36 @@ async function processShop(shopId: string, maxJobs = 20) {
         p_error_code: null,
       });
       if (finalized.error) throw new Error("catalog_product_finalize_failed");
-      synced++;
+      return true;
     } catch (error) {
       const rawError = String(error);
       const code = rawError.includes("product_image_required")
         ? "product_image_required"
         : rawError.replace(/^Error: /, "").slice(0, 80);
       const finalized = await admin.rpc("whatsapp_finish_catalog_sync_job", {
-        p_job_id: job.id || job.job_id,
+        p_job_id: job.job_id,
         p_success: false,
         p_product_item_id: null,
         p_error_code: code,
       });
       if (finalized.error) console.error("Could not mark catalogue job failed:", finalized.error.message);
-      failed++;
+      return false;
     }
   }
+
+  let nextIndex = 0;
+  let synced = 0;
+  let failed = 0;
+  const workerCount = Math.min(5, rows.length);
+  await Promise.all(Array.from({ length: workerCount }, async () => {
+    while (true) {
+      const currentIndex = nextIndex++;
+      if (currentIndex >= rows.length) return;
+      if (await processJob(rows[currentIndex])) synced++;
+      else failed++;
+    }
+  }));
+
   return { processed: rows.length, synced, failed };
 }
 
@@ -166,6 +182,8 @@ Deno.serve(async (req: Request) => {
     });
   }
   if (req.method !== "POST") return response({ error: "Method not allowed." }, 405);
+  const requestOrigin = req.headers.get("origin");
+  if (requestOrigin && requestOrigin !== APP_ORIGIN) return response({ error: "Origin is not allowed." }, 403);
   if (!SERVICE_KEY) return response({ error: "Server credentials are not configured." }, 503);
 
   const bearer = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
