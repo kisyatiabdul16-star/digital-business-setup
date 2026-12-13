@@ -146,7 +146,7 @@ Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field
 - Each proposed change requires a one-time confirmation code expiring in five minutes. The server rechecks operator role, order eligibility, prior delivery state and transition before committing.
 - Delivery state is stored separately from `orders.status`, so delivery progress does not falsely complete or cancel the order and does not interfere with inventory reservation/commit logic.
 - Private fulfillment records are RLS-enabled with direct table access revoked. Fulfillment events are append-only and retain the actor, order, prior/new state and courier name. Courier phone numbers are stored only in the private fulfillment table.
-- Customer-facing automatic courier notifications and live courier GPS tracking are not claimed in this release; those require an approved WhatsApp service-window/template design and courier location-consent workflow.
+- Customers can tap `Fuatilia oda` / send `FUATILIA_ODA` to see their recent order state and delivery stage (including courier name when assigned), scoped to the WhatsApp number and active shop they contacted. Courier phone numbers and internal delivery records are never returned.\n- Customer-facing automatic courier notifications and live courier GPS tracking are not claimed in this release; those require an approved WhatsApp service-window/template design and courier location-consent workflow.
 
 
 ## WhatsApp business reporting
