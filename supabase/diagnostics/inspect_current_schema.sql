@@ -134,3 +134,19 @@ where table_schema = 'public'
   and table_name in ('shops', 'shop_categories', 'products', 'orders', 'order_items')
   and grantee in ('anon', 'authenticated', 'service_role')
 order by table_name, grantee, privilege_type;
+-- 10. Public shop catalog privilege boundaries
+-- The anonymous storefront may read the public profile columns and status,
+-- but must not read owner_id or internal timestamps directly.
+select
+  has_table_privilege('anon', 'public.shops', 'SELECT') as anon_has_table_select,
+  has_column_privilege('anon', 'public.shops', 'id', 'SELECT') as anon_can_read_shop_id,
+  has_column_privilege('anon', 'public.shops', 'status', 'SELECT') as anon_can_read_shop_status,
+  has_column_privilege('anon', 'public.shops', 'owner_id', 'SELECT') as anon_can_read_owner_id,
+  has_column_privilege('anon', 'public.shops', 'created_at', 'SELECT') as anon_can_read_created_at,
+  has_table_privilege('anon', 'public.public_shop_catalog', 'SELECT') as anon_can_read_public_catalog,
+  (
+    select coalesce('security_invoker=true' = any(c.reloptions), false)
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname = 'public_shop_catalog'
+  ) as public_catalog_uses_security_invoker;
