@@ -1036,12 +1036,13 @@ Deno.serve(async (req: Request) => {
           KM_CONFIRM_ORDER:"Tuma: THIBITISHA ODA REJEA\nMfano: THIBITISHA ODA KD-12345",
           KM_COMPLETE_ORDER:"Tuma: KAMILISHA ODA REJEA\nMfano: KAMILISHA ODA KD-12345",
           KM_CANCEL_ORDER:"Tuma: GHAIRI ODA REJEA\nMfano: GHAIRI ODA KD-12345",
-          KM_HELP:"WhatsApp Manager\n• Muhtasari: angalia biashara na oda.\n• Bidhaa: tazama bidhaa zako.\n• Oda: angalia oda za karibuni.\n• Ongeza bidhaa: ONGEZA Jina | Bei.\n• Badili bei: BEI Jina | Bei mpya.\nMabadiliko yote nyeti yanahitaji uthibitisho wa mara moja unaoisha ndani ya dakika 5."
+          KM_HELP:"WhatsApp Manager\n• Muhtasari: angalia biashara na oda.\n• Bidhaa: tazama bidhaa zako.\n• Oda: angalia oda za karibuni.\n• Stock: tuma STOCK kuona kiasi kilichopo.\n• Weka stock: WEKA STOCK Jina | Kiasi.\n• Ongeza stock: ONGEZA STOCK Jina | Kiasi.\n• Punguza stock: PUNGUZA STOCK Jina | Kiasi.\n• Ongeza bidhaa: ONGEZA Jina | Bei.\n• Badili bei: BEI Jina | Bei mpya.\nMabadiliko yote nyeti yanahitaji uthibitisho wa mara moja unaoisha ndani ya dakika 5."
         };
         const managerCommands: Record<string,string> = {
           KM_SUMMARY:"MUHTASARI",
           KM_PRODUCTS:"BIDHAA",
-          KM_ORDERS:"ODA"
+          KM_ORDERS:"ODA",
+          KM_STOCK:"STOCK"
         };
         if(limit.data!==true){
           await sendText(sender,"Umetuma ujumbe mwingi kwa muda mfupi. Tafadhali subiri dakika chache kisha ujaribu tena.");
