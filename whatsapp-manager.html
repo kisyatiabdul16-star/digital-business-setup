@@ -65,6 +65,18 @@ button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#64748b}
   <div id="metaConnectedPanel" hidden>
     <h3 id="metaConnectedTitle">Namba ya biashara imeunganishwa</h3>
     <p id="metaConnectedDetails" class="muted"></p>
+    <div id="metaSharePanel" hidden>
+      <h3>Kiungo cha WhatsApp cha duka</h3>
+      <p class="muted">Shiriki kiungo hiki kwa wateja. Kikifunguliwa, WhatsApp itatayarisha ujumbe wa kuomba katalogi; mteja atabonyeza Tuma ili kuanza mazungumzo na duka.</p>
+      <p><a id="metaCustomerLink" href="#" target="_blank" rel="noopener noreferrer">Fungua WhatsApp ya duka</a></p>
+      <label for="metaCustomerLinkInput">Kiungo cha kushiriki</label>
+      <input id="metaCustomerLinkInput" type="url" readonly autocomplete="off">
+      <div class="actions">
+        <button id="copyMetaCustomerLink" type="button">Nakili kiungo</button>
+        <button id="shareMetaCustomerLink" class="secondary" type="button">Shiriki kiungo</button>
+      </div>
+      <p id="metaShareStatus" class="muted" role="status" aria-live="polite"></p>
+    </div>
     <div id="metaCatalogPicker" hidden>
       <label for="metaCatalogSelect">Chagua katalogi ya duka</label>
       <select id="metaCatalogSelect" aria-label="Chagua katalogi ya biashara"></select>
@@ -100,10 +112,24 @@ let metaSignupSession=null;
 let metaAuthCode=null;
 let metaCompleting=false;
 let metaCancelled=false;
+let currentCustomerLink="";
 
 function showError(message){$("error").textContent=message||"";}
 function showStatus(message){$("status").textContent=message;}
 function showMetaMessage(message){$("metaMessage").textContent=message||"";}
+function renderMetaShareLink(connection){
+  const phone=String(connection.display_phone_number||"").replace(/[^0-9]/g,"");
+  const valid=/^[0-9]{8,15}$/.test(phone);
+  $("metaSharePanel").hidden=!valid;
+  currentCustomerLink="";
+  if(!valid)return;
+  currentCustomerLink="https://wa.me/"+phone+"?text="+encodeURIComponent("Habari, naomba kuona katalogi ya bidhaa.");
+  $("metaCustomerLink").href=currentCustomerLink;
+  $("metaCustomerLinkInput").value=currentCustomerLink;
+  $("metaShareStatus").textContent=connection.catalog_status==="ready"
+    ?"Kiungo kiko tayari. Wateja watafungua mazungumzo ya WhatsApp na kuomba katalogi."
+    :"Kiungo kinafungua mazungumzo ya WhatsApp. Kamilisha kuunganisha katalogi ili wateja waone bidhaa moja kwa moja.";
+}
 
 async function invoke(action,extra={}){
   const {data,error}=await db.functions.invoke("whatsapp-link",{body:{action,...extra}});
@@ -291,6 +317,7 @@ function renderMetaConnection(connection,catalogs){
     " · Katalogi: "+(connection.catalog_status||"needs_catalog")+
     (connection.is_on_biz_app?" · WhatsApp Business App inaendelea kufanya kazi kwenye namba hii.":"")+
     (connection.token_expires_at?" · Tokeni inaisha: "+new Date(connection.token_expires_at).toLocaleDateString():"");
+  renderMetaShareLink(connection);
   const hasCatalog=Boolean(connection.catalog_id);
   const missingPermissions=connection.catalog_status==="missing_permissions";
   $("metaCatalogReady").hidden=!hasCatalog;
@@ -377,6 +404,32 @@ $("disconnectMetaWhatsApp").addEventListener("click",async()=>{
     await refreshMetaConnection();
   }catch(error){showMetaMessage(error.message);}
   finally{$("disconnectMetaWhatsApp").disabled=false;}
+});
+
+$("copyMetaCustomerLink").addEventListener("click",async()=>{
+  if(!currentCustomerLink)return;
+  try{
+    await navigator.clipboard.writeText(currentCustomerLink);
+    $("metaShareStatus").textContent="Kiungo kimenakiliwa. Sasa unaweza kukituma kwa wateja.";
+  }catch(error){
+    const field=$("metaCustomerLinkInput");
+    field.focus();field.select();
+    $("metaShareStatus").textContent="Nakili kiungo kilicho kwenye kisanduku hapo juu.";
+  }
+});
+$("shareMetaCustomerLink").addEventListener("click",async()=>{
+  if(!currentCustomerLink)return;
+  try{
+    if(navigator.share){
+      await navigator.share({title:"Duka la Khan Digital",text:"Fungua mazungumzo ya WhatsApp na duka hili.",url:currentCustomerLink});
+      $("metaShareStatus").textContent="Kiungo kimefunguliwa kwenye menyu ya kushiriki.";
+    }else{
+      await navigator.clipboard.writeText(currentCustomerLink);
+      $("metaShareStatus").textContent="Kiungo kimenakiliwa. Unaweza kukishiriki kwenye WhatsApp au mitandao mingine.";
+    }
+  }catch(error){
+    if(error&&error.name!=="AbortError")$("metaShareStatus").textContent="Imeshindikana kushiriki kiungo. Nakili kiungo kilicho kwenye kisanduku hapo juu.";
+  }
 });
 
 (async()=>{
