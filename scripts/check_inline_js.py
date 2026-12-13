@@ -4,8 +4,10 @@ from html.parser import HTMLParser
 from pathlib import Path
 import subprocess
 import tempfile
+import re
 
 PAGES = ("index.html", "dashboard.html", "orders.html", "store.html")
+SUPABASE_JS_VERSION = "2.120.0"
 
 
 class PageParser(HTMLParser):
@@ -94,8 +96,16 @@ def main():
             if not path.is_file():
                 failures.append(f"{page}: file not found")
                 continue
+            source_html = path.read_text(encoding="utf-8")
+            sdk_versions = re.findall(r"""@supabase/supabase-js@([^/"']+)""", source_html)
+            if not sdk_versions or any(version != SUPABASE_JS_VERSION for version in sdk_versions):
+                failures.append(
+                    f"{page}: Supabase JS CDN must be pinned to {SUPABASE_JS_VERSION}; "
+                    f"found {sdk_versions or 'no SDK reference'}"
+                )
+
             parser = PageParser()
-            parser.feed(path.read_text(encoding="utf-8"))
+            parser.feed(source_html)
             parser.close()
 
             for control in parser.controls:
