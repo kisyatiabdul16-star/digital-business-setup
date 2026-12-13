@@ -24,7 +24,7 @@ assert.match(migration, /v_intent\.provider_transaction_id\s*=\s*p_provider_tran
 assert.match(foundation, /UNIQUE\(order_id,request_id\)/);
 assert.match(foundation, /p_amount\s+numeric/);
 assert.ok(docs.includes("Payment integrity QA passed"), "Payment integrity QA is not documented");
-assert.ok(docs.includes("run #336 passed"), "Latest payment CI run is not documented");
+assert.ok(docs.includes("run #340 passed"), "Latest payment CI run is not documented");
 assert.ok(!docs.includes("manual/COD auto-verification"), "Documentation must not imply manual/COD can be auto-verified");
 
 console.log("WhatsApp payment integrity contract checks passed.");
