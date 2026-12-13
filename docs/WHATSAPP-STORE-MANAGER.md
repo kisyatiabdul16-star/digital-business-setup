@@ -3,7 +3,7 @@
 ## What is implemented in this engineering release
 
 ### Merchant management through the central Khan Digital Assistant
-- A seller links a personal operator WhatsApp number using a hashed 10-digit one-time code generated from the authenticated seller dashboard.
+- Current transitional implementation: a seller links a personal operator WhatsApp number using a hashed 10-digit one-time code generated from the authenticated seller account. This dashboard-issued code is a temporary onboarding bridge; the target is native WhatsApp-first merchant registration, identity verification and store setup so a seller does not need the website for ordinary onboarding.
 - Operator messages are mapped to one shop by a keyed HMAC of the WhatsApp sender ID.
 - Supported commands: `MENYU`, `MUHTASARI`, `BIDHAA`, `ODA`, `ONGEZA jina | bei`, `BEI jina | bei mpya`, `THIBITISHA ODA reference`, `KAMILISHA ODA reference`, `GHAIRI ODA reference`, `THIBITISHA code`, `GHAIRI code`.
 - Price changes, product creation and order-status changes require a one-time confirmation code that expires after five minutes.
@@ -17,7 +17,7 @@
 - Meta interactive list messages are service-window messages: the operator must have messaged the assistant within the preceding 24 hours. No unapproved marketing template is sent.
 
 ### Per-shop WhatsApp Business Platform onboarding
-- The seller dashboard has a separate Meta Embedded Signup panel for the customer-facing business number.
+- Current transitional implementation: Meta Embedded Signup is initiated from the authenticated web manager. The target is to launch and complete supported onboarding from a WhatsApp-led guided journey, using Meta's approved Embedded Signup/Flow capabilities where available; no unsupported in-chat provisioning is assumed.
 - Embedded Signup is launched using Meta configuration ID and the current v5 session format (`extras: { version: "v5" }`).
 - The signup handler accepts the v5 `messaging_account_ids` session field and retains compatibility with legacy `waba_id` responses. It stores the WhatsApp Business app coexistence flag where provided.
 - The backend exchanges the short-lived signup code server-side, verifies the phone number belongs to the returned WABA, checks granted permissions, subscribes the Meta app to the WABA webhook and stores the per-shop access token in Supabase Vault.
@@ -41,7 +41,7 @@
 - Product insert, price/name/image/availability/category changes and deletion enqueue a durable private catalogue-sync job.
 - The worker uses the local product UUID as Meta `retailer_id`, converts decimal prices to Meta's integer minor units, and uses Meta's `allow_upsert` behavior for updates.
 - The worker processes a small batch concurrently, retries failed jobs with exponential backoff, and the claim RPC reclaims stale processing leases after ten minutes.
-- When a customer messages a connected shop number, the webhook can reply with a WhatsApp Catalog Message when the WABA catalogue is ready, otherwise it falls back to the public Khan Digital shop URL.
+- When a customer messages a connected shop number, the webhook replies with a WhatsApp Catalog Message when the WABA catalogue is ready; otherwise it sends an in-WhatsApp unavailable/help menu. It does not send the customer to a public storefront as a substitute for the WhatsApp purchase journey.
 - A WhatsApp catalogue `order` message is translated to the existing `create_public_order(...)` RPC. Prices and totals are recalculated from the Khan Digital database; the amount sent by WhatsApp is not trusted. The WhatsApp message ID creates a deterministic request ID to make retries idempotent.
 
 ## Meta and Supabase setup required before a live merchant pilot
@@ -105,7 +105,9 @@ Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field
 - No Meta App ID, App Secret or Embedded Signup Config ID has been configured in Supabase in this release. Therefore no real merchant has completed Embedded Signup through this page yet.
 - Meta Business Verification / Tech Provider review and App Review / Advanced Access are external approvals and cannot be completed by this code deployment.
 - No real WABA, business phone number, Commerce Catalog or Meta system-user token has been linked for end-to-end testing.
-- Product stock quantity is not managed from WhatsApp; availability status is synced.
+- Full stock quantity, reservations and stock movement controls are not yet implemented as a complete WhatsApp workflow. Availability status alone is not inventory management.
+- Native WhatsApp-first merchant registration/store creation is not yet complete; the existing dashboard-issued link code is a transitional dependency.
+- Payments, delivery operations, customer/credit management, staff permissions and reporting are not yet complete end-to-end WhatsApp business modules.
 - This does not inject a shop into someone's private WhatsApp Chats simply because they saved a number. Customers find a shop by opening the business profile/catalogue or by initiating a chat, a shared store link or an allowed discovery surface.
 - Mobile-money collection, delivery tracking, subscriptions and broad marketing campaigns are not part of this release.
 
