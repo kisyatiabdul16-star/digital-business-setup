@@ -27,8 +27,9 @@ The shop URL uses a readable name prefix plus a 64-bit random suffix to reduce s
 
 - GitHub Pages serves the static frontend; Supabase Auth, Postgres, Storage and Edge Functions serve shared backend workloads.
 - The database has indexes for shop-scoped product/order pagination. Keep queries paginated and image uploads bounded (5 MB).
-- Watch Supabase database size, egress, storage, Edge Function invocations, Auth email quotas, database connections and slow queries as usage grows. Use Supavisor pooling for server-side connection bursts; do not open direct Postgres connections from browsers.
+- Watch Supabase database size, egress, storage, Edge Function invocations, Auth email quotas, database connections and slow queries as usage grows. Rate-limit history is cleaned by an hourly `pg_cron` job rather than deleting stale rows during every checkout. Use Supavisor pooling for server-side connection bursts; do not open direct Postgres connections from browsers.
 - Free-tier quotas are useful for a controlled pilot, not a promise of unlimited scale. Supabase currently lists Free at 500 MB database, 1 GB file storage, 5 GB egress and 500,000 Edge Function invocations; Pro starts at $25/month and includes larger quotas. Check live billing/usage before a public campaign.
+- The current production database is in Sydney (`ap-southeast-2`). Supabase does not support changing a project's region in place; a move requires a new project and data migration. Before a Tanzania-wide or Africa-wide campaign, benchmark latency from Tanzania and plan a migration to a closer region (for example Mumbai `ap-south-1`) if the measured improvement justifies the cost and migration work.
 - For a broad public launch, configure custom SMTP, Auth CAPTCHA, backups/restore testing and operational monitoring. Increase compute only when measured usage requires it.
 
 ## Current application
