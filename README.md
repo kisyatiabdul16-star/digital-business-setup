@@ -110,7 +110,7 @@ Before accepting the first paying business, complete these checks in the Supabas
 5. Sign in as a test seller and verify shop setup, product create/edit/availability/delete, image upload, and order status changes.
 6. Place one clearly identified test order from the public catalogue and verify that WhatsApp opens with the server-confirmed total, phone destination and `DBS-` order reference. Remove or mark the test record afterward.
 
-These are release gates, not features claimed as completed by the automated browser smoke test.
+These are release gates, not features claimed as completed by the automated browser smoke test. The connected Supabase organization is currently on the Free plan, so leaked-password protection is not available on this project under Supabase's documented plan restriction. The security advisor warning is therefore expected until the project is upgraded to a plan that includes it. The current database is healthy, all five public application tables have RLS enabled, and the current integrity/privilege checks show no orphaned shop/order records, duplicate idempotency keys, or anonymous execution of privileged order RPCs. These checks do not replace provider configuration, backup/restore verification, or a real authenticated seller acceptance test.
 
 
 ## Local development
@@ -152,7 +152,7 @@ The current GitHub Actions quality workflow checks the four application pages fo
 - Images without `alt` attributes
 - New-tab links missing `noopener noreferrer`
 
-The Playwright browser smoke workflow additionally checks the live catalogue, cart quantity controls, client-side invalid-phone rejection, product search, language switching, unknown-shop handling, password recovery entry, password policy UI, and redirects from protected seller pages. The storefront loads products in 24-item pages and the seller dashboard loads products in 50-item pages, so neither side needs to download a very large catalogue before displaying the first products. It does not submit a real customer order or test authenticated seller changes. These checks do not replace accessibility testing with assistive technology or direct Supabase policy/RPC tests.
+The Playwright browser smoke workflow additionally checks the live catalogue, cart quantity controls, client-side invalid-phone rejection, product search, language switching, unknown-shop handling, password recovery entry, password policy UI, redirects from protected seller pages, and WCAG 2.1/2.2 serious/critical accessibility violations on the homepage, public storefront, legal pages and seller dashboard. A scheduled uptime workflow checks the public pages, indexing directives and order API CORS preflight every six hours; failures appear in GitHub Actions. The storefront loads products in 24-item pages and the seller dashboard loads products in 50-item pages, so neither side needs to download a very large catalogue before displaying the first products. It does not submit a real customer order or test authenticated seller changes. These checks do not replace accessibility testing with assistive technology or direct Supabase policy/RPC tests.
 
 ## Public policies
 
