@@ -160,3 +160,14 @@ select
   has_table_privilege('authenticated', format('public.%I', table_name), 'TRIGGER') as authenticated_can_create_trigger
 from (values ('shops'), ('shop_categories'), ('products'), ('orders'), ('order_items')) as app_tables(table_name)
 order by table_name;
+-- 12. Column-level write grants for owner-controlled application fields.
+select
+  table_name,
+  column_name,
+  privilege_type,
+  grantee
+from information_schema.column_privileges
+where table_schema = 'public'
+  and table_name in ('shops', 'shop_categories', 'products')
+  and grantee in ('anon', 'authenticated')
+order by table_name, grantee, column_name, privilege_type;
