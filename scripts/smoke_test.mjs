@@ -27,6 +27,21 @@ try {
   const productName = (await products.first().locator("h3").innerText()).trim();
   assert(productName.length > 0, "First catalogue product has no name.");
 
+  // When another catalogue page is available, load it and verify stable unique products.
+  const moreProducts = page.locator("#loadMoreProducts");
+  if (await moreProducts.isVisible()) {
+    const beforeIds = await products.evaluateAll(cards => cards.map(card => card.dataset.productId));
+    await moreProducts.click();
+    await page.waitForFunction(
+      before => document.querySelectorAll("#productGrid .product").length > before ||
+        document.querySelector("#loadMoreProducts").hidden,
+      beforeIds.length
+    );
+    const afterIds = await products.evaluateAll(cards => cards.map(card => card.dataset.productId));
+    assert.equal(new Set(afterIds).size, afterIds.length, "Product pagination produced duplicate product cards.");
+    assert(afterIds.length >= beforeIds.length, "Loading another catalogue page removed existing products.");
+  }
+
   await products.first().locator("button").click();
   const cartRow = page.locator("#cartItems .cart-row").first();
   await cartRow.waitFor({ state: "visible" });
