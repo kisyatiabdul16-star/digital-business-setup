@@ -1,4 +1,4 @@
-# Khan Digital (DBS)
+# Khan Digital
 
 A lightweight, mobile-first storefront platform for small businesses. Sellers manage a simple online catalogue; customers browse products and submit orders through WhatsApp.
 
