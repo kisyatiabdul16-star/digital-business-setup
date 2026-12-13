@@ -394,7 +394,7 @@
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    let language = localStorage.getItem("khan-language") || "sw";
+    let language = localStorage.getItem("dbs-language") || "sw";
     let isRegister = false;
 
     const translations = {
@@ -508,7 +508,7 @@
 
     $("languageBtn").addEventListener("click", () => {
       language = language === "en" ? "sw" : "en";
-      localStorage.setItem("khan-language", language);
+      localStorage.setItem("dbs-language", language);
       $("message").className = "";
       $("message").textContent = "";
       render();
