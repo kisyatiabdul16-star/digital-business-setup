@@ -95,6 +95,36 @@ try {
   await mobilePage.locator("#cartItems .cart-row").waitFor({ state: "visible" });
   await mobilePage.close();
 
+  // If session storage is unavailable, checkout must fail closed before the order RPC.
+  const storageFailurePage = await context.newPage();
+  const orderRpcRequests = [];
+  storageFailurePage.on("request", request => {
+    if (request.url().includes("/rest/v1/rpc/create_public_order")) orderRpcRequests.push(request.url());
+  });
+  await storageFailurePage.addInitScript(() => {
+    const originalSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (String(key).startsWith("dbs.pendingOrder.")) {
+        throw new DOMException("Storage unavailable for smoke test", "QuotaExceededError");
+      }
+      return originalSetItem.call(this, key, value);
+    };
+  });
+  await storageFailurePage.goto(
+    `${baseUrl}/store.html?shop=${encodeURIComponent(shopSlug)}`,
+    { waitUntil: "domcontentloaded" }
+  );
+  await storageFailurePage.locator("#storeContent").waitFor({ state: "visible", timeout: 60000 });
+  await storageFailurePage.locator("#productGrid .product").first().locator("button").click();
+  await storageFailurePage.locator("#customerName").fill("Browser Test");
+  await storageFailurePage.locator("#customerPhone").fill("0761708986");
+  await storageFailurePage.locator("#placeOrder").click();
+  await storageFailurePage.waitForFunction(() =>
+    document.querySelector("#orderMessage")?.textContent.includes("Kifaa hiki hakiwezi")
+  );
+  assert.equal(orderRpcRequests.length, 0, "Checkout called the order RPC without a persisted retry key.");
+  await storageFailurePage.close();
+
   // Authentication UI: verify bilingual recovery entry and password policy UX.
   await page.goto(`${baseUrl}/index.html`, { waitUntil: "domcontentloaded" });
   await page.locator("#authForm").waitFor({ state: "visible" });
