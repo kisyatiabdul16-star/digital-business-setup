@@ -78,3 +78,9 @@ KhanWHSP is the WhatsApp-first business operating system within Khan Digital. Cu
 ## Release rule
 
 Do not label KhanWHSP production-ready until a real merchant WABA is connected and customer, merchant, courier and payment acceptance tests pass using real WhatsApp events and provider sandbox callbacks. Code deployment alone is not proof of a live working service.
+
+### 2026-12-13 Meta connection preflight correction
+
+- Fixed the `whatsapp-platform` Edge Function CORS allow-origin hostname to exactly match the deployed GitHub Pages origin: `https://kisyatiabdul16-star.github.io` (the previous value omitted `ul` from the account slug and did not match the actual page origin).
+- Deployed `whatsapp-platform` version 4. The function remains `verify_jwt: false` because it performs its own Supabase bearer-token user authentication before processing actions.
+- This correction removes a browser-origin mismatch; it does not configure Meta credentials, grant Meta permissions, or create a WABA connection. Those remain separate onboarding requirements.
