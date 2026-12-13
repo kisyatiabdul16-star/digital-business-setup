@@ -1,0 +1,82 @@
+# Khan Digital — Production Launch Checklist
+
+**Current deployment:** https://kisyatiabdul16-star.github.io/digital-business-setup/  
+**Supabase project:** `mrtfagryspzupulbutra`  
+**Current verified state:** application deployment and automated browser/uptime checks pass. This document separates code that is already verified from provider/account actions that still block a broad public launch.
+
+## Verified in the current release
+
+- GitHub Pages deployment succeeds.
+- Static HTML/JavaScript quality checks succeed.
+- Playwright tests pass for the public catalogue, cart controls, invalid-phone handling, product search, language switching, unknown-shop handling, auth recovery UI, password UX, protected seller routes, and 123-product seller pagination.
+- Axe accessibility checks report no serious/critical WCAG 2.1/2.2 violations on the tested homepage, public storefront, privacy/terms pages and seller dashboard.
+- Uptime monitor checks nine public routes plus the public-order Edge Function CORS preflight after successful deployments and every six hours.
+- All five public application tables have RLS enabled. Current integrity checks report no orphaned shop/product/order records, duplicate shop owners, duplicate client request IDs, invalid order statuses, or anonymous execution of privileged order RPCs.
+- Public order creation uses the Edge Function and database-backed per-shop/IP limits. Product image uploads are capped at 5 MB and restricted to JPEG, PNG and WebP.
+
+## Required before broad public signup
+
+### 1. Configure a real transactional email provider
+
+The Supabase organization is currently on the Free plan. Supabase's default SMTP is for development: it restricts delivery to pre-authorized team addresses, has low/changeable rate limits and no delivery SLA. New public sellers must receive confirmation and password-recovery emails, so default SMTP is not suitable for launch.
+
+1. Choose a provider such as Resend or Brevo and create a sender identity on a domain you control.
+2. Verify the domain and publish the provider's SPF/DKIM records.
+3. In [Supabase Auth SMTP settings](https://supabase.com/dashboard/project/mrtfagryspzupulbutra/auth/smtp), enable custom SMTP and enter the provider's host, port, username, password and verified From address.
+4. Send and receive real signup-confirmation and password-recovery emails using non-team test mailboxes.
+
+**Never put SMTP passwords in this repository or frontend code. Enter them directly in the Supabase Dashboard.**
+
+### 2. Enable Auth CAPTCHA and wire its public site key into the frontend
+
+1. Create a Cloudflare Turnstile widget for `kisyatiabd16-star.github.io` (or the final custom domain).
+2. Save its secret key in [Supabase Auth Bot and Abuse Protection](https://supabase.com/dashboard/project/mrtfagryspzupulbutra/auth/protection).
+3. Provide the public site key so the frontend can render the widget and send its token to Supabase on sign-up, sign-in and password-recovery requests.
+4. Verify that requests without a valid CAPTCHA token are rejected.
+
+The current app has order rate limiting, but Auth CAPTCHA is not yet enabled or wired. Do not treat CORS or a browser Origin check as a substitute for CAPTCHA.
+
+### 3. Review Auth policy settings
+
+In [Supabase Auth Providers](https://supabase.com/dashboard/project/mrtfagryspzupulbutra/auth/providers) and [Auth URL Configuration](https://supabase.com/dashboard/project/mrtfagryspzupulbutra/auth/url-configuration):
+
+- Confirm email sign-up is enabled only when the SMTP and CAPTCHA gates are complete.
+- Require email confirmation.
+- Set the server-side minimum password length to at least 8 characters.
+- Confirm the production site URL and allowed redirect URLs.
+- Test sign-up, confirmation, sign-in, sign-out, recovery and password update using real non-team mailboxes.
+
+### 4. Decide the password and backup posture for the Free plan
+
+The connected Supabase organization is on the Free plan. Supabase documents leaked-password protection as available on Pro and above, so the current warning cannot be cleared on Free. The frontend enforces an 8-character minimum for new passwords, but this is not equivalent to checking passwords against known breaches.
+
+Supabase also documents that downloadable database backups are not available for Free projects. Before broad launch, either upgrade to a plan with managed backups or implement and verify an encrypted external backup/restore process. A backup that has never been restored is not a proven recovery plan.
+
+### 5. Complete real seller acceptance testing
+
+Use a dedicated test seller account and verify:
+
+- Create a shop and update its profile.
+- Add, edit, mark unavailable and delete a product.
+- Upload, replace and remove a product image.
+- Confirm the seller cannot see another seller's shop, products or orders.
+- Place a customer order from a separate browser/device.
+- Confirm the saved server-calculated order total, reference and WhatsApp destination.
+- Confirm valid status transitions and reject invalid/unauthorized transitions.
+
+The current CI smoke test verifies protected routes and the public storefront, but it does not sign in as a real seller or perform live seller CRUD. Do not put personal passwords into source control; use dedicated test credentials stored as GitHub Actions secrets if automated authenticated tests are added.
+
+### 6. Operations and legal readiness
+
+- Restore-test the database backup and document who is responsible for recovery.
+- Run a measured load test against a staging copy before advertising to many businesses.
+- Measure page and API latency from Tanzania. The current Supabase region is Sydney (`ap-southeast-2`); region migration requires a new project and a planned data migration.
+- Publish a real privacy contact channel and a concrete data-retention/deletion schedule.
+- Have the Privacy Policy and Terms reviewed against applicable Tanzanian requirements.
+- Consider a custom domain for trust and email alignment. GitHub Pages remains the current host.
+
+## Launch decision
+
+**Current status: technical pilot candidate — not yet cleared for broad public production launch.**
+
+The remaining gates above require a real SMTP provider/domain, Turnstile keys, Supabase Dashboard configuration, a verified backup/restore path, and a real authenticated seller acceptance test. Do not claim these are complete until each is performed and evidenced.
