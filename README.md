@@ -101,6 +101,8 @@ The application currently relies on these database objects:
 **Database migration tracking:** Incremental live hardening migrations are now recorded in Supabase, including public-catalog view security, least-privilege grants, query indexes and the order rate limiter. The latest rate-limit migration is also committed under `supabase/migrations/`. However, the complete baseline SQL migration history is not yet maintained in this repository. Treat this as an outstanding release-engineering task: export and review the actual database definitions before attempting to recreate the project in another Supabase environment. Do not infer a production schema from this README alone.
 ## Manual release gates
 
+See [`LAUNCH_CHECKLIST.md`](./LAUNCH_CHECKLIST.md) for the current production release decision, direct Supabase settings links, and the exact provider, CAPTCHA, backup, and acceptance-test gates.
+
 Before accepting the first paying business, complete these checks in the Supabase Dashboard and with a real test seller account:
 
 1. In **Authentication → Settings**, verify **Allow new users to sign up** is enabled. In **Authentication → Sign In / Providers → Email**, set the minimum password length to at least 8 and enable email confirmations. Enable **Prevent use of leaked passwords** if the project is on Pro or above; on Free, choose stronger character requirements instead because leaked-password protection is plan-gated.
