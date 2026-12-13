@@ -105,9 +105,9 @@ Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field
 - No Meta App ID, App Secret or Embedded Signup Config ID has been configured in Supabase in this release. Therefore no real merchant has completed Embedded Signup through this page yet.
 - Meta Business Verification / Tech Provider review and App Review / Advanced Access are external approvals and cannot be completed by this code deployment.
 - No real WABA, business phone number, Commerce Catalog or Meta system-user token has been linked for end-to-end testing.
-- Full stock quantity, reservations and stock movement controls are not yet implemented as a complete WhatsApp workflow. Availability status alone is not inventory management.
+- WhatsApp stock quantities, reservations, releases and stock movements are implemented; live WABA acceptance tests remain pending.
 - Native WhatsApp-first merchant registration/store creation is not yet complete; the existing dashboard-issued link code is a transitional dependency.
-- Payments, delivery operations, customer/credit management, staff permissions and reporting are not yet complete end-to-end WhatsApp business modules.
+- Customer credit ledger foundations are implemented for order-linked debt and merchant-recorded cash repayments. Automated mobile-money debt reconciliation, customer self-service statements, staff permission refinement and scheduled reports remain follow-up work.
 - This does not inject a shop into someone's private WhatsApp Chats simply because they saved a number. Customers find a shop by opening the business profile/catalogue or by initiating a chat, a shared store link or an allowed discovery surface.
 - Mobile-money collection, delivery tracking, subscriptions and broad marketing campaigns are not part of this release.
 
@@ -126,3 +126,13 @@ Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field
 11. Duplicate/retried order events do not create duplicate orders.
 12. Revoking the business connection removes its Vault access token and stops further sync.
 13. Privacy notice, Meta terms, message opt-in/out and Tanzanian legal obligations are reviewed.
+
+
+## Customer credit and debt ledger
+
+- Customer identity is scoped to each shop using a keyed HMAC of the normalized WhatsApp phone number; the credit ledger does not store raw customer phone numbers.
+- Debt can only be created against an existing, non-cancelled, unpaid order in the same shop. The supplied phone must match the phone on that order, and debt cannot exceed the order total.
+- Only linked shop owners and managers can create debt or record cash repayments. Staff cannot post financial entries.
+- Credit entries are append-only; direct table access is revoked and private tables have RLS enabled.
+- DENI LIPA records only cash received directly and confirmed by the merchant. Customer WhatsApp claims are not provider verification. Mobile-money repayments need a verified provider callback and are not enabled by this command.
+- Customer names and balances are shown only to the linked merchant; phone numbers are not included in debt summaries.
