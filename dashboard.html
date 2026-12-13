@@ -103,8 +103,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
         <div class="section-heading"><div><span class="section-kicker" data-i18n="business_profile">BUSINESS PROFILE</span><h2 data-i18n="heading">Sanidi duka lako</h2><p class="subtitle" data-i18n="intro">Jaza taarifa za biashara yako ili tuanze kujenga duka lako la mtandaoni.</p></div><span class="section-symbol">▣</span></div>
         <form id="shopForm">
           <div class="form-grid">
-            <div class="field"><label for="shopName" data-i18n="shop_name">Jina la duka *</label><input id="shopName" required maxlength="100" data-i18n-placeholder="shop_name_placeholder" placeholder="Mfano: Khan Fashion"></div>
-            <div class="field"><label for="whatsapp" data-i18n="whatsapp">Namba ya WhatsApp *</label><input id="whatsapp" required maxlength="30" data-i18n-placeholder="whatsapp_placeholder" placeholder="Mfano: 2557XXXXXXXX"></div>
+            <div class="field"><label for="shopName" data-i18n="shop_name">Jina la duka *</label><input id="shopName" required minlength="2" maxlength="100" data-i18n-placeholder="shop_name_placeholder" placeholder="Mfano: Khan Fashion"></div>
+            <div class="field"><label for="whatsapp" data-i18n="whatsapp">Namba ya WhatsApp *</label><input id="whatsapp" required minlength="9" maxlength="30" inputmode="tel" data-i18n-placeholder="whatsapp_placeholder" placeholder="Mfano: 2557XXXXXXXX"></div>
             <div class="field field-wide"><label for="description" data-i18n="description">Maelezo ya duka</label><textarea id="description" maxlength="1000" data-i18n-placeholder="description_placeholder" placeholder="Eleza biashara yako..."></textarea></div>
             <div class="field"><label for="address" data-i18n="address">Anwani ya duka</label><input id="address" maxlength="250" data-i18n-placeholder="address_placeholder" placeholder="Mfano: Kariakoo, Dar es Salaam"></div>
             <div class="field"><label for="currency" data-i18n="currency">Sarafu</label><select id="currency"><option value="TZS">TZS - Tanzanian Shilling</option><option value="USD">USD - US Dollar</option></select></div>
@@ -134,7 +134,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
       <div class="product-workspace">
         <form id="productForm" class="product-form">
           <h3 data-i18n="product_form_title">Taarifa za bidhaa</h3>
-          <div class="field"><label for="productName" data-i18n="product_name">Jina la bidhaa *</label><input id="productName" required maxlength="150" data-i18n-placeholder="product_name_placeholder" placeholder="Mfano: Shati la kitenge"></div>
+          <div class="field"><label for="productName" data-i18n="product_name">Jina la bidhaa *</label><input id="productName" required minlength="1" maxlength="150" data-i18n-placeholder="product_name_placeholder" placeholder="Mfano: Shati la kitenge"></div>
           <div class="field"><label for="productDescription" data-i18n="product_description">Maelezo ya bidhaa</label><textarea id="productDescription" maxlength="2000" data-i18n-placeholder="product_description_placeholder" placeholder="Maelezo mafupi ya bidhaa..."></textarea></div>
           <div class="field"><label for="productPrice" id="productPriceLabel" data-i18n="product_price">Bei (TZS) *</label><input id="productPrice" type="number" min="0.01" step="0.01" required></div>
           <div class="field"><label for="productImage" data-i18n="product_image">Picha ya bidhaa (hiari, hadi 5 MB)</label><input id="productImage" type="file" accept="image/jpeg,image/png,image/webp"></div>
@@ -221,6 +221,9 @@ const translations = {
     loaded: "Taarifa za duka lako zimepatikana.",
     saved: "Hongera! Taarifa za duka zimehifadhiwa.",
     required: "Jaza jina la duka na namba ya WhatsApp.",
+    invalid_shop_name: "Jina la duka liwe na herufi angalau 2.",
+    invalid_whatsapp_format: "Tumia namba ya WhatsApp yenye tarakimu, nafasi, mabano au alama + pekee.",
+    product_invalid_name: "Jina la bidhaa linahitajika na lazima liwe na herufi.",
     invalid_whatsapp: "Weka namba halali ya WhatsApp yenye tarakimu 9 hadi 15, pamoja na msimbo wa nchi. Mfano: 2557XXXXXXXX.",
     login_required: "Tafadhali ingia kwenye akaunti yako kwanza.",
     read_error: "Imeshindikana kusoma taarifa: ",
@@ -318,6 +321,9 @@ const translations = {
     loaded: "Your shop information has been loaded.",
     saved: "Congratulations! Your shop information has been saved.",
     required: "Enter your shop name and WhatsApp number.",
+    invalid_shop_name: "Shop name must contain at least 2 characters.",
+    invalid_whatsapp_format: "Use only digits, spaces, brackets or the + sign in the WhatsApp number.",
+    product_invalid_name: "A product name is required.",
     invalid_whatsapp: "Enter a valid WhatsApp number with 9 to 15 digits, including the country code. Example: 2557XXXXXXXX.",
     login_required: "Please log in to your account first.",
     read_error: "Unable to load information: ",
@@ -565,6 +571,16 @@ form.addEventListener("submit", async event => {
 
   if (!shopName || !whatsapp) {
     message.textContent = t("required");
+    return;
+  }
+  if (shopName.length < 2 || shopName.length > 100) {
+    message.textContent = t("invalid_shop_name");
+    document.getElementById("shopName").focus();
+    return;
+  }
+  if (!/^[+0-9() .-]{9,30}$/.test(whatsapp)) {
+    message.textContent = t("invalid_whatsapp_format");
+    document.getElementById("whatsapp").focus();
     return;
   }
 
@@ -836,8 +852,14 @@ productForm.addEventListener("submit", async event => {
   const price = Number(document.getElementById("productPrice").value);
   const file = document.getElementById("productImage").files[0];
 
-  if (!name || !Number.isFinite(price) || price <= 0) {
+  if (!name || name.length > 150) {
+    productMessage.textContent = t("product_invalid_name");
+    document.getElementById("productName").focus();
+    return;
+  }
+  if (!Number.isFinite(price) || price <= 0) {
     productMessage.textContent = t("product_invalid_price");
+    document.getElementById("productPrice").focus();
     return;
   }
 
