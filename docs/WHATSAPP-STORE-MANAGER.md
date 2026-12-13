@@ -100,6 +100,17 @@ Subscribe the Meta app to the WhatsApp Business Account `messages` webhook field
 - Customer order payload prices are never trusted; the existing order function recalculates from Khan Digital products and enforces product availability and idempotency.
 - Outbound customer messages are limited to user-initiated conversations / the allowed service window unless Meta-approved templates and any required opt-in exist. Do not send unsolicited bulk marketing messages.
 
+
+## WhatsApp checkout Flow draft
+
+- An unpublished static Flow draft is stored at `whatsapp-flows/checkout-details.draft.json` (Flow JSON 7.3).
+- It collects customer name, delivery area, delivery address, optional delivery instructions and a payment preference (mobile-money payment prompt or cash on delivery).
+- It tells customers not to submit PINs, OTPs or passwords. The Flow does not collect payment credentials.
+- The footer completes the form and returns the declared form fields. This draft is not yet connected to order persistence or payment-intent creation; do not send it to customers or mark checkout as Flow-enabled.
+- A structural contract test is in `scripts/check_whatsapp_checkout_flow_draft.mjs`.
+- Before pilot: implement and test the `nfm_reply` webhook mapping to a server-side checkout session; validate the returned flow token and exact customer/shop/order context; recalculate all prices from the database; re-check product availability and inventory; create/update the order idempotently; create a payment intent only after explicit payment selection; and return a clear WhatsApp confirmation.
+- Publish only after an authorized WABA is connected and the Flow JSON passes Meta validation. Dynamic data exchange must use Meta's encrypted endpoint protocol and securely provisioned RSA private key; never store private key material in GitHub or frontend code.
+
 ## What is not yet complete
 
 - No Meta App ID, App Secret or Embedded Signup Config ID has been configured in Supabase. No real merchant has completed Embedded Signup through this page.
