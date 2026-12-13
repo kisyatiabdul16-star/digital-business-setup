@@ -128,7 +128,7 @@ and webhook setup are completed. The first slice includes:
 - A signed Meta webhook receiver with HMAC sender identity, duplicate-event
   protection, rate limiting and an allowlisted command router.
 - Read commands for shop summary, recent products and recent orders.
-- A confirmation-based product-add command.
+- Confirmation-based commands to add a product, update its price and transition an order status.
 
 The WhatsApp Assistant is **not live for merchants yet**. Meta Business Platform
 credentials, webhook subscription, business verification / app permissions and
