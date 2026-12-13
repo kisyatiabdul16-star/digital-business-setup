@@ -1,0 +1,91 @@
+{
+  "version": "7.3",
+  "screens": [
+    {
+      "id": "CHECKOUT_DETAILS",
+      "title": "Taarifa za oda",
+      "terminal": true,
+      "data": {},
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "checkout_form",
+            "children": [
+              {
+                "type": "TextHeading",
+                "text": "Kamilisha oda yako"
+              },
+              {
+                "type": "TextBody",
+                "text": "Jaza taarifa za kupokea bidhaa. Bei ya bidhaa huhakikiwa na KhanWHSP; gharama ya delivery itathibitishwa na duka."
+              },
+              {
+                "type": "TextInput",
+                "name": "customer_name",
+                "label": "Jina lako",
+                "input-type": "text",
+                "required": true
+              },
+              {
+                "type": "TextInput",
+                "name": "delivery_area",
+                "label": "Eneo / Wilaya",
+                "input-type": "text",
+                "required": true
+              },
+              {
+                "type": "TextInput",
+                "name": "delivery_address",
+                "label": "Anuani au maelezo ya eneo",
+                "input-type": "text",
+                "required": true
+              },
+              {
+                "type": "TextArea",
+                "name": "delivery_note",
+                "label": "Maelekezo ya ziada (hiari)",
+                "required": false
+              },
+              {
+                "type": "Dropdown",
+                "name": "payment_preference",
+                "label": "Ungependa kulipaje?",
+                "data-source": [
+                  {
+                    "id": "mobile_money_prompt",
+                    "title": "Mobile Money (ombi la malipo)"
+                  },
+                  {
+                    "id": "cash_on_delivery",
+                    "title": "Taslimu wakati wa kupokea"
+                  }
+                ],
+                "required": true
+              },
+              {
+                "type": "TextBody",
+                "text": "Usiweke PIN, OTP au nenosiri la simu kwenye fomu hii."
+              },
+              {
+                "type": "Footer",
+                "label": "Tuma taarifa za oda",
+                "on-click-action": {
+                  "name": "complete",
+                  "payload": {
+                    "customer_name": "${form.customer_name}",
+                    "delivery_area": "${form.delivery_area}",
+                    "delivery_address": "${form.delivery_address}",
+                    "delivery_note": "${form.delivery_note}",
+                    "payment_preference": "${form.payment_preference}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
