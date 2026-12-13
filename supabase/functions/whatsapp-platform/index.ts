@@ -142,7 +142,21 @@ async function handle(req: Request) {
 
   if (action === "config" || action === "status") {
     const status = await getStatus(user.id);
-    return reply({ config: config(), status });
+    let catalogs: Array<{id:string;name:string}> = [];
+    if (status?.connected && status?.shop_id && status?.waba_id) {
+      const tokenResult = await admin.rpc("whatsapp_get_meta_token", { p_shop_id: status.shop_id });
+      if (!tokenResult.error && tokenResult.data && config().configured) {
+        try {
+          const result = await graph(status.waba_id + "/product_catalogs", String(tokenResult.data), "GET");
+          catalogs = (result.data || []).map((item:any) => ({
+            id:String(item.id), name:String(item.name || "WhatsApp catalogue")
+          }));
+        } catch (error) {
+          console.warn("Could not load connected Meta catalogues:", String(error));
+        }
+      }
+    }
+    return reply({ config: config(), status, catalogs });
   }
 
   if (action === "complete_signup") {
