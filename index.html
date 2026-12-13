@@ -25,18 +25,48 @@
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "Khan Digital",
-    "alternateName": "Khan Digital",
-    "applicationCategory": "BusinessApplication",
-    "operatingSystem": "Web",
-    "description": "A digital storefront platform that helps businesses create an online product catalogue, share their shop and receive customer orders through WhatsApp.",
-    "inLanguage": ["sw", "en"],
-    "url": "https://kisyatiabdul16-star.github.io/digital-business-setup/",
-    "areaServed": {
-      "@type": "Country",
-      "name": "Tanzania"
-    }
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://kisyatiabdul16-star.github.io/digital-business-setup/#organization",
+        "name": "Khan Digital",
+        "alternateName": "Khan Digital Tanzania",
+        "url": "https://kisyatiabdul16-star.github.io/digital-business-setup/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://kisyatiabdul16-star.github.io/digital-business-setup/assets/brand/khan-digital-logo.svg"
+        },
+        "description": "Khan Digital is a Tanzania-focused digital storefront platform that helps small businesses create online product catalogues, share shop links and receive customer orders through WhatsApp."
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://kisyatiabdul16-star.github.io/digital-business-setup/#website",
+        "url": "https://kisyatiabdul16-star.github.io/digital-business-setup/",
+        "name": "Khan Digital",
+        "alternateName": "Khan Digital Tanzania",
+        "publisher": {
+          "@id": "https://kisyatiabdul16-star.github.io/digital-business-setup/#organization"
+        },
+        "inLanguage": ["sw", "en"]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://kisyatiabdul16-star.github.io/digital-business-setup/#software",
+        "name": "Khan Digital",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web",
+        "description": "A digital storefront platform that helps businesses create an online product catalogue, share their shop and receive customer orders through WhatsApp.",
+        "inLanguage": ["sw", "en"],
+        "url": "https://kisyatiabdul16-star.github.io/digital-business-setup/",
+        "areaServed": {
+          "@type": "Country",
+          "name": "Tanzania"
+        },
+        "publisher": {
+          "@id": "https://kisyatiabdul16-star.github.io/digital-business-setup/#organization"
+        }
+      }
+    ]
   }
   </script>
 
