@@ -116,43 +116,18 @@ Before accepting the first paying business, complete these checks in the Supabas
 These are release gates, not features claimed as completed by the automated browser smoke test. The connected Supabase organization is currently on the Free plan, so leaked-password protection is not available on this project under Supabase's documented plan restriction. The security advisor warning is therefore expected until the project is upgraded to a plan that includes it. The current database is healthy, all five public application tables have RLS enabled, and the current integrity/privilege checks show no orphaned shop/order records, duplicate idempotency keys, or anonymous execution of privileged order RPCs. These checks do not replace provider configuration, backup/restore verification, or a real authenticated seller acceptance test.
 
 
-## WhatsApp Store Manager (in progress)
+## WhatsApp Store Manager and Commerce Integration
 
-The first WhatsApp Store Manager engineering slice has been merged into `main`,
-and its Supabase database foundation and Edge Functions have been deployed.
-The seller page is protected and remains gated until official Meta credentials
-and webhook setup are completed. The first slice includes:
+The WhatsApp engineering release now includes:
+- Personal operator linking to the central Khan Digital Assistant and allowlisted merchant commands for summary, products, orders, price changes and order status transitions.
+- Meta Embedded Signup v5 UI and server-side code exchange for each shop's customer-facing WhatsApp Business number.
+- Per-shop Meta access tokens stored in Supabase Vault, WABA webhook subscriptions and private connection audit.
+- Durable product catalogue sync from the existing Khan Digital `products` table into the Commerce Catalog connected to a WABA. Product saves, price/image/availability changes and deletions enqueue sync jobs.
+- Customer-facing WhatsApp Catalog Messages and a webhook route for catalogue `order` messages. Incoming catalogue orders are revalidated and recorded using the existing `create_public_order` function.
 
-- Private, RLS-enabled WhatsApp operator, link-code, webhook-deduplication,
-  command-session, audit and connection metadata tables.
-- An authenticated seller page for creating a one-time WhatsApp link code.
-- A signed Meta webhook receiver with HMAC sender identity, duplicate-event
-  protection, rate limiting and an allowlisted command router.
-- Read commands for shop summary, recent products and recent orders.
-- Confirmation-based commands to add a product, update its price and transition an order status.
+**Not live for merchants yet:** the Meta developer app, App Secret, Embedded Signup v5 configuration, Tech Provider/business verification, App Review permissions, central Assistant number and shop WABA/catalog credentials have not been configured in this project. No real WABA or catalogue has passed an end-to-end test. See [the WhatsApp setup and launch guide](docs/WHATSAPP-STORE-MANAGER.md) for the required Meta steps and server secrets. Do not put Meta secrets or access tokens in GitHub or frontend code.
 
-The WhatsApp Assistant is **not live for merchants yet**. Meta Business Platform
-credentials, webhook subscription, business verification / app permissions and
-the central Assistant number must be configured before inbound WhatsApp messages
-can be processed. No customer-facing WhatsApp catalogue synchronization or
-Embedded Signup flow is claimed as complete in this first slice. Product stock
-quantity and subscription billing are also not yet included.
-
-Server-only Edge Function secrets required for the Assistant are:
-
-- `WHATSAPP_PHONE_NUMBER_ID`
-- `WHATSAPP_ACCESS_TOKEN`
-- `WHATSAPP_VERIFY_TOKEN`
-- `WHATSAPP_APP_SECRET`
-- `WHATSAPP_SENDER_HASH_SECRET`
-- `WHATSAPP_GRAPH_API_VERSION` (currently `v27.0`; re-check Meta docs when deploying)
-- Optional display value: `WHATSAPP_ASSISTANT_DISPLAY_NUMBER`
-
-Never place these values in GitHub files, frontend JavaScript or a chat message.
-Set them only in Supabase Edge Function secrets. The access token is not stored
-in the application tables. Do not enable a merchant-facing launch until Meta
-webhook verification, sender linking, catalogue sync, order handling and
-privacy/legal requirements have been verified end to end.
+Graph API is currently configured in the software as `v27.0`; check Meta's current versions and Embedded Signup v5 notes before each release. This system does not automatically insert shops into people's private WhatsApp Chats; shoppers must open a business profile/catalogue, use a shared store link or initiate a permitted conversation.
 
 ## Local development
 
