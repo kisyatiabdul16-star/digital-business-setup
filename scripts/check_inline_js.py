@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import re
 
-PAGES = ("index.html", "dashboard.html", "orders.html", "store.html", "about.html")
+PAGES = ("index.html", "dashboard.html", "orders.html", "store.html", "about.html", "privacy.html", "terms.html")
 SUPABASE_PAGES = {"index.html", "dashboard.html", "orders.html", "store.html"}
 SUPABASE_JS_VERSION = "2.120.0"
 
@@ -174,7 +174,7 @@ def main():
         print("\n".join(failures))
         raise SystemExit(1)
     print(
-        f"PASS: checked {len(PAGES)} HTML pages (including About), {checked_scripts} inline JavaScript blocks, "
+        f"PASS: checked {len(PAGES)} HTML pages (including public policy pages), {checked_scripts} inline JavaScript blocks, "
         "form-control names, image alt attributes, external-link protections, and duplicate IDs."
     )
 
