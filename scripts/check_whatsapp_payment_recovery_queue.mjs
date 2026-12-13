@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const initial = await readFile(new URL("../supabase/migrations/20261213185154_whatsapp_payment_recovery_queue.sql", import.meta.url), "utf8");
+const hardening = await readFile(new URL("../supabase/migrations/20261213185203_fix_whatsapp_payment_recovery_queue_greatest.sql", import.meta.url), "utf8");
+const source = initial + "\n" + hardening;
+assert.match(source, /whatsapp_payment_recovery_queue/);
+assert.match(source, /stale_payment_intent/);
+assert.match(source, /failed_payment_attempt/);
+assert.match(source, /cancelled_payment_attempt/);
+assert.match(source, /awaiting_payment_without_intent/);
+assert.match(source, /provider_status_check_required_when_credentials_available/);
+assert.match(source, /manual_review_required_never_auto_verify/);
+assert.match(source, /interval '15 minutes'/);
+assert.match(source, /LIMIT 100/);
+assert.match(source, /SECURITY DEFINER/);
+assert.match(source, /SET search_path = ''/);
+assert.match(source, /REVOKE ALL ON FUNCTION public\.whatsapp_payment_recovery_queue\(uuid\) FROM PUBLIC,anon,authenticated/);
+assert.match(source, /GRANT EXECUTE ON FUNCTION public\.whatsapp_payment_recovery_queue\(uuid\) TO service_role/);
+assert.doesNotMatch(hardening, /UPDATE public\.orders|UPDATE private\.order_payment_intents|DELETE FROM/);
+console.log("KhanWHSP payment recovery queue contract checks passed.");
