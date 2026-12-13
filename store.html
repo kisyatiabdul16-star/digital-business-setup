@@ -175,7 +175,7 @@ const customerPhoneDigits=phone.replace(/\D/g,"");
 if(phone.length<9||phone.length>20||!/^[+0-9() .-]{9,20}$/.test(phone)||customerPhoneDigits.length<8||customerPhoneDigits.length>15){msg.textContent=t("invalidPhone");document.getElementById("customerPhone").focus();return}
 const waDigits=String(shop.phone_whatsapp||"").replace(/[^0-9]/g,"");const wa=waDigits.length===10&&waDigits.startsWith("0")?"255"+waDigits.slice(1):waDigits;
 if(!wa){msg.textContent=t("missingWhatsApp");return}
-if(wa.length<8||wa.length>15||wa.startsWith("0")){msg.textContent=t("invalidWhatsApp");return}
+if(wa.length<9||wa.length>15||wa.startsWith("0")){msg.textContent=t("invalidWhatsApp");return}
 const button=document.getElementById("placeOrder");
 orderSubmitting=true;button.disabled=true;
 const waWindow=window.open("about:blank","_blank");
