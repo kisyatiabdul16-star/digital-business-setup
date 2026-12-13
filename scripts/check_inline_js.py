@@ -6,7 +6,8 @@ import subprocess
 import tempfile
 import re
 
-PAGES = ("index.html", "dashboard.html", "orders.html", "store.html")
+PAGES = ("index.html", "dashboard.html", "orders.html", "store.html", "about.html")
+SUPABASE_PAGES = {"index.html", "dashboard.html", "orders.html", "store.html"}
 SUPABASE_JS_VERSION = "2.120.0"
 
 
@@ -105,7 +106,9 @@ def main():
                 continue
             source_html = path.read_text(encoding="utf-8")
             sdk_versions = re.findall(r"""@supabase/supabase-js@([^/"']+)""", source_html)
-            if not sdk_versions or any(version != SUPABASE_JS_VERSION for version in sdk_versions):
+            if page.name in SUPABASE_PAGES and (
+                not sdk_versions or any(version != SUPABASE_JS_VERSION for version in sdk_versions)
+            ):
                 failures.append(
                     f"{page}: Supabase JS CDN must be pinned to {SUPABASE_JS_VERSION}; "
                     f"found {sdk_versions or 'no SDK reference'}"
@@ -171,7 +174,7 @@ def main():
         print("\n".join(failures))
         raise SystemExit(1)
     print(
-        f"PASS: checked {len(PAGES)} HTML pages, {checked_scripts} inline JavaScript blocks, "
+        f"PASS: checked {len(PAGES)} HTML pages (including About), {checked_scripts} inline JavaScript blocks, "
         "form-control names, image alt attributes, external-link protections, and duplicate IDs."
     )
 
