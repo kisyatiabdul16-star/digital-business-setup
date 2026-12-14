@@ -2013,6 +2013,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "BEI jina la bidhaa | bei mpya — badilisha bei",
       "THIBITISHA ODA rejea — kubali oda",
       "KAMILISHA ODA rejea — kamilisha oda",
+      "POKEA TASLIMU oda-ref | kiasi | maelezo — thibitisha taslimu ya oda ya COD iliyopokelewa",
       "GHAIRI ODA rejea — ghairi oda",
       "DENI — angalia madeni ya wateja",
       "DENI ONGEZA jina | simu | rejea | kiasi — sajili deni la oda",
@@ -2456,6 +2457,47 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "",
       "Kama taarifa ni sahihi, tuma: THIBITISHA " + confirmationCode,
       "Msimbo unaisha ndani ya dakika 5. Tuma GHAIRI " + confirmationCode + " kuacha.",
+    ].join("\n");
+  }
+
+  const cashCollectionMatch = message.match(/^POKEA\s+TASLIMU\s+([A-Z0-9_-]{3,80})\s*\|\s*([0-9]{1,12}(?:\.[0-9]{1,2})?)\s*\|\s*(.{3,500})$/i);
+  if (cashCollectionMatch) {
+    const orderReference = cashCollectionMatch[1].toUpperCase();
+    const amount = Number(cashCollectionMatch[2]);
+    const note = cashCollectionMatch[3].trim();
+    if (!Number.isFinite(amount) || amount <= 0 || (!Number.isSafeInteger(amount) && !/^\d+\.\d{1,2}$/.test(cashCollectionMatch[2]))) {
+      return "Kiasi si sahihi. Mfano: POKEA TASLIMU KM-123456 | 25000 | Pesa nimepokea kwa mkono.";
+    }
+    const requestId = await deterministicUuid(
+      "khan-whatsapp-cash-collection:" + senderHash + ":" + orderReference + ":" + amount.toFixed(2)
+    );
+    const collection = await admin.rpc("whatsapp_record_order_cash_collection", {
+      p_sender_hash: senderHash,
+      p_order_reference: orderReference,
+      p_amount: amount,
+      p_request_id: requestId,
+      p_note: note,
+    });
+    if (collection.error) {
+      const detail = collection.error.message || "";
+      if (detail.includes("Permission denied")) return "Mmiliki au meneja pekee ndiye anayeweza kuthibitisha kupokea taslimu.";
+      if (detail.includes("Order not found")) return "Sijapata oda hiyo kwenye duka lako.";
+      if (detail.includes("exactly match")) return "Kiasi lazima kilingane kabisa na jumla ya oda. Hakiki oda kabla ya kujaribu tena.";
+      if (detail.includes("not cash on delivery")) return "Oda hii haikuchagua malipo ya taslimu wakati wa kupokea.";
+      if (detail.includes("Another payment intent")) return "Oda hii tayari ina ombi jingine la malipo. Kagua hali ya malipo kwanza.";
+      if (detail.includes("not eligible")) return "Hali ya malipo ya oda hii hairuhusu kusajili taslimu.";
+      if (detail.includes("confirmed before")) return "Thibitisha oda kwanza kabla ya kurekodi taslimu.";
+      throw new Error("whatsapp_order_cash_collection_failed");
+    }
+    if (collection.data?.duplicate) return "Malipo ya taslimu ya oda " + orderReference + " tayari yalirekodiwa. Hakuna malipo mapya yaliyoongezwa.";
+    return [
+      "MALIPO YA TASLIMU YAMETHIBITISHWA ✓",
+      "Oda: " + collection.data.order_reference,
+      "Kiasi: " + money(collection.data.amount, collection.data.currency),
+      "Hali ya malipo: IMELIPWA",
+      "",
+      "Rekodi hii imethibitishwa na mmiliki/meneja baada ya kupokea fedha taslimu. Si uthibitisho wa benki au Mobile Money.",
+      "Sasa unaweza kutuma KAMILISHA ODA " + orderReference + " baada ya kukabidhi bidhaa."
     ].join("\n");
   }
 
