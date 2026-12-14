@@ -5,6 +5,7 @@ const snapshotMigration=await readFile(new URL("../supabase/migrations/202612141
 const indexMigration=await readFile(new URL("../supabase/migrations/20261214114500_whatsapp_purchase_approval_event_fk_index.sql",import.meta.url),"utf8");
 const budgetMigration=await readFile(new URL("../supabase/migrations/20261214115000_whatsapp_purchase_monthly_budget_controls.sql",import.meta.url),"utf8");
 const budgetPeriod=await readFile(new URL("../supabase/migrations/20261214115500_whatsapp_purchase_budget_approval_period.sql",import.meta.url),"utf8");
+const pendingFilter=await readFile(new URL("../supabase/migrations/20261214116000_whatsapp_purchase_approval_pending_request_filter.sql",import.meta.url),"utf8");
 const webhook=await readFile(new URL("../supabase/functions/whatsapp-webhook/index.ts",import.meta.url),"utf8");
 const docs=await readFile(new URL("../docs/WHATSAPP-PROCUREMENT-APPROVAL.md",import.meta.url),"utf8");
 for(const token of ["whatsapp_purchase_approval_policies","whatsapp_purchase_approval_events","whatsapp_request_purchase_approval","whatsapp_approve_purchase_order","whatsapp_reject_purchase_order","whatsapp_set_purchase_approval_policy","whatsapp_purchase_approval_snapshot"]) assert.ok(migration.includes(token),token);
@@ -21,6 +22,7 @@ assert.match(budgetMigration,/monthly_budget_limit/);
 assert.match(budgetMigration,/Monthly purchase budget exceeded/);
 assert.match(budgetMigration,/OVERRIDE BAJETI/);
 assert.match(budgetPeriod,/po\.approval_approved_at>=date_trunc/);
+assert.match(pendingFilter,/e\.event_type=\x27requested\x27/);
 for(const command of ["PO IDHINI","PO KUBALI","PO KATAA","MANUNUZI IDHINI","MANUNUZI SERA","MANUNUZI KIWANGO","MANUNUZI BAJETI"]) assert.ok(webhook.includes(command),command);
 assert.match(webhook,/whatsapp_request_purchase_approval/);
 assert.match(webhook,/whatsapp_approve_purchase_order/);
