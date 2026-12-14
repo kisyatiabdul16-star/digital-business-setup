@@ -1322,6 +1322,137 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     return suppliers.length ? "SUPPLIERS WA DUKA\n"+suppliers.map((s:any,i:number)=>(i+1)+". "+s.name+(s.phone?" — "+s.phone:"")).join("\n") : "Bado hujasajili supplier. Tuma: SUPPLIER ONGEZA jina | simu | maelezo";
   }
 
+
+  const branchAccessMatch=message.match(/^BRANCH\s+(RUHUSA|ONDOA)\s+([0-9+()\s-]{8,24})\s*\|\s*(.{2,100})$/i);
+  if(branchAccessMatch) {
+    if(!["owner","manager"].includes(String(operator.operator_role||"").toLowerCase())) return "Kutoa au kuondoa ruhusa ya tawi kunaruhusiwa kwa mmiliki au meneja pekee.";
+    const targetPhone=branchAccessMatch[2].replace(/\D/g,"");
+    if(!/^[0-9]{8,15}$/.test(targetPhone) || !senderHashSecret) return "Namba ya WhatsApp si sahihi. Tumia namba ya kimataifa, mfano 2557XXXXXXXX.";
+    const targetHash=await hmac(senderHashSecret,targetPhone);
+    const grant=branchAccessMatch[1].toUpperCase()==="RUHUSA";
+    const result=await admin.rpc("whatsapp_set_branch_operator_access",{
+      p_shop_id:operator.shop_id,p_target_sender_hash:targetHash,p_location_name:branchAccessMatch[3].trim(),
+      p_grant:grant,p_actor_sender_hash:senderHash,
+    });
+    if(result.error) {
+      const detail=result.error.message||"";
+      if(detail.includes("Target operator is not active")) return "Namba hiyo haijaunganishwa kama mtumishi hai wa duka hili.";
+      if(detail.includes("only for staff")) return "Ruhusa ya eneo inaweza kupewa akaunti ya staff pekee.";
+      if(detail.includes("branch or warehouse")) return "Tawi/ghala hilo halipo au halijawashwa. Angalia LOCATIONS.";
+      return "Ruhusa ya tawi haikubadilishwa. Hakiki namba na eneo.";
+    }
+    return (grant?"RUHUSA YA TAWI IMETOLEWA ✓":"RUHUSA YA TAWI IMEONDOLEWA ✓")+"\nMtumishi: "+targetPhone+"\nEneo: "+result.data.location;
+  }
+
+  const branchCreateMatch=message.match(/^OMBI\s+ANZA\s+(.{2,100}?)\s*\|\s*(.{3,500})$/i);
+  if(branchCreateMatch) {
+    const result=await admin.rpc("whatsapp_create_branch_purchase_request",{
+      p_shop_id:operator.shop_id,p_location_name:branchCreateMatch[1].trim(),
+      p_currency:String(operator.currency||currency||"TZS").toUpperCase(),
+      p_reason:branchCreateMatch[2].trim(),p_sender_hash:senderHash,
+    });
+    if(result.error) {
+      const detail=result.error.message||"";
+      if(detail.includes("not assigned")) return "Huna ruhusa ya kuanzisha ombi kwa tawi hilo. Meneja akupe ruhusa kwanza.";
+      if(detail.includes("branch or warehouse")) return "Tawi/g hala halijapatikana. Tumia LOCATIONS kuona maeneo yaliyopo.";
+      return "Ombi halikuanzishwa. Hakiki jina la tawi na sababu.";
+    }
+    return "OMBI LA TAWI LIMEANZISHWA ✓\nRejea: "+result.data.reference+"\nEneo: "+result.data.location+
+      "\nSasa ongeza bidhaa: OMBI BIDHAA "+result.data.reference+" | bidhaa | kiasi | gharama ya kipande.";
+  }
+
+  const branchItemMatch=message.match(/^OMBI\s+BIDHAA\s+([A-Z0-9-]{3,40})\s*\|\s*(.{2,160}?)\s*\|\s*([0-9]{1,10})\s*\|\s*([0-9]{1,12}(?:\.[0-9]{1,2})?)$/i);
+  if(branchItemMatch) {
+    const result=await admin.rpc("whatsapp_add_branch_purchase_request_item",{
+      p_shop_id:operator.shop_id,p_request_reference:branchItemMatch[1].toUpperCase(),
+      p_product_name:branchItemMatch[2].trim(),p_quantity:Number(branchItemMatch[3]),
+      p_estimated_unit_cost:Number(branchItemMatch[4]),p_sender_hash:senderHash,
+    });
+    if(result.error) {
+      const detail=result.error.message||"";
+      if(detail.includes("Product not found")) return "Bidhaa haipo au haipatikani kwenye katalogi ya duka.";
+      if(detail.includes("not assigned")) return "Huna ruhusa ya tawi hili.";
+      if(detail.includes("Only draft")) return "Ombi hili si draft tena; haliwezi kuhaririwa.";
+      if(detail.includes("duplicate key")) return "Bidhaa hii tayari ipo kwenye ombi. Tumia ombi jipya kwa sasa.";
+      return "Bidhaa haikuongezwa. Hakiki rejea, kiasi na gharama.";
+    }
+    return "BIDHAA IMEONGEZWA KWENYE OMBI ✓\n"+result.data.product+" × "+result.data.quantity+
+      "\nMakadirio: "+Number(result.data.estimated_total).toLocaleString("en-US")+" "+result.data.currency+
+      "\nOngeza bidhaa nyingine au tuma: OMBI TUMA "+result.data.reference;
+  }
+
+  const branchSubmitMatch=message.match(/^OMBI\s+TUMA\s+([A-Z0-9-]{3,40})$/i);
+  if(branchSubmitMatch) {
+    const result=await admin.rpc("whatsapp_submit_branch_purchase_request",{
+      p_shop_id:operator.shop_id,p_request_reference:branchSubmitMatch[1].toUpperCase(),p_sender_hash:senderHash,
+    });
+    if(result.error) return "Ombi halikutumwa. Hakikisha lina bidhaa na bado ni draft.";
+    return "OMBI LIMETUMWA KWA IDHINI ✓\nRejea: "+result.data.reference+"\nMakadirio: "+
+      Number(result.data.estimated_total).toLocaleString("en-US")+" "+result.data.currency+
+      "\nMakao makuu yatahakiki kabla ya kuunda PO.";
+  }
+
+  if(/^OMBI\s+ORODHA$/i.test(message)) {
+    const result=await admin.rpc("whatsapp_branch_purchase_request_snapshot",{p_shop_id:operator.shop_id,p_sender_hash:senderHash});
+    if(result.error) return "Orodha ya maombi haipatikani kwa sasa.";
+    const requests=Array.isArray(result.data?.requests)?result.data.requests:[];
+    const demand=Array.isArray(result.data?.aggregated_demand)?result.data.aggregated_demand:[];
+    const assignments=Array.isArray(result.data?.assignments)?result.data.assignments:[];
+    return ["MAOMBI YA MANUNUZI YA MATAWI","Yanayosubiri idhini: "+Number(result.data?.pending_count||0),
+      ...(requests.length?requests.slice(0,10).map((r:any)=>r.reference+" · "+r.location+" · "+r.status.toUpperCase()+
+        "\n"+Number(r.estimated_total).toLocaleString("en-US")+" "+r.currency+" · "+r.items.length+" bidhaa"):["Hakuna ombi lililo wazi."]),
+      ...(demand.length?["\nMAHITAJI YALIYOKUSANYWA",...demand.slice(0,10).map((d:any)=>d.product+": "+d.requested_units+
+        " vipande · "+Number(d.estimated_value).toLocaleString("en-US")+" "+d.currency+
+        "\n"+(Array.isArray(d.locations)?d.locations.map((l:any)=>l.location+" gap "+l.net_gap).join(" · "):""))]:[]),
+      ...(assignments.length?["\nRUHUSA ZA MATAWI",...assignments.slice(0,10).map((a:any)=>a.staff_name+" → "+a.location)]:[])
+    ].join("\n");
+  }
+
+  const branchApproveMatch=message.match(/^OMBI\s+IDHINISHA\s+([A-Z0-9-]{3,40})\s*\|\s*(.{3,500})$/i);
+  if(branchApproveMatch) {
+    const result=await admin.rpc("whatsapp_approve_branch_purchase_request",{
+      p_shop_id:operator.shop_id,p_request_reference:branchApproveMatch[1].toUpperCase(),
+      p_sender_hash:senderHash,p_note:branchApproveMatch[2].trim(),
+    });
+    if(result.error) {
+      const detail=result.error.message||"";
+      if(detail.includes("Requester cannot")) return "Aliyeanzisha ombi hawezi kujidhinisha mwenyewe.";
+      if(detail.includes("requires owner")) return "Ombi lililoanzishwa na meneja linahitaji idhini ya mmiliki.";
+      return "Ombi halikuidhinishwa. Hakiki ruhusa na hali ya ombi.";
+    }
+    return "OMBI LA TAWI LIMEIDHINISHWA ✓\n"+result.data.reference+"\nMakadirio: "+
+      Number(result.data.estimated_total).toLocaleString("en-US")+" "+result.data.currency+
+      "\nSasa badilisha kuwa PO: OMBI GEUZA "+result.data.reference+" | supplier.";
+  }
+
+  const branchRejectMatch=message.match(/^OMBI\s+KATAA\s+([A-Z0-9-]{3,40})\s*\|\s*(.{3,500})$/i);
+  if(branchRejectMatch) {
+    const result=await admin.rpc("whatsapp_reject_branch_purchase_request",{
+      p_shop_id:operator.shop_id,p_request_reference:branchRejectMatch[1].toUpperCase(),
+      p_sender_hash:senderHash,p_reason:branchRejectMatch[2].trim(),
+    });
+    if(result.error) return "Ombi halikukataliwa. Hakiki ruhusa, rejea na sababu.";
+    return "OMBI LA TAWI LIMEKATALIWA ✓\n"+result.data.reference+"\nSababu imehifadhiwa kwenye audit.";
+  }
+
+  const branchConvertMatch=message.match(/^OMBI\s+GEUZA\s+([A-Z0-9-]{3,40})\s*\|\s*(.{2,120})$/i);
+  if(branchConvertMatch) {
+    const result=await admin.rpc("whatsapp_convert_branch_request_to_po",{
+      p_shop_id:operator.shop_id,p_request_reference:branchConvertMatch[1].toUpperCase(),
+      p_supplier_name:branchConvertMatch[2].trim(),p_sender_hash:senderHash,
+    });
+    if(result.error) {
+      const detail=result.error.message||"";
+      if(detail.includes("Supplier not found")) return "Supplier huyo hajasajiliwa. Tumia SUPPLIERS au SUPPLIER ONGEZA.";
+      if(detail.includes("Requester cannot")) return "Aliyeanzisha ombi hawezi kuligeuza mwenyewe kuwa PO.";
+      return "Ombi halikugeuzwa kuwa PO. Hakiki idhini na supplier.";
+    }
+    return "OMBI LIMEGEUZWA KUWA PO ✓\nOmbi: "+result.data.request_reference+"\nPO: "+result.data.purchase_order_reference+
+      "\nSupplier: "+result.data.supplier+"\nMstari wa bidhaa: "+result.data.line_count+
+      "\nJumla: "+Number(result.data.estimated_total).toLocaleString("en-US")+" "+result.data.currency+
+      "\nPO status: DRAFT · IDHINI INASUBIRI\nTuma PO IDHINI "+result.data.purchase_order_reference+" | sababu ili ianze idhini ya PO.";
+  }
+
   const poCreateMatch=message.match(/^PO\s+ANZA\s+(.{2,120}?)\s*\|\s*(.{2,160}?)\s*\|\s*([0-9]{1,10})\s*\|\s*([0-9]{1,12}(?:\.[0-9]{1,2})?)$/i);
   if(poCreateMatch) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kuandaa manunuzi kunaruhusiwa kwa mmiliki au meneja pekee.";
@@ -1667,6 +1798,15 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "CLAIM FUNGA ref | ushahidi wa suluhisho lililotekelezwa — funga dai",
       "CLAIM RUDISHA ref | kiasi | maelezo — rekodi kurudisha bidhaa mbovu kwa supplier",
       "CLAIM BADILISHA ref | location | zilizofika | zilizoharibika | maelezo — pokea bidhaa za kubadilishiwa",
+      "BRANCH RUHUSA 2557XXXXXXXX | location — mpe staff ruhusa ya tawi",
+      "BRANCH ONDOA 2557XXXXXXXX | location — ondoa ruhusa ya tawi",
+      "OMBI ANZA location | sababu — anzisha ombi la bidhaa la tawi",
+      "OMBI BIDHAA ref | bidhaa | kiasi | gharama — ongeza bidhaa kwenye ombi",
+      "OMBI TUMA ref — peleka ombi makao makuu",
+      "OMBI ORODHA — maombi na mahitaji yaliyokusanywa",
+      "OMBI IDHINISHA ref | maelezo — idhinisha ombi",
+      "OMBI KATAA ref | sababu — kataa ombi",
+      "OMBI GEUZA ref | supplier — geuza ombi lililoidhinishwa kuwa PO",
       "PO ANZA supplier | bidhaa | kiasi | gharama ya kipande — tengeneza draft",
       "MANUNUZI — angalia purchase orders",
       "PO TUMA rejea — thibitisha kuwa umetuma oda kwa supplier",
