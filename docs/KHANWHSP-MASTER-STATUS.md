@@ -429,3 +429,20 @@ Schema inventory found no expense, payroll, tax-accounting, or general journal t
 
 
 - The three SQL migration source files for the finance foundation, journal-trigger correction and finance FK indexes have now also been committed to `main` under `supabase/migrations/` (versions `20261214123421`, `20261214123558`, `20261214123623`) so the applied database changes are represented in the repository.
+
+
+## 2026-12-14 — Finance workflows implemented (database/RPC layer)
+
+- Added authenticated owner-checked RPCs: `finance_record_expense`, `finance_add_employee`, `finance_create_payroll_run`, `finance_approve_payroll_run`, `finance_mark_payroll_paid`, `finance_upsert_tax_profile`, `finance_record_tax_assessment`, `finance_request_refund`, `finance_approve_refund`, and `finance_report_snapshot`.
+- Every RPC checks `auth.uid()` and verifies `public.shops.owner_id = auth.uid()` for the supplied shop. Public execute is revoked; authenticated execute is granted only to the business RPCs; anonymous execute is false. Private tables remain RLS-enabled and direct client grants remain revoked.
+- Expense recording posts a balanced debit to expense and credit to cash/bank in the same transaction and is idempotent by request UUID.
+- Payroll runs calculate gross, deductions and net from explicitly supplied values; each employee must be active and belong to the same shop. Runs progress draft → approved → paid. Marking paid requires a payment reference and posts gross payroll expense against net cash paid and deductions payable. Payroll tax/deductions are not automatically inferred.
+- Tax profiles accept shop-configured rate_percent values with effective dates. Tax assessments compute from that configured rate and post a balanced tax expense/tax payable journal entry. These are configurable calculations, not confirmation of statutory TRA compliance; the shop must enter reviewed rates and identifiers.
+- Refund requests are restricted to verified payment intents, matching currency, and remaining captured value; requests are idempotent and approval does not mark a refund as paid. Provider submission/settlement remains blocked until a verified provider refund integration confirms it.
+- Financial reporting groups figures by currency to avoid mixing TZS with other currencies.
+- Rollback-only QA exercised balanced journal posting, rejection of an unbalanced journal, immutability of posted journal lines, generated payroll net (TZS 300,000 gross less TZS 25,000 deductions = TZS 275,000), and tax liability journal balance. QA transactions were rolled back; no QA business rows persist.
+- RPC privilege check: all listed finance RPCs deny anon; business RPCs grant authenticated; the internal owner-check helper denies direct execute. A positive authenticated-owner API invocation was not simulated in this SQL-admin context, so owner workflow E2E still requires a signed-in seller session/browser test.
+- Finance modules are now implemented at database/RPC level, not yet integrated into seller dashboard or WhatsApp Manager UI.
+- Refund provider callback, actual payroll transfer provider, TRA statutory rules/configuration review, live user acceptance, and finance UI remain external/integration acceptance work.
+- Security/performance status unchanged: no load/stress benchmark; leaked-password protection remains disabled pending Auth settings action; security advisor still reports existing seller status SECURITY DEFINER warning and informational private RLS notices. No claim of production load readiness.
+- Source migrations committed to main: `20261214124257`, `20261214124340`, `20261214124441`.
