@@ -45,6 +45,7 @@ button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#64748b}
   <span class="kicker">WHATSAPP STORE MANAGER</span>
   <h1>Simamia duka lako kupitia WhatsApp</h1>
   <p class="muted">Unganisha namba yako ya WhatsApp kama mmiliki aliyeidhinishwa. Baada ya kuunganishwa, utaweza kuuliza taarifa za duka na kuanzisha mabadiliko kwa mazungumzo.</p>
+  <p class="muted">Baada ya kuunganisha namba ya biashara na kuidhinisha namba yako ya msimamizi, tuma MENYU au amri kama MUHTASARI, BIDHAA, ODA na STOCK kwenda namba ya biashara yako. Majibu yatakurudia ndani ya WhatsApp. Tovuti hii ni kwa akaunti, usajili na kuunganisha namba; usimamizi wa kila siku unafanyika WhatsApp.</p>
   <div id="status" class="status" role="status" aria-live="polite">Inakagua akaunti yako...</div>
   <section id="notReady" hidden>
     <h2>Hatua ya kuunganisha WhatsApp bado haijakamilika</h2>
@@ -166,6 +167,7 @@ const LANGUAGE_COPY={
  "WHATSAPP STORE MANAGER":"MSIMAMIZI WA DUKA WHATSAPP",
  "Simamia duka lako kupitia WhatsApp":"Manage your shop through WhatsApp",
  "Unganisha namba yako ya WhatsApp kama mmiliki aliyeidhinishwa. Baada ya kuunganishwa, utaweza kuuliza taarifa za duka na kuanzisha mabadiliko kwa mazungumzo.":"Connect your WhatsApp number as an authorised owner. Once connected, you can request shop information and initiate changes through chat.",
+ "Baada ya kuunganisha namba ya biashara na kuidhinisha namba yako ya msimamizi, tuma MENYU au amri kama MUHTASARI, BIDHAA, ODA na STOCK kwenda namba ya biashara yako. Majibu yatakurudia ndani ya WhatsApp. Tovuti hii ni kwa akaunti, usajili na kuunganisha namba; usimamizi wa kila siku unafanyika WhatsApp.":"After connecting your business number and authorising your manager number, send MENU or commands such as SUMMARY, PRODUCTS, ORDERS and STOCK to your business number. Replies will come back in WhatsApp. This website is for accounts, registration and number connection; everyday business management takes place in WhatsApp.",
  "Inakagua akaunti yako...":"Checking your account...",
  "Hatua ya kuunganisha WhatsApp bado haijakamilika":"WhatsApp connection setup is not complete yet",
  "Msimbo wa kuunganisha unaweza kutengenezwa, lakini namba rasmi ya Khan Digital Assistant na uthibitisho wa Meta lazima viwezeshwe kabla msimbo haujatumiwa kwenye WhatsApp.":"A linking code can be generated, but the official Khan Digital Assistant number and Meta verification must be enabled before the code can be used on WhatsApp.",
@@ -214,8 +216,8 @@ const LANGUAGE_COPY={
  "Unganisha Catalog ID":"Connect Catalog ID","Sawazisha bidhaa sasa":"Sync products now",
  "Pakia upya hali":"Refresh status","Tenganisha WhatsApp Business":"Disconnect WhatsApp Business",
  "Sera ya Faragha":"Privacy Policy",
- "Kwanza sanidi duka lako kwenye Dashboard.":"Set up your shop in the Dashboard first.",
- "Kwanza sanidi duka lako kwenye Dashboard.":"Set up your shop in the Dashboard first.",
+ "Kwanza sajili taarifa za msingi za duka kwenye tovuti. Baada ya hapo, uendeshaji wa kila siku utafanyika WhatsApp.":"Register your shop's basic details on the website first. Everyday business operations will then take place in WhatsApp.",
+ "Kwanza sajili taarifa za msingi za duka kwenye tovuti. Baada ya hapo, uendeshaji wa kila siku utafanyika WhatsApp.":"Register your shop's basic details on the website first. Everyday business operations will then take place in WhatsApp.",
  "Namba yako ya msimamizi imeunganishwa":"Your manager number is connected",
  "Imesanidiwa.":"Configured.",
  "Namba ya Khan Digital Assistant bado haijawezeshwa na Meta. Msimbo hautafanya kazi mpaka hatua hiyo ikamilike.":"The Khan Digital Assistant number has not yet been enabled by Meta. The code will not work until that step is complete.",
@@ -457,7 +459,7 @@ async function loadStatus(){
   if(error||!user){location.href="./login.html";return;}
   const {data:shop,error:shopError}=await db.from("shops").select("id,shop_name").eq("owner_id",user.id).maybeSingle();
   if(shopError)throw shopError;
-  if(!shop){showStatus("Kwanza sanidi duka lako kwenye Dashboard.");$("metaStatus").textContent="Kwanza sanidi duka lako kwenye Dashboard.";return;}
+  if(!shop){showStatus("Kwanza sajili taarifa za msingi za duka kwenye tovuti. Baada ya hapo, uendeshaji wa kila siku utafanyika WhatsApp.");$("metaStatus").textContent="Kwanza sajili taarifa za msingi za duka kwenye tovuti. Baada ya hapo, uendeshaji wa kila siku utafanyika WhatsApp.";return;}
   const result=await invoke("status");
   assistantReady=result.assistantReady===true;
   const state=result.status||{};
