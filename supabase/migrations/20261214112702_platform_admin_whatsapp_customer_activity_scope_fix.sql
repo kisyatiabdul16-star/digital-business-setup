@@ -92,3 +92,4 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.platform_admin_overview_snapshot() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.platform_admin_overview_snapshot() TO service_role;
+
