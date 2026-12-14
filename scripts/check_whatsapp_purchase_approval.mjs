@@ -7,7 +7,7 @@ const webhook=await readFile(new URL("../supabase/functions/whatsapp-webhook/ind
 const docs=await readFile(new URL("../docs/WHATSAPP-PROCUREMENT-APPROVAL.md",import.meta.url),"utf8");
 for(const token of ["whatsapp_purchase_approval_policies","whatsapp_purchase_approval_events","whatsapp_request_purchase_approval","whatsapp_approve_purchase_order","whatsapp_reject_purchase_order","whatsapp_set_purchase_approval_policy","whatsapp_purchase_approval_snapshot"]) assert.ok(migration.includes(token),token);
 assert.match(migration,/ENABLE ROW LEVEL SECURITY/g);
-assert.match(migration,/SET search_path TO ''/g);
+assert.match(migration,/SET search_path=''/g);
 assert.match(migration,/Requester cannot approve own purchase/);
 assert.match(migration,/Purchase exceeds manager approval limit/);
 assert.match(migration,/Owner-requested purchase requires owner approval/);
