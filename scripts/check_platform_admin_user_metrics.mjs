@@ -24,7 +24,7 @@ assert.match(api, /adminRecord\.status !== "active"/);
 assert.match(api, /adminRecord\.approved_at/);
 
 assert.match(migration, /FROM auth\.users/);
-assert.match(migration, /deleted_at IS NULL/);
+assert.match(whatsappMigration, /deleted_at IS NULL/);
 assert.match(migration, /coalesce\(is_anonymous, false\) = false/);
 assert.match(migration, /last_sign_in_at >= now\(\) - interval '30 days'/);
 assert.match(migration, /FROM private\.order_payment_intents/);
