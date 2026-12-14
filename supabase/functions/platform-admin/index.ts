@@ -45,7 +45,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return reply({ error: "Method not allowed." }, 405);
   if (req.headers.get("origin") !== ORIGIN) return reply({ error: "Origin is not allowed." }, 403);
 
-  const bearer = (req.headers.get("authorization") || "").match(/^Bearer\\s+(.+)$/i)?.[1];
+  const bearer = (req.headers.get("authorization") || "").match(/^Bearer\s+(.+)$/i)?.[1];
   if (!bearer || bearer.length < 20 || bearer.length > 10000) {
     return reply({ error: "Authentication required." }, 401);
   }
