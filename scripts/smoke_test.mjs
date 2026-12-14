@@ -70,7 +70,7 @@ try {
   assert(legalNavigation.includes("./privacy.html") && legalNavigation.includes("./terms.html"),
     "Homepage must expose privacy and terms links, including on mobile layouts.");
 
-  for (const privatePath of ["/login.html", "/dashboard.html", "/orders.html", "/whatsapp-manager.html"]) {
+  for (const privatePath of ["/login.html", "/dashboard.html", "/orders.html", "/whatsapp-manager.html", "/platform-admin.html"]) {
     const privateResponse = await page.request.get(liveUrl(privatePath));
     assert(privateResponse.ok(), privatePath + " is not publicly reachable.");
     assert(/<meta[^>]+name=["']robots["'][^>]+content=["'][^"']*noindex/i.test(await privateResponse.text()),
@@ -309,6 +309,15 @@ try {
   });
   assert.equal(orderRpcRequests.length, 0, "Checkout called the public order endpoint without a persisted retry key.");
   await storageFailurePage.close();
+
+  // Platform Admin Console must not reveal metrics or admin panels without an authenticated session.
+  await page.goto(liveUrl("/platform-admin.html"), { waitUntil: "domcontentloaded" });
+  await page.locator("#signIn").waitFor({ state: "visible", timeout: 15000 });
+  assert.equal(await page.locator("#adminPanel").isVisible(), false,
+    "Platform Admin metrics were visible without an authenticated session.");
+  assert.equal(await page.locator("#deniedPanel").isVisible(), false,
+    "Admin denial state should wait for server-side authorization.");
+  await assertAccessible(page, "Unauthenticated Platform Admin Console");
 
   // Authentication UI: verify bilingual recovery entry and password policy UX.
   await page.goto(liveUrl("/login.html"), { waitUntil: "domcontentloaded" });
