@@ -80,7 +80,7 @@ const graphVersion = Deno.env.get("META_GRAPH_API_VERSION") || Deno.env.get("WHA
 const assistantDisplayNumber = Deno.env.get("WHATSAPP_ASSISTANT_DISPLAY_NUMBER") || "";
 
 async function sendText(recipient: string, body: string): Promise<void> {
-  if (!accessToken || !assistantPhoneNumberId || !/^v[0-9]+\\.[0-9]+$/.test(graphVersion)) {
+  if (!accessToken || !assistantPhoneNumberId || !/^v[0-9]+\.[0-9]+$/.test(graphVersion)) {
     throw new Error("whatsapp_sender_not_configured");
   }
 
@@ -90,7 +90,7 @@ async function sendText(recipient: string, body: string): Promise<void> {
   let current = "";
   for (const line of body.split("\n")) {
     const pieces = line.length > 3500
-      ? line.match(/[\\s\\S]{1,3500}/g) || [line]
+      ? line.match(/[\s\S]{1,3500}/g) || [line]
       : [line];
     for (const piece of pieces) {
       const candidate = current ? current + "\n" + piece : piece;
@@ -2072,7 +2072,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     ].join("\n").slice(0, 3800);
   }
 
-  const intelligenceMatch = message.match(/^(?:INTEL|AKILI|AKILI YA BIASHARA|BUSINESS INTELLIGENCE)(?:\\s+(7|30|90))?$/i);
+  const intelligenceMatch = message.match(/^(?:INTEL|AKILI|AKILI YA BIASHARA|BUSINESS INTELLIGENCE)(?:\s+(7|30|90))?$/i);
   if (intelligenceMatch) {
     if (!["owner", "manager"].includes(String(operator.operator_role || "").toLowerCase())) {
       return "Takwimu za kina zinapatikana kwa mmiliki na meneja wa duka pekee.";
