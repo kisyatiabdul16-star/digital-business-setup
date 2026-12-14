@@ -41,11 +41,11 @@ assert.match(source, /whatsapp_record_webhook_event/);
 assert.match(source, /whatsapp_sender_rate_limits|rate_limit/);
 
 // English manager command aliases and safe response localization.
-assert.ok(source.includes("/^ADD\\\\s+PRODUCT\\\\s+/i"), "ADD PRODUCT alias must match whitespace.");
-assert.ok(source.includes("/^(?:CHANGE\\\\s+PRICE|PRICE)\\\\s+/i"), "CHANGE PRICE alias must match whitespace.");
-assert.ok(source.includes("/^CONFIRM\\\\s+ORDER\\\\s+/i"), "CONFIRM ORDER alias must match whitespace.");
-assert.ok(source.includes("/^COMPLETE\\\\s+ORDER\\\\s+/i"), "COMPLETE ORDER alias must match whitespace.");
-assert.ok(source.includes("/^CANCEL\\\\s+ORDER\\\\s+/i"), "CANCEL ORDER alias must match whitespace.");
+assert.match(source, /\/\^ADD\\s\+PRODUCT\\s\+\/i/);
+assert.match(source, /\/\^\(\?:CHANGE\\s\+PRICE\|PRICE\)\\s\+\/i/);
+assert.match(source, /\/\^CONFIRM\\s\+ORDER\\s\+\/i/);
+assert.match(source, /\/\^COMPLETE\\s\+ORDER\\s\+\/i/);
+assert.match(source, /\/\^CANCEL\\s\+ORDER\\s\+\/i);
 assert.match(source, /whole line labels\/headings/);
 assert.match(source, /line\.startsWith\(sw\)/);
 
