@@ -334,3 +334,8 @@ The following contract tests are included in the quality workflow: inventory rec
 **Acceptance still required before calling these modules production-proven:** create controlled test supplier, purchase order, receipt (including damaged quantity), claim/return/replacement, stock reservation/fulfillment and payment callback records in an isolated test shop; assert their ledger movements and final balances; then remove or roll back only the controlled test data. Do not create fake live payment confirmations or alter the historical completed-unpaid order.
 
 This audit verifies the deployed read-only reconciliation snapshots and empty test-shop baseline. It does not certify live WABA messaging, courier dispatch, supplier settlement or AzamPay payments; those remain subject to external setup and controlled end-to-end acceptance.
+
+
+### Controlled operational acceptance — inspected goods receipt
+
+A controlled database transaction was executed against the existing test shop and rolled back after assertions. The inspected goods-receipt RPC accepted a five-unit receipt (three good, two damaged), returned on-hand 5 / blocked 2 / available 3, and the inventory reconciliation snapshot reported one balance, one movement and zero anomalies inside the transaction. The transaction was rolled back; a follow-up query confirmed zero QA suppliers, zero QA purchase orders, zero shop inventory balances and zero shop inventory movements remain. This validates the inspected-receipt and stock reconciliation path without leaving test data. Supplier claim acceptance/return/replacement and payment settlement still require their own isolated acceptance tests.
