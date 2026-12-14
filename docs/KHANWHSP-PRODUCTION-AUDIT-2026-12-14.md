@@ -73,3 +73,16 @@ A source audit found that the deployed `whatsapp-catalog-sync` Edge Function had
 - This is a static/deployment verification only; a real browser-to-Meta catalogue sync still cannot be proven without a connected WABA and catalogue.
 
 No customer, order, payment, or inventory records were changed by this fix.
+
+
+## Follow-up verification — CI and runtime recheck (2026-12-14)
+
+- GitHub Actions quality run #687 (run ID `49241325840`) completed with conclusion `success`. Its single quality job completed all 52 named checks successfully, including HTML/JavaScript, merchant/customer WhatsApp flows, payments/refunds, inventory, delivery, notifications, procurement, branch transfers, webhook leases/recovery, and operational-health source checks.
+- This supersedes the earlier statement that run #687 was still in progress. The earlier reference to `whatsapp-catalog-sync` v2 is superseded by the corrective-fix section above: deployed version 3 is ACTIVE.
+- Live `pg_cron` inventory was rechecked: the only active job is `dbs-public-order-rate-limit-cleanup` at `17 * * * *`. There is no scheduled notification-worker invocation.
+- The actual private notification table is `private.whatsapp_customer_notification_outbox`; it currently has zero rows, so no live notification deliveries or retries have been exercised.
+- Live order exception recheck found exactly one completed/unpaid order: reference `KM-20261212-D163A645`, total TZS 25,000, created 2026-12-12. There are two orders total: one completed/unpaid and one cancelled/unpaid. This record must remain unchanged until its test/business provenance is confirmed; do not mark it paid or rewrite its status during audit.
+
+## Current release position
+
+The automated repository quality gate is green. The production release remains blocked by external/live acceptance prerequisites: zero WABA shop connections, zero notification outbox events and no worker schedule, no real payment events/AzamPay sandbox, and the unresolved completed/unpaid sample order. No customer, order, payment, or inventory data was modified during this recheck.
