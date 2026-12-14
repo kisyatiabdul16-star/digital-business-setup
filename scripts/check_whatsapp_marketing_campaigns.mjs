@@ -5,7 +5,7 @@ const webhook=await readFile(new URL("../supabase/functions/whatsapp-webhook/ind
 assert.match(migration,/whatsapp_marketing_consents/);
 assert.match(migration,/whatsapp_marketing_campaigns/);
 assert.match(migration,/revoked_at/);
-assert.match(migration,/REVOKE ALL ON FUNCTION public\.whatsapp_create_marketing_campaign/);
+assert.ok(migration.includes("REVOKE ALL ON FUNCTION public.whatsapp_create_marketing_campaign"));
 assert.match(webhook,/KAMPENI ANZA/);
 assert.match(webhook,/ACHA MATANGAZO/);
 assert.match(webhook,/whatsapp_set_marketing_consent/);
