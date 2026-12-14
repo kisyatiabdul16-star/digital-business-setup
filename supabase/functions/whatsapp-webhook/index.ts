@@ -1355,6 +1355,41 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     return "JIBU LA SUPPLIER LIMEREKODIWA ✓\nDai: "+result.data.reference+"\nHali: "+result.data.status.toUpperCase()+"\nSuluhisho lililopangwa: "+result.data.expected_resolution+"\n"+(accepted?"Baada ya replacement/refund/credit note kutekelezwa kweli, tumia CLAIM FUNGA "+result.data.reference+" | maelezo ya ushahidi.":"Supplier amekataa dai; hakuna refund au stock iliyobadilishwa moja kwa moja.");
   }
 
+  const claimReturnMatch=message.match(/^CLAIM\s+RUDISHA\s+(SC-[A-Z0-9]{8})\s*\|\s*([0-9]{1,10})\s*\|\s*(.{3,500})$/i);
+  if(claimReturnMatch) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kurekodi kurudisha bidhaa kwa supplier kunaruhusiwa kwa mmiliki au meneja pekee.";
+    const result=await admin.rpc("whatsapp_return_supplier_claim_goods",{
+      p_shop_id:operator.shop_id,p_claim_reference:claimReturnMatch[1].toUpperCase(),
+      p_quantity:Number(claimReturnMatch[2]),p_note:claimReturnMatch[3].trim(),
+      p_request_id:crypto.randomUUID(),p_actor_user_id:operator.user_id || null,
+    });
+    if(result.error) return "Bidhaa hazijarekodiwa kurudishwa. Hakiki dai limekubaliwa na kiasi kilichozuiwa kwenye stock.";
+    return "BIDHAA ZIMERUDISHWA KWA SUPPLIER ✓\nDai: "+result.data.reference+"\nZilizorudishwa sasa: "+result.data.quantity_returned_now+
+      "\nJumla zilizorudishwa: "+result.data.quantity_returned_total+"/"+result.data.quantity_claimed+
+      "\nOn-hand sasa: "+result.data.on_hand_after+" · Blocked sasa: "+result.data.blocked_after+
+      "\nInventory ledger imerekodi adjustment_out.";
+  }
+
+  const claimReplacementMatch=message.match(/^CLAIM\s+BADILISHA\s+(SC-[A-Z0-9]{8})\s*\|\s*(.{1,120}?)\s*\|\s*([0-9]{1,10})\s*\|\s*([0-9]{1,10})\s*\|\s*(.{3,500})$/i);
+  if(claimReplacementMatch) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kupokea bidhaa za kubadilishiwa kunaruhusiwa kwa mmiliki au meneja pekee.";
+    const received=Number(claimReplacementMatch[3]),damaged=Number(claimReplacementMatch[4]);
+    if(damaged>received) return "Bidhaa zilizoharibika haziwezi kuzidi zilizofika.";
+    const result=await admin.rpc("whatsapp_receive_supplier_claim_replacement",{
+      p_shop_id:operator.shop_id,p_claim_reference:claimReplacementMatch[1].toUpperCase(),
+      p_location_name:claimReplacementMatch[2].trim(),p_quantity:received,p_quantity_damaged:damaged,
+      p_note:claimReplacementMatch[5].trim(),p_request_id:crypto.randomUUID(),
+      p_actor_user_id:operator.user_id || null,
+    });
+    if(result.error) return "Bidhaa za kubadilishiwa hazijapokelewa. Hakiki dai limekubaliwa kwa replacement, location na kiasi kilichobaki.";
+    return "BIDHAA ZA KUBADILISHIWA ZIMEPOKELEWA ✓\nDai: "+result.data.reference+
+      "\nZilizofika: "+result.data.quantity_received_now+" · Nzuri: "+result.data.quantity_good_now+
+      " · Zenye kasoro: "+result.data.quantity_damaged_now+
+      "\nJumla nzuri zilizopokelewa: "+result.data.good_replacements_total+"/"+result.data.quantity_claimed+
+      "\nStock inayopatikana: "+result.data.available+" · Zilizozuiwa: "+result.data.blocked+
+      "\nHali ya dai: "+result.data.status.toUpperCase();
+  }
+
   const claimCloseMatch=message.match(/^CLAIM\s+FUNGA\s+(SC-[A-Z0-9]{8})\s*\|\s*(.{3,500})$/i);
   if(claimCloseMatch) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kufunga dai kunaruhusiwa kwa mmiliki au meneja pekee.";
@@ -1464,6 +1499,8 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "CLAIMS — fuatilia madai ya supplier",
       "CLAIM JIBU ref | KUBALI/KATAA | replacement/refund/credit_note/no_recovery | maelezo — rekodi jibu",
       "CLAIM FUNGA ref | ushahidi wa suluhisho lililotekelezwa — funga dai",
+      "CLAIM RUDISHA ref | kiasi | maelezo — rekodi kurudisha bidhaa mbovu kwa supplier",
+      "CLAIM BADILISHA ref | location | zilizofika | zilizoharibika | maelezo — pokea bidhaa za kubadilishiwa",
       "PO ANZA supplier | bidhaa | kiasi | gharama ya kipande — tengeneza draft",
       "MANUNUZI — angalia purchase orders",
       "PO TUMA rejea — thibitisha kuwa umetuma oda kwa supplier",
