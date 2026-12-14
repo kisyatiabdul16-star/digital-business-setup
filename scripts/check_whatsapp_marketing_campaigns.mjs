@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const migration=await readFile(new URL("../supabase/migrations/20261214140000_whatsapp_marketing_campaigns_v1.sql",import.meta.url),"utf8");
+const webhook=await readFile(new URL("../supabase/functions/whatsapp-webhook/index.ts",import.meta.url),"utf8");
+assert.match(migration,/whatsapp_marketing_consents/);
+assert.match(migration,/whatsapp_marketing_campaigns/);
+assert.match(migration,/revoked_at/);
+assert.match(migration,/REVOKE ALL ON FUNCTION public\\.whatsapp_create_marketing_campaign/);
+assert.match(webhook,/KAMPENI ANZA/);
+assert.match(webhook,/ACHA MATANGAZO/);
+assert.match(webhook,/whatsapp_set_marketing_consent/);
+assert.match(webhook,/whatsapp_create_marketing_campaign/);
+assert.match(webhook,/template iliyoidhinishwa na Meta/);
+console.log("KhanWHSP marketing consent and campaign draft checks passed.");
