@@ -1865,7 +1865,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "MUHTASARI — muhtasari wa biashara",
       "RIPOTI — takwimu za oda, malipo na madeni za siku 7 zilizopita",
       "UJUMBE — hali ya taarifa za oda kwa wateja",
-      "INTEL — bidhaa zinazouza, stock ndogo na delivery zinazochelewa",
+      "AKILI [7|30|90] — uchambuzi wa mauzo, bidhaa, stock, delivery na madeni",
       "REORDER — makadirio ya stock ya kuagiza tena",
       "SUPPLIER ONGEZA jina | simu | maelezo — sajili supplier",
       "SUPPLIERS — orodha ya suppliers",
@@ -1973,13 +1973,15 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     ].join("\n").slice(0, 3800);
   }
 
-  if (/^(INTEL|AKILI YA BIASHARA|BUSINESS INTELLIGENCE)$/i.test(message)) {
+  const intelligenceMatch = message.match(/^(?:INTEL|AKILI|AKILI YA BIASHARA|BUSINESS INTELLIGENCE)(?:\\s+(7|30|90))?$/i);
+  if (intelligenceMatch) {
     if (!["owner", "manager"].includes(String(operator.operator_role || "").toLowerCase())) {
       return "Takwimu za kina zinapatikana kwa mmiliki na meneja wa duka pekee.";
     }
+    const periodDays = Number(intelligenceMatch[1] || 7);
     const result = await admin.rpc("whatsapp_business_insights_snapshot", {
       p_shop_id: operator.shop_id,
-      p_period_days: 7,
+      p_period_days: periodDays,
     });
     if (result.error) throw new Error("whatsapp_business_insights_failed");
     const insight = result.data || {};
@@ -1989,7 +1991,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     const delayed = Array.isArray(insight.delayed_deliveries) ? insight.delayed_deliveries : [];
     const credit = Array.isArray(insight.customer_credit_outstanding_by_shop_currency) ? insight.customer_credit_outstanding_by_shop_currency : [];
     const sections = [
-      "AKILI YA BIASHARA · SIKU 7",
+      "AKILI YA BIASHARA · SIKU " + periodDays,
       ...salesRows.map((row: any) =>
         "Oda: " + row.orders_total + " | Zimekamilika: " + row.orders_completed +
         " | Zimeghairiwa: " + row.orders_cancelled +
