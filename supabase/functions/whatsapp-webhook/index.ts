@@ -459,6 +459,48 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
 
   const incomingText = message.type === "text" ? cleanText(String(message.text?.body || "")) : "";
 
+  if (/^(POINTI|POINTI ZANGU|LOYALTY|MY POINTS)$/i.test(incomingText)) {
+    const customerPhone = String(message.from || "").replace(/\\D/g, "");
+    if (!/^[0-9]{8,15}$/.test(customerPhone) || !senderHashSecret) {
+      await sendShopText(phoneNumberId, connection.token, String(message.from),
+        "Sijaweza kuthibitisha namba yako ya WhatsApp. Tafadhali jaribu tena.");
+      return;
+    }
+    const customerPhoneHash = await hmac(senderHashSecret, "customer-credit:" + customerPhone);
+    const loyalty = await admin.rpc("whatsapp_loyalty_customer_statement", {
+      p_shop_id: connection.shop_id,
+      p_customer_phone: customerPhone,
+      p_customer_phone_hash: customerPhoneHash,
+    });
+    if (loyalty.error) {
+      console.error("WhatsApp loyalty statement failed:", loyalty.error.message);
+      await sendShopText(phoneNumberId, connection.token, String(message.from),
+        "Samahani, hatujaweza kupata pointi zako kwa sasa. Jaribu tena baadaye.");
+      return;
+    }
+    const statement = loyalty.data || {};
+    const balances = Array.isArray(statement.balances) ? statement.balances : [];
+    const history = Array.isArray(statement.history) ? statement.history : [];
+    const balanceLines = balances.length
+      ? balances.map((item: any) => String(item.points) + " pointi · " + String(item.currency))
+      : ["Bado huna pointi. Pata pointi baada ya oda yako kulipwa na kuthibitishwa."];
+    const historyLines = history.slice(0, 5).map((item: any) =>
+      (Number(item.points) > 0 ? "+" : "") + String(item.points) + " pointi · " +
+      String(item.note || item.entry_type) + " (" + String(item.currency) + ")"
+    );
+    await sendShopText(phoneNumberId, connection.token, String(message.from), [
+      "POINTI ZAKO · " + String(connection.shop_name),
+      ...balanceLines,
+      "",
+      "MIAMALA YA KARIBUNI",
+      ...(historyLines.length ? historyLines : ["Hakuna miamala bado."]),
+      "",
+      "Pointi hutolewa kwa oda zilizolipwa na kuthibitishwa pekee. Pointi za sarafu tofauti huhesabiwa tofauti.",
+      "Kwa sasa matumizi ya pointi/zawadi bado hayajafunguliwa.",
+    ].join("\\n"));
+    return;
+  }
+
   if (/^(STOP|ACHA|ZIMA TAARIFA|SIMAMISHA TAARIFA)$/i.test(incomingText)) {
     const preference = await admin.rpc("whatsapp_set_customer_order_notifications", {
       p_shop_id: connection.shop_id, p_sender_hash: senderHash, p_enabled: false,
