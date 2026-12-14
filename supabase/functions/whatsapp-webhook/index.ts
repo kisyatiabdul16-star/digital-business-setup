@@ -2169,6 +2169,31 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     ).join("\n");
   }
 
+  if (/^DELIVERY\\s+RIPOTI$/i.test(message)) {
+    const result = await admin.rpc("whatsapp_manager_delivery_snapshot", { p_sender_hash: senderHash });
+    if (result.error) {
+      if ((result.error.message || "").includes("Permission denied")) return "Ripoti ya delivery inapatikana kwa mmiliki au meneja pekee.";
+      throw new Error("whatsapp_manager_delivery_snapshot_failed");
+    }
+    const r = result.data || {};
+    const exceptions = Array.isArray(r.recent_exceptions) ? r.recent_exceptions : [];
+    return [
+      "RIPOTI YA DELIVERY",
+      "Jumla ya delivery zilizoanzishwa: " + (r.total || 0),
+      "Zinaandaliwa: " + (r.preparing || 0),
+      "Tayari kuchukuliwa: " + (r.ready_for_pickup || 0),
+      "Zimekabidhiwa courier: " + (r.assigned || 0),
+      "Zinasubiri courier akubali: " + (r.awaiting_acceptance || 0),
+      "Zimechukuliwa: " + (r.picked_up || 0),
+      "Zipo njiani: " + (r.in_transit || 0),
+      "Zimefikishwa: " + (r.delivered || 0),
+      "Zimeshindwa: " + (r.failed || 0),
+      "Zimerudishwa: " + (r.returned || 0),
+      "Zilizozidi saa 24 bila hatua: " + (r.overdue || 0),
+      exceptions.length ? "\\nMATATIZO YA KARIBUNI\\n" + exceptions.map((x:any) => x.reference + " · " + x.status + (x.courier ? " · " + x.courier : "")).join("\\n") : ""
+    ].filter(Boolean).join("\\n");
+  }
+
   if (/^DELIVERY$/i.test(message)) {
     return [
       "USIMAMIZI WA DELIVERY",
