@@ -70,7 +70,7 @@ try {
   assert(legalNavigation.includes("./privacy.html") && legalNavigation.includes("./terms.html"),
     "Homepage must expose privacy and terms links, including on mobile layouts.");
 
-  for (const privatePath of ["/login.html", "/dashboard.html", "/orders.html", "/whatsapp-manager.html", "/platform-admin.html"]) {
+  for (const privatePath of ["/login.html", "/dashboard.html", "/orders.html", "/whatsapp-manager.html", "/platform-admin.html", "/finance.html"]) {
     const privateResponse = await page.request.get(liveUrl(privatePath));
     assert(privateResponse.ok(), privatePath + " is not publicly reachable.");
     assert(/<meta[^>]+name=["']robots["'][^>]+content=["'][^"']*noindex/i.test(await privateResponse.text()),
@@ -116,6 +116,20 @@ try {
     await page.goto(liveUrl(path), { waitUntil: "domcontentloaded" });
     await assertAccessible(page, path);
   }
+
+  // Finance workspace: verify private-page SEO policy, published UI structure and fail-closed auth.
+  const financeResponse = await page.request.get(liveUrl("/finance.html"));
+  assert(financeResponse.ok(), "Finance workspace page is not publicly reachable.");
+  const financeHtml = await financeResponse.text();
+  assert(/name="robots" content="noindex,follow"/i.test(financeHtml), "Finance workspace must not be indexed.");
+  for (const section of ["Matumizi", "Wafanyakazi", "Mishahara", "Kodi", "Refunds"]) {
+    assert(financeHtml.includes(section), "Finance workspace is missing the " + section + " module.");
+  }
+  assert(financeHtml.includes('finance_workspace_snapshot'), "Finance workspace is not connected to its owner-scoped snapshot RPC.");
+  await page.goto(liveUrl("/finance.html"), { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(1500);
+  assert(page.url().includes("/login.html"), "Unauthenticated finance access did not redirect to login.");
+  assert.equal(pageErrors.length, 0, "Unexpected JavaScript errors before storefront test: " + pageErrors.join(" | "));
 
   // Public storefront: verify the real Supabase-backed catalogue and cart.
   const storeResponse = await page.goto(
