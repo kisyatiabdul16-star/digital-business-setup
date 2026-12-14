@@ -21,5 +21,8 @@ assert.match(fencingSql,/send_started_at IS NULL/);
 assert.match(fencingSql,/whatsapp_mark_customer_notification_send_started/);
 assert.match(worker,/delivery_outcome_unknown/);
 assert.match(worker,/meta_transient_429/);
+assert.match(worker,/result\.data\?\.success!==true/);
+assert.match(worker,/if\(await finish\("sent"\)\) totals\.sent\+\+;/);
+assert.match(worker,/else totals\.failed\+\+;/);
 assert.doesNotMatch(worker,/console\.log\([^\n]*(customer_phone|token)/i);
 console.log("KhanWHSP notification delivery engine checks passed.");
