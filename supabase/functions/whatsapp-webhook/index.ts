@@ -1022,7 +1022,7 @@ async function sendManagerMenu(recipient: string): Promise<void> {
                 { id: "KM_CONFIRM_ORDER", title: "Thibitisha oda", description: "Kubali oda kwa kutumia rejea yake." },
                 { id: "KM_COMPLETE_ORDER", title: "Kamilisha oda", description: "Weka oda kuwa imekamilika." },
                 { id: "KM_CANCEL_ORDER", title: "Ghairi oda", description: "Ghairi oda kwa kutumia rejea yake." },
-                { id: "KM_CREDIT", title: "Huduma nyingine", description: "Orodha ya amri na vipengele vyote vya WhatsApp." },
+                { id: "KM_CHANGE_PRICE", title: "Badili bei", description: "Sasisha bei ya bidhaa kwa uthibitisho salama." },
               ],
             }],
           },
