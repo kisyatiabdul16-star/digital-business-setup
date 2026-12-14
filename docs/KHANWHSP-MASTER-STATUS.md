@@ -23,7 +23,7 @@ KhanWHSP is the WhatsApp-first business operating system within Khan Digital. Cu
 | Courier | Courier self-registration, assignment, acceptance, pickup, in-transit, delivered and failed states |
 | Staff | Owner-issued manager/staff invitation codes bound to the invited WhatsApp sender; one-time acceptance and confirmed revocation |
 | Payments | Payment intent ledger, amount/currency-bound verification, provider transaction uniqueness, idempotent callback handling, rejection of late callbacks and rejection of automatic verification for manual/COD payments |
-| WhatsApp checkout Flow | Static Flow draft, expiring sender/shop/order-bound session tokens, one-time response persistence into the exact order, COD preference and post-checkout location request; webhook v27 deployed. Sending requires a published Flow ID saved on that merchant's private WABA connection.
+| WhatsApp checkout Flow | Static Flow draft, expiring sender/shop/order-bound session tokens, one-time response persistence into the exact order, COD preference and post-checkout location request; webhook v83 deployed (14 December 2026). Sending requires a published Flow ID saved on that merchant's private WABA connection.
 | Security | Private tables with RLS and direct API grants revoked; privileged RPCs execute only as service_role; shop and sender scoping |
 | Operations | Rate limits, webhook signature verification, duplicate event handling, retry-safe catalog sync and CI contract checks |
 
@@ -292,3 +292,17 @@ Do not label KhanWHSP production-ready until a real merchant WABA is connected a
 - Supabase health advisor returned no lints. Security advisor still reports the documented leaked-password-protection warning and the existing authenticated seller status SECURITY DEFINER RPC warning; neither was changed in this pass. The private-schema RLS-without-policy informational findings remain intentional and must not be “fixed” with broad client access.
 - GitHub DBS Quality Checks run #704 passed, including HTML/JavaScript validation and the operational health snapshot contract test.
 - No active platform admin identity exists yet, so authenticated dashboard health endpoint acceptance remains pending. The database snapshot itself was read-only and did not mutate business data.
+
+
+## 2026-12-14 — KhanWHSP V1 current release checkpoint
+
+This section supersedes older version numbers and admin-console capability notes above where they conflict.
+
+- WhatsApp webhook is ACTIVE at v83. Customer and merchant Kiswahili/English preferences are stored separately and menu/response localization plus English command aliases are deployed. This is source/deployment verification only; live Meta acceptance is still blocked by the absence of an active WABA connection.
+- Platform Admin Edge Function is ACTIVE at v11. The read-only Platform Admin Console now includes aggregate account and usage metrics: registered accounts, accounts active in 30 days, merchant accounts, customers with orders, WhatsApp customer profiles, WhatsApp customers active in 30 days, total payment intents and pending payment intents.
+- Admin metrics are calculated server-side. The snapshot exposes aggregate counts only; it does not return customer names, phone numbers, order IDs or payment identifiers. The Edge Function checks the authenticated Supabase user against an active, approved private admin record and writes audit events. The snapshot RPC is granted only to service_role.
+- Live SQL verification at 14 December 2026: 1 active/approved Platform Admin record; 2 registered non-anonymous accounts; 1 account active in the last 30 days; 1 merchant account; 1 customer with orders; 1 shop, 1 active shop, 1 product and 2 orders; 0 active WhatsApp shop connections; 0 WhatsApp customer profiles/activity; 0 payment intents. Counts will change as real users and WhatsApp connections are onboarded.
+- GitHub workflows on the verified release commit completed successfully: Quality Checks #783, Pages deployment #820, Browser Smoke Tests #717 and Uptime Monitor #585.
+- The latest security advisor still reports the expected private-table RLS-without-policy informational findings, the documented authenticated seller status SECURITY DEFINER warning (its body enforces auth.uid(), shop ownership, row locking, allowed transitions and payment-gated completion), and leaked-password protection disabled. Do not misrepresent these as cleared.
+- Performance advisor currently reports informational unused-index notices; these are not grounds for dropping pre-launch indexes. Earlier unindexed-foreign-key warnings were remediated.
+- The launch checklist remains authoritative for external blockers: live Meta/WABA onboarding and approved templates, AzamPay credentials and sandbox/provider callback acceptance, SMTP/domain and CAPTCHA configuration, backup/restore evidence, real authenticated seller acceptance, load testing and legal/privacy review. The platform is a technical pilot candidate, not cleared for broad public production launch.
