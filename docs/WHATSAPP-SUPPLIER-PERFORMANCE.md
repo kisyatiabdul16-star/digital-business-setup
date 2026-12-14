@@ -19,3 +19,7 @@ The RPC is read-only and service-role-only. It does not message suppliers, modif
 
 ## Current data status
 The current test shop has no supplier records or goods receipts, so the live snapshot returns an empty supplier list. Real supplier scores will appear after merchants record purchase orders and receive goods.
+
+
+## WhatsApp command
+Owners and managers can send `SUPPLIER RIPOTI` to the connected shop's WhatsApp number. The command returns the supplier's PO count, completion/open counts, received-versus-ordered units, fill rate, and observed receipt lead-time averages. The command is deployed in webhook v37. It remains unavailable in live WhatsApp until a WABA is connected and a real merchant message is received.
