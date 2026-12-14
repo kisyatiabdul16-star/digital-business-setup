@@ -426,3 +426,6 @@ Schema inventory found no expense, payroll, tax-accounting, or general journal t
 - Rechecked grants/RLS on each of the ten finance tables: RLS enabled; `anon_any=false`; `authenticated_any=false`; `service_role` SELECT access true.
 - Finance implementation scope at this checkpoint is **database foundation only**. Expense/payroll/tax/refund workflows, journal-posting APIs, authorization/approval routes, financial reports, statutory tax configuration and provider-confirmed partial refund settlement are not yet complete. No tax rates or payroll deductions were invented. Do not mark a refund successful until a provider confirms it.
 - No concurrent load/stress test or p95 latency benchmark was run. The environment currently has too little representative traffic; production capacity remains unverified. Leaked-password protection remains a Supabase Auth dashboard setting and was not enabled by these database migrations.
+
+
+- The three SQL migration source files for the finance foundation, journal-trigger correction and finance FK indexes have now also been committed to `main` under `supabase/migrations/` (versions `20261214123421`, `20261214123558`, `20261214123623`) so the applied database changes are represented in the repository.
