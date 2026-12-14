@@ -162,7 +162,7 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 const $=id=>document.getElementById(id);
 
 const LANGUAGE_COPY={
- "Platform Admin":"Msimamizi wa Jukwaa","Rudi Dashboard":"Back to Dashboard",
+ "Msimamizi wa Jukwaa":"Platform Admin","Rudi Dashboard":"Back to Dashboard",
  "WHATSAPP STORE MANAGER":"MSIMAMIZI WA DUKA WHATSAPP",
  "Simamia duka lako kupitia WhatsApp":"Manage your shop through WhatsApp",
  "Unganisha namba yako ya WhatsApp kama mmiliki aliyeidhinishwa. Baada ya kuunganishwa, utaweza kuuliza taarifa za duka na kuanzisha mabadiliko kwa mazungumzo.":"Connect your WhatsApp number as an authorised owner. Once connected, you can request shop information and initiate changes through chat.",
@@ -292,14 +292,19 @@ const trackedText=new Set();
 const attrCopy={"Catalog ID":"Catalog ID","Chagua katalogi ya biashara":"Choose business catalogue"};
 let currentLanguage=localStorage.getItem("dbs-language")||"sw";
 if(currentLanguage!=="sw"&&currentLanguage!=="en")currentLanguage="sw";
+const ENGLISH_TO_SWAHILI=Object.fromEntries(
+ Object.entries(LANGUAGE_COPY).map(([sw,en])=>[en,sw])
+);
 function translateValue(raw){
  const trimmed=raw.trim();
- let value=LANGUAGE_COPY[trimmed]||trimmed;
- if(currentLanguage==="en"&&!LANGUAGE_COPY[trimmed]){
-   const prefixes=Object.keys(LANGUAGE_COPY).filter(k=>k.endsWith(" ")&&trimmed.startsWith(k)).sort((a,b)=>b.length-a.length);
-   if(prefixes.length)value=LANGUAGE_COPY[prefixes[0]]+trimmed.slice(prefixes[0].length);
+ const dictionary=currentLanguage==="en"?LANGUAGE_COPY:ENGLISH_TO_SWAHILI;
+ let value=dictionary[trimmed]||trimmed;
+ if(value===trimmed){
+   const prefixes=Object.keys(dictionary)
+     .filter(k=>k.endsWith(" ")&&trimmed.startsWith(k))
+     .sort((a,b)=>b.length-a.length);
+   if(prefixes.length)value=dictionary[prefixes[0]]+trimmed.slice(prefixes[0].length);
  }
- if(currentLanguage==="sw")value=trimmed;
  return raw.replace(trimmed,value);
 }
 function trackText(node){
@@ -316,7 +321,7 @@ function applyManagerLanguage(){
    for(const node of el.childNodes)if(node.nodeType===Node.TEXT_NODE&&node.nodeValue.trim())trackText(node);
    for(const attr of ["placeholder","aria-label","title"]){
      const original=el.getAttribute("data-original-"+attr);
-     if(original!==null)el.setAttribute(attr,currentLanguage==="en"?(attrCopy[original]||original):original);
+     if(original!==null)el.setAttribute(attr,translateValue(original));
      else if(el.hasAttribute(attr))el.setAttribute("data-original-"+attr,el.getAttribute(attr));
    }
  });
