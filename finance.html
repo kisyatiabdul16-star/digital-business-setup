@@ -86,6 +86,10 @@ const financeTranslations = {
 };
 const financeSwahili = Object.fromEntries(Object.entries(financeTranslations).map(([sw,en])=>[en,sw]));
 function translateFinanceText(value, lang) {
+  const statusNames = lang === "en"
+    ? {active:"Active",draft:"Draft",approved:"Approved",paid:"Paid",requested:"Requested",rejected:"Rejected",cancelled:"Cancelled"}
+    : {active:"Hai",draft:"Rasimu",approved:"Imeidhinishwa",paid:"Imelipwa",requested:"Imeombwa",rejected:"Imekataliwa",cancelled:"Imeghairiwa"};
+  if (Object.prototype.hasOwnProperty.call(statusNames,value)) return statusNames[value];
   const dict = lang === "en" ? financeTranslations : financeSwahili;
   if (Object.prototype.hasOwnProperty.call(dict,value)) return dict[value];
   for (const [from,to] of Object.entries(dict)) {
