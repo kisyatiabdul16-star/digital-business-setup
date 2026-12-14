@@ -7,12 +7,12 @@ const migration = await readFile(new URL("../supabase/migrations/20261214105918_
 
 for (const id of [
   "mRegisteredUsers", "mActiveUsers", "mMerchantUsers", "mOrderCustomers",
-  "mWhatsappCustomers", "mPaymentIntents", "mPaymentIntentsPending",
+  "mWhatsappCustomers", "mWhatsappActive", "mPaymentIntents", "mPaymentIntentsPending",
 ]) assert.ok(page.includes(id), `Admin UI is missing metric ${id}`);
 
 for (const field of [
   "registeredAccounts", "accountsActiveLast30Days", "merchantAccounts",
-  "customersWithOrders", "whatsappCustomerProfiles", "paymentIntentsTotal",
+  "customersWithOrders", "whatsappCustomerProfiles", "whatsappCustomersActiveLast30Days", "paymentIntentsTotal",
   "paymentIntentsPending",
 ]) assert.ok(api.includes(field), `Admin API is missing aggregate ${field}`);
 
