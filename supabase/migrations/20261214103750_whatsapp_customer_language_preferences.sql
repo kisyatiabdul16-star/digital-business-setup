@@ -1,115 +1,66 @@
-CREATE SCHEMA IF NOT EXISTS private;
 
-CREATE TABLE IF NOT EXISTS private.whatsapp_customer_language_preferences (
-  phone_number_id text NOT NULL CHECK (phone_number_id ~ '^[0-9]{5,30}$'),
-  sender_hash text NOT NULL CHECK (sender_hash ~ '^[0-9a-f]{64}$'),
-  language text NOT NULL DEFAULT 'sw' CHECK (language IN ('sw','en')),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (phone_number_id, sender_hash)
+create table private.whatsapp_customer_language_preferences (
+  phone_number_id text not null,
+  sender_hash text not null,
+  language text not null default 'sw' check (language in ('sw','en')),
+  updated_at timestamptz not null default now(),
+  primary key (phone_number_id, sender_hash),
+  constraint whatsapp_customer_language_phone_check check (phone_number_id ~ '^[0-9]{5,30}$'),
+  constraint whatsapp_customer_language_hash_check check (sender_hash ~ '^[0-9a-f]{64}$')
 );
 
-CREATE TABLE IF NOT EXISTS private.whatsapp_manager_language_preferences (
-  phone_number_id text NOT NULL CHECK (phone_number_id ~ '^[0-9]{5,30}$'),
-  sender_hash text NOT NULL CHECK (sender_hash ~ '^[0-9a-f]{64}$'),
-  language text NOT NULL DEFAULT 'sw' CHECK (language IN ('sw','en')),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (phone_number_id, sender_hash)
-);
+alter table private.whatsapp_customer_language_preferences enable row level security;
+revoke all on private.whatsapp_customer_language_preferences from public, anon, authenticated;
+grant select, insert, update on private.whatsapp_customer_language_preferences to service_role;
+grant usage on schema private to service_role;
 
-ALTER TABLE private.whatsapp_customer_language_preferences ENABLE ROW LEVEL SECURITY;
-ALTER TABLE private.whatsapp_manager_language_preferences ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON TABLE private.whatsapp_customer_language_preferences FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON TABLE private.whatsapp_manager_language_preferences FROM PUBLIC, anon, authenticated;
-GRANT SELECT, INSERT, UPDATE ON TABLE private.whatsapp_customer_language_preferences TO service_role;
-GRANT SELECT, INSERT, UPDATE ON TABLE private.whatsapp_manager_language_preferences TO service_role;
+create or replace function private.whatsapp_set_customer_language(
+  p_phone_number_id text,
+  p_sender_hash text,
+  p_language text
+) returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if p_phone_number_id is null or p_phone_number_id !~ '^[0-9]{5,30}$'
+     or p_sender_hash is null or p_sender_hash !~ '^[0-9a-f]{64}$'
+     or p_language not in ('sw','en') then
+    raise exception 'Invalid WhatsApp language preference input';
+  end if;
 
-CREATE OR REPLACE FUNCTION private.whatsapp_set_customer_language(
-  p_phone_number_id text, p_sender_hash text, p_language text
-)
-RETURNS boolean
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $function$
-BEGIN
-  IF p_phone_number_id IS NULL OR p_phone_number_id !~ '^[0-9]{5,30}$'
-     OR p_sender_hash IS NULL OR p_sender_hash !~ '^[0-9a-f]{64}$'
-     OR p_language NOT IN ('sw','en') THEN
-    RAISE EXCEPTION 'Invalid WhatsApp language preference input';
-  END IF;
-  INSERT INTO private.whatsapp_customer_language_preferences
+  insert into private.whatsapp_customer_language_preferences
     (phone_number_id, sender_hash, language, updated_at)
-  VALUES (p_phone_number_id, p_sender_hash, p_language, now())
-  ON CONFLICT (phone_number_id, sender_hash)
-  DO UPDATE SET language = excluded.language, updated_at = now();
-  RETURN true;
-END;
-$function$;
+  values
+    (p_phone_number_id, p_sender_hash, p_language, now())
+  on conflict (phone_number_id, sender_hash)
+  do update set language = excluded.language, updated_at = now();
 
-CREATE OR REPLACE FUNCTION private.whatsapp_get_customer_language(
-  p_phone_number_id text, p_sender_hash text
-)
-RETURNS text
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = ''
-AS $function$
-  SELECT coalesce(
-    (SELECT pref.language
-     FROM private.whatsapp_customer_language_preferences pref
-     WHERE pref.phone_number_id = p_phone_number_id
-       AND pref.sender_hash = p_sender_hash),
+  return true;
+end;
+$$;
+
+create or replace function private.whatsapp_get_customer_language(
+  p_phone_number_id text,
+  p_sender_hash text
+) returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(
+    (select pref.language
+     from private.whatsapp_customer_language_preferences pref
+     where pref.phone_number_id = p_phone_number_id
+       and pref.sender_hash = p_sender_hash),
     'sw'
   );
-$function$;
+$$;
 
-CREATE OR REPLACE FUNCTION private.whatsapp_set_manager_language(
-  p_phone_number_id text, p_sender_hash text, p_language text
-)
-RETURNS boolean
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $function$
-BEGIN
-  IF p_phone_number_id IS NULL OR p_phone_number_id !~ '^[0-9]{5,30}$'
-     OR p_sender_hash IS NULL OR p_sender_hash !~ '^[0-9a-f]{64}$'
-     OR p_language NOT IN ('sw','en') THEN
-    RAISE EXCEPTION 'invalid_manager_language_input';
-  END IF;
-  INSERT INTO private.whatsapp_manager_language_preferences
-    (phone_number_id, sender_hash, language, updated_at)
-  VALUES (p_phone_number_id, p_sender_hash, p_language, now())
-  ON CONFLICT (phone_number_id, sender_hash)
-  DO UPDATE SET language = excluded.language, updated_at = now();
-  RETURN true;
-END;
-$function$;
+revoke all on function private.whatsapp_set_customer_language(text,text,text) from public, anon, authenticated;
+revoke all on function private.whatsapp_get_customer_language(text,text) from public, anon, authenticated;
+grant execute on function private.whatsapp_set_customer_language(text,text,text) to service_role;
+grant execute on function private.whatsapp_get_customer_language(text,text) to service_role;
 
-CREATE OR REPLACE FUNCTION private.whatsapp_get_manager_language(
-  p_phone_number_id text, p_sender_hash text
-)
-RETURNS text
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = ''
-AS $function$
-  SELECT coalesce(
-    (SELECT language
-     FROM private.whatsapp_manager_language_preferences
-     WHERE phone_number_id = p_phone_number_id
-       AND sender_hash = p_sender_hash),
-    'sw'
-  );
-$function$;
-
-REVOKE ALL ON FUNCTION private.whatsapp_set_customer_language(text,text,text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION private.whatsapp_get_customer_language(text,text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION private.whatsapp_set_manager_language(text,text,text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION private.whatsapp_get_manager_language(text,text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION private.whatsapp_set_customer_language(text,text,text) TO service_role;
-GRANT EXECUTE ON FUNCTION private.whatsapp_get_customer_language(text,text) TO service_role;
-GRANT EXECUTE ON FUNCTION private.whatsapp_set_manager_language(text,text,text) TO service_role;
-GRANT EXECUTE ON FUNCTION private.whatsapp_get_manager_language(text,text) TO service_role;
