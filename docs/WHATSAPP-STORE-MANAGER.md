@@ -446,3 +446,8 @@ See [Procurement Planning & Approval](WHATSAPP-PROCUREMENT-APPROVAL.md) for the 
 Default manager limit is zero (owner approval required). Managers cannot approve their own requests. `PO TUMA` is blocked by the database until the PO is approved.
 
 - `MANUNUZI BAJETI | TZS | kiasi/-` — set or remove the monthly procurement budget (owner only). Exceeding the budget requires an explicit owner `OVERRIDE BAJETI` approval note and is audited.
+
+
+## Branch procurement
+
+See [Branch Procurement](WHATSAPP-BRANCH-PROCUREMENT.md) for branch-scoped staff access, requisitions, approval, aggregated demand and destination-specific purchase orders.
