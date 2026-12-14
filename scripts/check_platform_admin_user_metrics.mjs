@@ -31,5 +31,5 @@ assert.match(migration, /REVOKE ALL ON FUNCTION public\.platform_admin_overview_
 assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.platform_admin_overview_snapshot\(\) TO service_role/);
 
 assert.match(page, /noindex,nofollow/);
-assert.match(page, /Hakuna namba au majina binafsi yanayoonyeshwa/);
+assert.match(page, /hakuna namba au majina binafsi yanayoonyeshwa/i);
 console.log("Platform admin user and payment aggregate metrics checks passed.");
