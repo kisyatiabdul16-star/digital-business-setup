@@ -874,7 +874,7 @@ async function sendManagerMenu(recipient: string): Promise<void> {
                 { id: "KM_CONFIRM_ORDER", title: "Thibitisha oda", description: "Kubali oda kwa kutumia rejea yake." },
                 { id: "KM_COMPLETE_ORDER", title: "Kamilisha oda", description: "Weka oda kuwa imekamilika." },
                 { id: "KM_CANCEL_ORDER", title: "Ghairi oda", description: "Ghairi oda kwa kutumia rejea yake." },
-                { id: "KM_CREDIT", title: "Deni & malipo", description: "Angalia madeni na sajili malipo ya taslimu." },
+                { id: "KM_MORE", title: "Huduma nyingine", description: "Orodha ya amri na vipengele vyote vya WhatsApp." },
               ],
             }],
           },
@@ -2619,7 +2619,8 @@ Deno.serve(async (req: Request) => {
           KM_SUMMARY:"MUHTASARI",
           KM_PRODUCTS:"BIDHAA",
           KM_ORDERS:"ODA",
-          KM_STOCK:"STOCK"
+          KM_STOCK:"STOCK",
+          KM_MORE:"MENYU"
         };
         if(limit.data!==true){
           await sendText(sender,"Umetuma ujumbe mwingi kwa muda mfupi. Tafadhali subiri dakika chache kisha ujaribu tena.");
