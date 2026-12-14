@@ -1428,15 +1428,22 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     if(result.error) return "Uhamisho haujatolewa: "+(result.error.message||"hakiki ruhusa na stock.").slice(0,250);
     return "STOCK IMETOKA GHALA LA CHANZO\nRejea: "+result.data.reference+"\nHali: DISPATCHED\nTawi lengwa lithibitishe kwa UGAVI POKEA "+result.data.reference;
   }
-  const transferReceiveMatch=message.match(/^UGAVI\s+POKEA\s+(TR-[A-Z0-9]{8,12})(?:\s*\|\s*(.{0,500}))?$/i);
+  const transferReceiveMatch=message.match(/^UGAVI\\s+POKEA\\s+(TR-[A-Z0-9]{8,12})\\s*\\|\\s*([0-9]{1,10})\\s*\\|\\s*([0-9]{1,10})\\s*\\|\\s*([0-9]{1,10})(?:\\s*\\|\\s*(.{0,500}))?$/i);
   if(transferReceiveMatch) {
+    const good=Number(transferReceiveMatch[2]),damaged=Number(transferReceiveMatch[3]),lost=Number(transferReceiveMatch[4]);
+    if(good+damaged+lost<=0) return "Lazima uweke angalau kiasi kimoja. Mfano: UGAVI POKEA TR-REF | 8 | 1 | 1 | maelezo";
     const result=await admin.rpc("whatsapp_receive_stock_transfer",{
       p_shop_id:operator.shop_id,p_transfer_reference:transferReceiveMatch[1].toUpperCase(),
-      p_sender_hash:senderHash,p_request_id:crypto.randomUUID(),p_note:(transferReceiveMatch[2]||"").trim()||null,
+      p_sender_hash:senderHash,p_request_id:crypto.randomUUID(),p_good_units:good,
+      p_damaged_units:damaged,p_lost_units:lost,p_note:(transferReceiveMatch[5]||"").trim()||null,
     });
-    if(result.error) return "Upokeaji haujakamilika: "+(result.error.message||"hakiki ruhusa na hali ya uhamisho.").slice(0,250);
-    return "UPokeaji WA STOCK UMETHIBITISHWA\nRejea: "+result.data.reference+"\nBidhaa: "+result.data.product+
-      " · "+result.data.quantity+"\nHali: RECEIVED";
+    if(result.error) return "Upokeaji haujakamilika: "+(result.error.message||"hakiki kiasi kilichobaki, ruhusa na hali ya uhamisho.").slice(0,250);
+    return ["UPokeaji WA UGAVI UMEREKODIWA ✓","Rejea: "+result.data.reference,"Bidhaa: "+result.data.product,
+      "Nzuri sasa: "+result.data.good_units_now+" · Jumla nzuri: "+result.data.good_units_total,
+      "Zilizoharibika sasa: "+result.data.damaged_units_now+" · Jumla: "+result.data.damaged_units_total,
+      "Zilizopotea sasa: "+result.data.lost_units_now+" · Jumla: "+result.data.lost_units_total,
+      "Bado safarini: "+result.data.remaining_in_transit,"Hali: "+result.data.status.toUpperCase(),
+      "Nzuri zimeingia stock; zilizoharibika zimezuiwa; zilizopotea hazijaongezwa stock."].join("\\n");
   }
 
   if(/^OMBI\s+UGAVI$/i.test(message)) {
@@ -1859,7 +1866,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "OMBI UGAVI — mapendekezo ya kuhamisha stock ya ziada kati ya matawi kabla ya kununua",
       "UGAVI ANZA chanzo | lengwa | bidhaa | kiasi | sababu — tengeneza uhamisho wa stock",
       "UGAVI TUMA TR-REF — toa stock kutoka ghala la chanzo",
-      "UGAVI POKEA TR-REF | maelezo — thibitisha kupokea stock kwenye tawi lengwa",
+      "UGAVI POKEA TR-REF | nzuri | mbovu | zimepotea | maelezo — pokea mzigo kwa awamu",
       "OMBI IDHINISHA ref | maelezo — idhinisha ombi",
       "OMBI KATAA ref | sababu — kataa ombi",
       "OMBI GEUZA ref | supplier — geuza ombi lililoidhinishwa kuwa PO",
