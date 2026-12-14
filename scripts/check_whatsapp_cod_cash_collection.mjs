@@ -24,7 +24,7 @@ assert.match(migration, /whatsapp_manager_confirm_order_status[\s\S]*payment_not
 assert.match(webhook, /POKEA TASLIMU oda-ref \| kiasi \| maelezo/);
 assert.match(webhook, /whatsapp_record_order_cash_collection/);
 assert.match(webhook, /khan-whatsapp-cash-collection:/);
-assert.match(webhook, /already yalirekodiwa/);
+assert.match(webhook, /tayari yalirekodiwa/);
 assert.match(webhook, /Si uthibitisho wa benki au Mobile Money/);
 
 console.log("KhanWHSP COD cash collection and payment-gated completion contract checks passed.");
