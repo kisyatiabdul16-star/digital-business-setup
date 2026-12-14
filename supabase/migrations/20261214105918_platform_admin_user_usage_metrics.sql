@@ -17,15 +17,10 @@ AS $function$
     'orders_marked_paid', (
       SELECT count(*) FROM public.orders WHERE payment_status = 'paid'
     ),
-    'registered_accounts', (
-      SELECT count(*) FROM auth.users
-      WHERE deleted_at IS NULL AND coalesce(is_anonymous, false) = false
-    ),
+    'registered_accounts', (SELECT count(*) FROM auth.users),
     'accounts_active_last_30_days', (
       SELECT count(*) FROM auth.users
-      WHERE deleted_at IS NULL
-        AND coalesce(is_anonymous, false) = false
-        AND last_sign_in_at >= now() - interval '30 days'
+      WHERE last_sign_in_at >= now() - interval '30 days'
     ),
     'merchant_accounts', (
       SELECT count(DISTINCT owner_id) FROM public.shops WHERE owner_id IS NOT NULL
@@ -46,13 +41,6 @@ AS $function$
         SELECT customer_phone_hash AS sender_hash FROM private.whatsapp_customer_credit_accounts
       ) AS customer_identities
       WHERE sender_hash IS NOT NULL AND sender_hash <> ''
-    ),
-    'payment_intents_total', (
-      SELECT count(*) FROM private.order_payment_intents
-    ),
-    'payment_intents_pending', (
-      SELECT count(*) FROM private.order_payment_intents
-      WHERE status IN ('pending', 'processing')
     ),
     'generated_at', now(),
     'window_days', 30
