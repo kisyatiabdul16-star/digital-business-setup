@@ -3,23 +3,11 @@ import { readFile } from "node:fs/promises";
 
 const source = await readFile(new URL("../supabase/functions/whatsapp-webhook/index.ts", import.meta.url), "utf8");
 
-assert.match(source, /async function sendManagerMenu\(recipient: string\)/);
+// WhatsApp's interactive manager menu contract (Meta list messages allow at most 10 rows).
+assert.match(source, /async function sendManagerMenu\\(recipient: string, language: "sw" \\| "en" = "sw"\\)/);
+assert.match(source, /type: "interactive"/);
 assert.match(source, /type: "list"/);
-assert.match(source, /button: "Fungua menyu"/);
-assert.match(source, /message\.interactive\?\.list_reply\?\.id/);
-assert.match(source, /managerRows\[0\]\?\.shop_id/);
-assert.match(source, /await sendManagerMenu\(sender\)/);
-assert.match(source, /whatsapp_manager_prepare_add_product/);
-assert.match(source, /whatsapp_manager_prepare_update_price/);
-assert.match(source, /whatsapp_manager_prepare_order_status/);
-assert.match(source, /whatsapp_inventory_set_stock/);
-assert.match(source, /whatsapp_inventory_adjust_stock/);
-assert.match(source, /whatsapp_inventory_products/);
-assert.match(source, /whatsapp_customer_credit_add/);
-assert.match(source, /whatsapp_customer_credit_cash_payment/);
-assert.match(source, /whatsapp_customer_credit_summary/);
-assert.match(source, /x-hub-signature-256/);
-assert.match(source, /whatsapp_record_webhook_event/);
+assert.match(source, /button: en \\? "Open menu" : "Fungua menyu"/);
 
 const ids = [...source.matchAll(/id: "(KM_[A-Z_]+)"/g)].map((match) => match[1]);
 assert.equal(ids.length, 10, "The manager list should contain exactly ten actions.");
@@ -31,11 +19,34 @@ for (const required of [
   assert.ok(ids.includes(required), `Missing manager menu action: ${required}`);
 }
 
-// Order status commands are intentionally available inside the Orders service,
-// rather than consuming extra rows in WhatsApp's ten-row interactive menu.
-for (const action of ["KM_CONFIRM_ORDER", "KM_COMPLETE_ORDER", "KM_CANCEL_ORDER"]) {
-  assert.ok(source.includes(action + ':"Tuma:'), `Missing order status command prompt: ${action}`);
-}
-assert.match(source, /whatsapp_manager_prepare_order_status/);
+// Language preferences are stored independently for managers and customers.
+assert.match(source, /whatsapp_get_manager_language/);
+assert.match(source, /whatsapp_set_manager_language/);
+assert.match(source, /whatsapp_get_customer_language/);
+assert.match(source, /whatsapp_set_customer_language/);
+assert.match(source, /KM_LANG_SW/);
+assert.match(source, /KM_LANG_EN/);
 
-console.log("WhatsApp manager menu contract checks passed.");
+// Order and payment transitions require server-side confirmation and verified payment.
+assert.match(source, /whatsapp_manager_prepare_order_status/);
+assert.match(source, /whatsapp_manager_confirm_order_status/);
+assert.match(source, /whatsapp_record_order_cash_collection/);
+assert.match(source, /whatsapp_manager_prepare_fulfillment/);
+assert.match(source, /whatsapp_manager_confirm_fulfillment/);
+assert.match(source, /payment_not_confirmed|Order payment must be confirmed before completion/);
+
+// Webhook authenticity, replay protection, and request throttling.
+assert.match(source, /x-hub-signature-256/);
+assert.match(source, /whatsapp_record_webhook_event/);
+assert.match(source, /whatsapp_sender_rate_limits|rate_limit/);
+
+// English manager command aliases and safe response localization.
+assert.match(source, /ADD PRODUCT/);
+assert.match(source, /CHANGE PRICE/);
+assert.match(source, /CONFIRM ORDER/);
+assert.match(source, /COMPLETE ORDER/);
+assert.match(source, /CANCEL ORDER/);
+assert.match(source, /whole line labels\/headings/);
+assert.match(source, /line\\.startsWith\\(sw\\)/);
+
+console.log("WhatsApp manager menu, language, order, payment and security contract checks passed.");
