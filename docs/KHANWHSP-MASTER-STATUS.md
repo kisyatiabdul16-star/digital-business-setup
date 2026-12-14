@@ -1,6 +1,6 @@
 # KhanWHSP — Master implementation status
 
-Last reviewed: 13 December 2026.
+Last reviewed: 14 December 2026.
 
 This document distinguishes implemented code, database verification, live WhatsApp acceptance and external provider dependencies. "Implemented" does not mean a production WABA or payment provider has passed live testing.
 
@@ -268,3 +268,14 @@ Do not label KhanWHSP production-ready until a real merchant WABA is connected a
 - SQL validation snapshot at implementation time: 1 shop (1 active), 1 product, 2 orders (both within 30 days), 0 orders marked paid, 0 payment intents. These are live database counts at that time, not production performance claims.
 - Admin account remains unprovisioned; dashboard metrics remain inaccessible to non-admin users. Write actions remain disabled.
 - CI run #696 completed successfully for the prior admin-auth checkpoint. The latest overview/UI changes require their own successful CI run before being marked CI-verified.
+
+
+## 2026-12-14 — Platform audit history and CI verification
+
+- Added the read-only `audit` action to the `platform-admin` Edge Function and deployed ACTIVE v4.
+- The endpoint returns at most the 25 newest audit events, limited to action, actor role, outcome, source, target type and timestamp. It does not return actor user IDs, target IDs, request IDs or metadata.
+- Added SELECT on `private.platform_admin_audit` to `service_role` only. Live grants verification confirms `service_role` has INSERT and SELECT; `anon` and `authenticated` have no direct grants.
+- Updated `platform-admin.html` to render audit events using DOM text nodes (not HTML injection) after the server authorizes the session. Audit history failure does not expose private data or disable the aggregate overview.
+- Audit table remains append-only; no mutation or admin write actions were enabled.
+- GitHub DBS Quality Checks run #699 passed for the overview checkpoint. Run #701 passed for the audit-history UI commit `3444a3c5c4d94d639094fa82119a4d056f22563b`.
+- No active platform admin has been provisioned, so authorized live dashboard and audit-feed acceptance remains pending. The code, deployment, least-privilege grants and CI are verified; live authorized-user acceptance is not.
