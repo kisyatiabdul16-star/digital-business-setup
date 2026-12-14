@@ -84,13 +84,13 @@ async function checkAccess(){
    if(/403|not authorized|not an active|forbidden/i.test(message)){status("Akaunti imeingia lakini haijaidhinishwa kuwa msimamizi.");$("deniedPanel").hidden=false;return;}
    throw new Error(message);
   }
-  if(!data||data.ok!==true||!data.admin){status("Seva haikurudisha uthibitisho halali wa msimamizi.");$("deniedPanel").hidden=false;return;}
+  if(!data||data.authorized!==true||!data.admin){status("Seva haikurudisha uthibitisho halali wa msimamizi.");$("deniedPanel").hidden=false;return;}
   $("role").textContent=String(data.admin.role||"—").replaceAll("_"," ");
   $("approval").textContent=data.admin.approvedAt?"Imeidhinishwa":"Haijathibitishwa";
-  $("label").textContent=data.admin.displayLabel||"Msimamizi";
-  const caps=data.capabilities||{};
-  $("capabilities").textContent=Object.keys(caps).length
-   ?Object.entries(caps).map(([key,value])=>key.replaceAll("_"," ")+": "+(value===true?"Ruhusa ipo":value===false?"Haijawezeshwa":String(value))).join(" · ")
+  $("label").textContent=data.admin.label||"Msimamizi";
+  const caps=Array.isArray(data.capabilities)?data.capabilities:[];
+  $("capabilities").textContent=caps.length
+   ?caps.map(key=>String(key).replaceAll("_"," ")).join(" · ")
    :"Hakuna uwezo wa ziada ulioamilishwa.";
   $("adminPanel").hidden=false;
   status("Uthibitisho wa seva umefanikiwa. Console iko kwenye hali ya kusoma tu.");
