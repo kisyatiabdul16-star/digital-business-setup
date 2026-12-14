@@ -4,19 +4,65 @@ import { readFile } from "node:fs/promises";
 const source = await readFile(new URL("../supabase/functions/whatsapp-webhook/index.ts", import.meta.url), "utf8");
 const has = (fragment, message = fragment) => assert.ok(source.includes(fragment), `Missing WhatsApp contract: ${message}`);
 
-// WhatsApp's interactive manager menu contract (Meta list messages allow at most 10 rows).
-has('async function sendManagerMenu(recipient: string, language: "sw" | "en" = "sw")');
-has('type: "interactive"');
-has('type: "list"');
-has('button: en ? "Open menu" : "Fungua menyu"');
+function functionBlock(startMarker, endMarker) {
+  const start = source.indexOf(startMarker);
+  assert.ok(start >= 0, `Missing function: ${startMarker}`);
+  const end = source.indexOf(endMarker, start + startMarker.length);
+  assert.ok(end > start, `Could not find end marker for: ${startMarker}`);
+  return source.slice(start, end);
+}
 
-const ids = [...source.matchAll(/id: "(KM_[A-Z_]+)"/g)].map((match) => match[1]);
-assert.equal(ids.length, 10, "The manager list should contain exactly ten actions.");
-assert.equal(new Set(ids).size, ids.length, "Manager menu row IDs must be unique.");
-for (const required of [
+function assertBilingualTenRowMenu(block, requiredIds, label) {
+  const ids = [...block.matchAll(/id: "(KM_[A-Z_]+)"/g)].map(match => match[1]);
+  const uniqueIds = [...new Set(ids)];
+  assert.equal(uniqueIds.length, 10, `${label} must contain exactly ten unique actions.`);
+  assert.equal(ids.length, 20, `${label} must define the same ten action IDs in both languages.`);
+  for (const required of requiredIds) {
+    assert.ok(uniqueIds.includes(required), `${label} is missing action: ${required}`);
+  }
+}
+
+const mainMenu = functionBlock(
+  "async function sendShopManagerMenu(",
+  "async function sendShopManagerMoreMenu("
+);
+const moreMenu = functionBlock(
+  "async function sendShopManagerMoreMenu(",
+  "async function sendShopCheckoutFlow("
+);
+
+// WhatsApp interactive list messages have a maximum of ten rows per list.
+for (const item of [
+  'type: "interactive"',
+  'type: "list"',
+  'button: en ? "Open menu" : "Fungua menyu"',
+]) has(item);
+
+assertBilingualTenRowMenu(mainMenu, [
   "KM_SUMMARY", "KM_PRODUCTS", "KM_ORDERS", "KM_STOCK", "KM_ADD_PRODUCT",
   "KM_CHANGE_PRICE", "KM_DELIVERY", "KM_STAFF", "KM_PURCHASES", "KM_MORE",
-]) assert.ok(ids.includes(required), `Missing manager menu action: ${required}`);
+], "Main manager menu");
+
+assertBilingualTenRowMenu(moreMenu, [
+  "KM_CATEGORIES", "KM_REORDER", "KM_DEBTS", "KM_REPORTS", "KM_INTELLIGENCE",
+  "KM_SUPPLIERS", "KM_CLAIMS", "KM_TRANSFERS", "KM_CAMPAIGNS", "KM_PROFILE",
+], "Advanced manager menu");
+
+// Every advanced menu action must route to a real canonical command.
+for (const item of [
+  'KM_CATEGORIES: "MAKUNDI"',
+  'KM_REORDER: "REORDER"',
+  'KM_DEBTS: "DENI"',
+  'KM_REPORTS: "RIPOTI"',
+  'KM_INTELLIGENCE: "INTEL"',
+  'KM_SUPPLIERS: "SUPPLIERS"',
+  'KM_CLAIMS: "CLAIMS"',
+  'KM_TRANSFERS: "OMBI UGAVI"',
+  'KM_CAMPAIGNS: "KAMPENI"',
+  'KM_PROFILE: "DUKA"',
+]) has(item, `advanced menu route ${item}`);
+has('selectedId === "KM_MORE"');
+has("connectedManagerPrompts[selectedId]");
 
 // Language preferences are stored independently for managers and customers.
 for (const item of [
@@ -32,6 +78,11 @@ for (const item of [
   "whatsapp_manager_confirm_fulfillment",
 ]) has(item);
 
+// Tenant isolation and business-number token binding.
+has("String(connectedNumberManager.shop_id) === String(connection.shop_id)");
+has("connection.token");
+has("whatsapp_manager_context");
+
 // Webhook authenticity, replay protection, and request throttling.
 for (const item of [
   "x-hub-signature-256", "whatsapp_record_webhook_event", "whatsapp_consume_sender_limit",
@@ -39,15 +90,15 @@ for (const item of [
 
 // English manager command prefixes must match real whitespace, not a literal backslash.
 for (const item of [
-  "/^ADD\\s+PRODUCT\\s+/i",
-  "/^(?:CHANGE\\s+PRICE|PRICE)\\s+/i",
-  "/^CONFIRM\\s+ORDER\\s+/i",
-  "/^COMPLETE\\s+ORDER\\s+/i",
-  "/^CANCEL\\s+ORDER\\s+/i",
+  "/^ADD\\\\s+PRODUCT\\\\s+/i",
+  "/^(?:CHANGE\\\\s+PRICE|PRICE)\\\\s+/i",
+  "/^CONFIRM\\\\s+ORDER\\\\s+/i",
+  "/^COMPLETE\\\\s+ORDER\\\\s+/i",
+  "/^CANCEL\\\\s+ORDER\\\\s+/i",
 ]) has(item, `working English command prefix ${item}`);
 
 // English localization must not rewrite merchant-entered product/shop names.
 has("whole line labels/headings");
 has("line.startsWith(sw)");
 
-console.log("WhatsApp manager menu, language, order, payment and security contract checks passed.");
+console.log("WhatsApp manager menus, routing, language, order, payment and security contract checks passed.");
