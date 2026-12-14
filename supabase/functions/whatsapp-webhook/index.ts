@@ -1339,8 +1339,8 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     const po=created.data;
     return ["DRAFT YA MANUNUZI IMETENGENEZWA ✓","Rejea: "+po.order_reference,"Supplier: "+poCreateMatch[1].trim(),
       "Bidhaa: "+po.product_name,"Kiasi: "+po.quantity,"Gharama ya kipande: "+po.unit_cost+" "+po.currency,
-      "Jumla ya makadirio: "+po.total_cost+" "+po.currency,"Hali: DRAFT",
-      "Hii bado si oda iliyotumwa kwa supplier na haijabadilisha stock."].join("\n");
+      "Jumla ya makadirio: "+po.total_cost+" "+po.currency,"Hali: DRAFT · IDHINI INASUBIRI",
+      "Tuma PO IDHINI "+po.order_reference+" | sababu ya manunuzi ili ianze approval. PO TUMA itakubaliwa baada ya idhini tu."].join("\n");
   }
 
   const approvalRequestMatch=message.match(/^PO\s+IDHINI\s+([A-Z0-9-]{3,40})\s*\|\s*(.{3,500})$/i);
@@ -1431,7 +1431,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     const ref=message.match(/^PO\s+TUMA\s+([A-Z0-9-]{3,40})$/i)![1];
     const result=await admin.rpc("whatsapp_submit_purchase_order",{p_shop_id:operator.shop_id,p_order_reference:ref,p_actor_user_id:operator.user_id || null});
     if(result.error) {
-      if((result.error.message||"").includes("Only draft")) return "Oda hii tayari imeshatumwa au imepokelewa. Angalia MANUNUZI.";
+      if((result.error.message||"").includes("approval required")) return "PO hii bado haijaidhinishwa. Tumia PO IDHINI rejea | sababu, kisha PO KUBALI rejea | sababu."; if((result.error.message||"").includes("Only draft")) return "Oda hii tayari imeshatumwa au imepokelewa. Angalia MANUNUZI.";
       return "Oda haijabadilishwa kuwa imetumwa. Hakiki rejea yake.";
     }
     return "PURCHASE ORDER IMETHIBITISHWA KUWA IMETUMWA ✓\nRejea: "+result.data.reference+"\nWeka tarehe ya ahadi kwa PO AHIDI "+result.data.reference+" | YYYY-MM-DD. Bidhaa zikifika tumia PO POKEA KAGUZI "+result.data.reference+" | bidhaa | zilizofika | zilizoharibika | location | maelezo.";
@@ -1627,7 +1627,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     const snapshot=await admin.rpc("whatsapp_purchase_order_snapshot",{p_shop_id:operator.shop_id});
     if(snapshot.error) throw new Error("purchase_order_snapshot_failed");
     const rows=Array.isArray(snapshot.data?.orders)?snapshot.data.orders:[];
-    return rows.length ? "MANUNUZI YA DUKA\n"+rows.slice(0,10).map((po:any)=>po.reference+" · "+po.status.toUpperCase()+"\n"+po.supplier+" — "+po.product+"\n"+po.quantity_received+"/"+po.quantity_ordered+" received · "+po.unit_cost+" "+po.currency).join("\n\n") : "Bado hakuna draft ya manunuzi. Tumia PO ANZA supplier | bidhaa | kiasi | gharama ya kipande.";
+    return rows.length ? "MANUNUZI YA DUKA\n"+rows.slice(0,10).map((po:any)=>po.reference+" · "+po.status.toUpperCase()+" · IDHINI: "+String(po.approval_status||"pending").toUpperCase()+"\n"+po.supplier+" — "+po.product+"\n"+po.quantity_received+"/"+po.quantity_ordered+" received · "+po.total_cost+" "+po.currency).join("\n\n") : "Bado hakuna draft ya manunuzi. Tumia PO ANZA supplier | bidhaa | kiasi | gharama ya kipande.";
   }
 
   if (/^(MENYU|MENU|MSAADA|HELP)$/i.test(message)) {
