@@ -314,3 +314,23 @@ This section supersedes older version numbers and admin-console capability notes
 - SQL permission audit found no direct table grants to `anon` or `authenticated` on tables in the `private` schema. Private-schema RLS-without-policy advisor findings are informational defense-in-depth notices, not evidence of public access.
 - The public shop catalogue view is marked `security_barrier=true` and `security_invoker=true`; an anonymous-role read test returned only the active public catalogue row.
 - No broad-production launch claim: live Meta/WABA, AzamPay provider credentials/callback acceptance, backups/restore, SMTP/CAPTCHA, load test and legal/privacy review remain external launch gates.
+
+
+## Operational reconciliation audit — 14 December 2026
+
+The latest read-only audit was run against the active test shop, `Khan Test Store`. It confirms schema and reporting snapshots are deployed, but this shop has not yet generated operational data for inventory, procurement, supplier finance, delivery or automated payments.
+
+- Inventory reconciliation snapshot: 0 balances, 0 movements, 0 tracked order/product pairs and 0 anomalies. This is an empty baseline, not evidence of a completed stock-movement acceptance test.
+- Payment reconciliation snapshot: 0 payment intents and 0 verified payment events in the reporting window; all six exception counters are 0. No live provider settlement was exercised.
+- Purchase approvals: 0 pending requests, 0 approval policies and 0 recent approval events.
+- Supplier claims: 0 claims (0 open, accepted, rejected or settled).
+- Supplier finance: 0 supplier invoices and no currency totals.
+- Supplier performance: 0 suppliers; no real delivery/quality history is available to score.
+- Purchase orders, purchase receipts, supplier invoices/payments, claims and delivery fulfillments are all empty for this shop.
+- The public orders table contains 2 historical orders. Both currently show `unpaid`; one is a historical `completed` + `unpaid` exception. It must remain visible for reconciliation and must not be silently changed to paid.
+
+The following contract tests are included in the quality workflow: inventory reconciliation, reservation allocation, COD cash collection, completed-unpaid exception queue, delivery lifecycle, purchase-order receiving, supplier claims/returns, supplier finance, procurement approval, branch procurement, inter-branch stock transfer and payment reconciliation. The latest main-branch runs for Quality Checks (#788), Pages deployment (#825), Browser Smoke Tests (#722) and Uptime Monitor (#590) all completed successfully on commit `48976713965a59b892282d6b89e290d115437a91`.
+
+**Acceptance still required before calling these modules production-proven:** create controlled test supplier, purchase order, receipt (including damaged quantity), claim/return/replacement, stock reservation/fulfillment and payment callback records in an isolated test shop; assert their ledger movements and final balances; then remove or roll back only the controlled test data. Do not create fake live payment confirmations or alter the historical completed-unpaid order.
+
+This audit verifies the deployed read-only reconciliation snapshots and empty test-shop baseline. It does not certify live WABA messaging, courier dispatch, supplier settlement or AzamPay payments; those remain subject to external setup and controlled end-to-end acceptance.
