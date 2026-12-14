@@ -356,3 +356,10 @@ A single rolled-back transaction exercised the end-to-end supplier damage-claim 
 Assertions passed: claim transitioned open → supplier_accepted → settled; returned quantity was 2; replacement good quantity was 2; final balance was on_hand 5 / blocked 0 / available 5; inventory snapshot reported three movements and zero anomalies. The transaction was rolled back. Follow-up checks confirmed zero QA supplier, purchase-order, claim, claim-event, return, replacement, inventory-balance or inventory-movement rows remain.
 
 This validates the database lifecycle for a replacement claim and the stock ledger path in a controlled transaction. It does not yet validate live supplier messaging, an actual supplier credit/refund transfer, or production operations with a real supplier.
+
+
+A further rolled-back supplier-claim guard test confirmed that replaying the same claim `request_id` returns a duplicate result and that a second claim exceeding the remaining damaged quantity is rejected with `Claim quantity exceeds unclaimed damaged units`. The transaction was rolled back and no QA data was retained.
+
+### Delivery acceptance status
+
+Delivery RPC definitions and transitions were reviewed. A courier lifecycle E2E attempt was not completed because the SQL execution role does not have direct INSERT privileges on the private courier profile table; no privilege grants were made and no production courier profile or order was altered. The courier registration RPC exists, but a safe end-to-end delivery test still requires an isolated order and a controlled courier registration/assignment flow. Do not treat delivery as newly acceptance-tested from this checkpoint.
