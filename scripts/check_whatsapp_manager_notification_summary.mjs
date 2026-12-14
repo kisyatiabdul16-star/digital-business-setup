@@ -6,7 +6,7 @@ assert.match(migration,/SECURITY DEFINER/);
 assert.match(migration,/v_role NOT IN \('owner','manager'\)/);
 assert.match(migration,/o\.sender_hash=p_sender_hash/);
 assert.match(migration,/GRANT EXECUTE ON FUNCTION public\.whatsapp_manager_notification_summary\(text\) TO service_role/);
-assert.match(webhook,/UJUMBE.*test\\(message\\)/s);
+assert.ok(webhook.includes("if (/^UJUMBE$/i.test(message))"));
 assert.match(webhook,/whatsapp_manager_notification_summary/);
 assert.match(webhook,/UJUMBE — hali ya taarifa za oda kwa wateja/);
 assert.match(webhook,/Zinazohitaji ukaguzi wa mkono/);
