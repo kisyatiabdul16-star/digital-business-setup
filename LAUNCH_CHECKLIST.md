@@ -14,6 +14,23 @@
 - All five public application tables have RLS enabled. Current integrity checks report no orphaned shop/product/order records, duplicate shop owners, duplicate client request IDs, invalid order statuses, or anonymous execution of privileged order RPCs.
 - Public order creation uses the Edge Function and database-backed per-shop/IP limits. Product image uploads are capped at 5 MB and restricted to JPEG, PNG and WebP.
 
+## KhanWHSP V1 operations and admin metrics
+
+- Platform Admin Console now shows aggregate registered accounts, accounts active in the last 30 days, merchant owners, customers with orders, unique WhatsApp customers, WhatsApp customers active in the last 30 days, total payment intents and pending payment intents. Counts are computed server-side and expose no names or phone numbers.
+- Admin overview is restricted to an authenticated, active, approved Platform Admin. The aggregate snapshot RPC is executable only by `service_role`.
+- WhatsApp customer and manager language preferences are persisted separately (Kiswahili/English).
+- Manager command aliases for product, price, order and stock actions are covered by static contract tests; order status and delivery changes require one-time confirmation.
+- Order completion remains blocked until payment is marked paid by a verified payment path. COD collection is explicitly recorded as a merchant cash receipt and is not represented as a bank/mobile-money confirmation.
+- The deployed Edge Function sources are synced with the corresponding `main` branch files. Current active versions: `whatsapp-webhook` v83 and `platform-admin` v11.
+- The latest quality, Pages deployment, uptime and browser smoke workflows have passed on the verified revision.
+
+### Remaining V1 / launch gates
+
+- **Meta WhatsApp activation:** a real WABA/business phone connection, webhook subscription and approved message templates are still required for live end-to-end customer and merchant tests. Until a shop connection is active, WhatsApp customer usage metrics correctly remain zero.
+- **Payment provider activation:** AzamPay onboarding/credentials and provider callback verification are not complete. Do not claim mobile-money payment is live; COD and payment-intent safeguards are implemented, but provider settlement needs real credentials and end-to-end reconciliation tests.
+- **Migration source reconciliation:** the live database has applied migration records that are not all represented by matching SQL files in this repository. Reconcile the remaining historical migration files before relying on a fresh-project rebuild or declaring database infrastructure reproducible.
+- **Public signup safeguards:** custom SMTP, Auth CAPTCHA, password policy verification and backup/restore remain external configuration tasks listed below.
+
 ## Required before broad public signup
 
 ### 1. Configure a real transactional email provider
