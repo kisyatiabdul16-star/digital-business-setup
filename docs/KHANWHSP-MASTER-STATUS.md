@@ -152,3 +152,15 @@ Do not label KhanWHSP production-ready until a real merchant WABA is connected a
 - The read-only `public.whatsapp_order_exception_queue()` now includes `completed_order_unpaid` exceptions and recommends verifying actual cash receipt or provider confirmation before any manual reconciliation. It does not change order, payment, inventory or delivery state.
 - Current live queue reports exactly one completed-unpaid legacy/test order (TZS 25,000). It remains unpaid and unchanged; no evidence was available to safely mark it paid.
 - Added `scripts/check_whatsapp_completed_unpaid_exception.mjs` to DBS Quality Checks. The live exception queue was queried and returned the expected exception. CI run for the latest commit is pending.
+
+
+## 2026-12-14 WhatsApp delivery lifecycle transactional audit
+
+- CI run #659 passed the completed-unpaid exception queue contract after fixing a regex that expected a single-line SQL predicate; the live exception remains read-only.
+- Ran a rollback-only Supabase transaction through manager preparation, ready-for-pickup, assignment to a registered courier, courier acceptance, pickup, in-transit and delivered.
+- Negative checks passed: a different registered courier could not accept the assignment; courier could not report pickup before acceptance.
+- Replayed the same courier status request ID; the RPC returned duplicate without adding a second event.
+- Verified exactly 7 immutable fulfillment events and 7 deduplicated customer notification outbox rows for the scenario. All temporary orders, courier profiles, manager operator, events and outbox records were rolled back; follow-up counts are zero.
+- Customer tracking webhook supplies the WhatsApp sender number (message.from) to the tracking RPC; it does not accept an arbitrary phone number typed into the message.
+- Added scripts/check_whatsapp_delivery_lifecycle.mjs to DBS Quality Checks. CI run #660 is running; the final CI status must be checked before marking the new regression contract PASS.
+- Delivery tests are database-level rollback tests. No actual courier WhatsApp conversation, live customer notification, WABA delivery or physical delivery was performed; those remain blocked by Meta onboarding and live acceptance.
