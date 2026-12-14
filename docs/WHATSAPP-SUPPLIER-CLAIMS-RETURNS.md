@@ -25,7 +25,7 @@ Example:
 
 ## Important business boundary
 
-This feature records a claim and evidence of the supplier's response. It does not send messages to the supplier, transfer money, issue refunds, create supplier credit in accounting, receive replacement goods, or change inventory. Replacement goods must still go through the normal inspected purchase-receipt process. A manager must only close a claim after verifying the real-world remedy.
+This feature records a claim and evidence of the supplier's response. It does not send messages to the supplier, transfer money, issue refunds, create supplier credit in accounting, receive replacement goods, or change inventory. The claims workflow does not issue refunds or change inventory. Replacement goods must still go through the normal inspected purchase-receipt process. A manager must only close a claim after verifying the real-world remedy.
 
 ## Live status
 
