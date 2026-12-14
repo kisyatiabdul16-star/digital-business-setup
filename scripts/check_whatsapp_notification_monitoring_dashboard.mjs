@@ -7,7 +7,7 @@ assert.match(fn,/eq\("owner_id", authData\.user\.id\)/);
 assert.match(fn,/whatsapp_notification_delivery_snapshot/);
 assert.match(fn,/APP_ORIGIN/);
 assert.match(fn,/Access-Control-Allow-Origin/);
-assert.doesNotMatch(fn,/SUPABASE_SERVICE_ROLE_KEY.{0,100}(console\.log|return)/s);
+assert.doesNotMatch(fn,/customer_phone|sender_hash|access_token/);
 assert.match(page,/notificationMonitoring/);
 assert.match(page,/whatsapp-notification-status/);
 assert.match(page,/ambiguous_send_review/);
