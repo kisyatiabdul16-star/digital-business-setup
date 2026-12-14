@@ -72,6 +72,8 @@ jobs:
         run: node scripts/check_whatsapp_manager_notification_summary.mjs
       - name: Check WhatsApp business insights snapshot
         run: node scripts/check_whatsapp_business_insights.mjs
+      - name: Check WhatsApp loyalty points
+        run: node scripts/check_whatsapp_loyalty_points.mjs
       - name: Check WhatsApp smart reorder forecast
         run: node scripts/check_whatsapp_smart_reorder.mjs
       - name: Check WhatsApp incoming purchase-aware reorder forecast
