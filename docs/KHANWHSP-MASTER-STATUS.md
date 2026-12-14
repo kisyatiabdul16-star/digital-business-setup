@@ -38,8 +38,8 @@ KhanWHSP is the WhatsApp-first business operating system within Khan Digital. Cu
 - Supabase performance advisor currently reports no warning-level performance issues.
 - New WhatsApp management RPCs are not executable by anon or authenticated; service_role is the only granted executor.
 - GitHub DBS Quality Checks run #340 passed with the payment integrity contract check included.
-- WhatsApp checkout Flow draft JSON and a structural contract test were committed. The test file is present, but the CI workflow result for these latest commits has not yet been confirmed.
-- WhatsApp webhook is deployed and ACTIVE at version 27, including the `nfm_reply` checkout handler.
+- Historical checkout Flow draft checkpoint: the structural test was committed before its CI result was confirmed. This is superseded by the later quality-workflow checks recorded in the operational audit below.
+- Historical webhook version 27 note is superseded: the current deployed WhatsApp webhook was verified ACTIVE at version 83 on 14 December 2026.
 - Checkout Flow session, order-binding, per-WABA Flow-ID and separate order payment-preference migrations were applied. The three checkout RPCs are executable only by `service_role`; anon/authenticated execution is false. The private session table has RLS enabled and no direct API grants.
 
 ## Still incomplete / blocked by external setup
