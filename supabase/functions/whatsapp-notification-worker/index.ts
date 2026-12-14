@@ -74,6 +74,10 @@ Deno.serve(async (req: Request) => {
       const connection=await admin.rpc("whatsapp_get_meta_webhook_connection",{p_phone_number_id:row.phone_number_id});
       if(connection.error || !connection.data?.token) throw new Error("active_connection_unavailable");
       const token=String(connection.data.token);
+      const sendGate=await admin.rpc("whatsapp_mark_customer_notification_send_started",{
+        p_event_id:row.event_id,p_claim_token:row.claim_token,
+      });
+      if(sendGate.error || sendGate.data?.success!==true) throw new Error("notification_send_claim_lost");
       const response=await fetch("https://graph.facebook.com/"+graphVersion+"/"+row.phone_number_id+"/messages",{
         method:"POST",
         headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},
@@ -95,8 +99,10 @@ Deno.serve(async (req: Request) => {
       if(!response.ok) {
         const detail=await response.text().catch(()=> "");
         console.error("meta_template_send_failed",response.status,detail.slice(0,300));
-        if(response.status===429 || response.status>=500) {
-          await finish("retry","meta_transient_"+response.status); totals.retried++;
+        if(response.status===429) {
+          await finish("retry","meta_transient_429"); totals.retried++;
+        } else if(response.status>=500) {
+          await finish("failed","delivery_outcome_unknown"); totals.failed++;
         } else {
           await finish("failed","meta_rejected_"+response.status); totals.failed++;
         }
@@ -106,8 +112,15 @@ Deno.serve(async (req: Request) => {
       totals.sent++;
     } catch(error) {
       const message=error instanceof Error ? error.message : "unknown_error";
-      await finish("retry",message.replace(/[^a-zA-Z0-9_-]/g,"_").slice(0,80));
-      totals.retried++;
+      if(message==="notification_send_claim_lost") {
+        totals.failed++;
+      } else if(message==="active_connection_unavailable" || message==="preference_lookup_failed" || message==="notification_send_claim_lost") {
+        await finish("retry",message);
+        totals.retried++;
+      } else {
+        await finish("failed","delivery_outcome_unknown");
+        totals.failed++;
+      }
     }
   }
   return json({success:true,...totals});
