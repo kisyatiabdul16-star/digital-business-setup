@@ -56,7 +56,15 @@ Deno.serve(async (req: Request) => {
       const result=await admin.rpc("whatsapp_finish_customer_notification_event",{
         p_event_id:row.event_id,p_claim_token:row.claim_token,p_outcome:outcome,p_error_code:errorCode || null,
       });
-      if(result.error) console.error("notification_finish_failed",result.error.message);
+      if(result.error) {
+        console.error("notification_finish_failed",result.error.message);
+        return false;
+      }
+      if(result.data?.success!==true) {
+        console.error("notification_finish_not_applied",String(result.data?.reason || "unknown"));
+        return false;
+      }
+      return true;
     };
     try {
       if(!row.customer_phone || !row.phone_number_id || !row.template_name || !row.template_language) {
@@ -108,8 +116,8 @@ Deno.serve(async (req: Request) => {
         }
         continue;
       }
-      await finish("sent");
-      totals.sent++;
+      if(await finish("sent")) totals.sent++;
+      else totals.failed++;
     } catch(error) {
       const message=error instanceof Error ? error.message : "unknown_error";
       if(message==="notification_send_claim_lost") {
