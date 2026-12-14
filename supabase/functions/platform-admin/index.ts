@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
     return reply({ error: "Invalid request." }, 400);
   }
 
-  if (body.action !== "status" && body.action !== "overview" && body.action !== "audit") return reply({ error: "Unsupported action." }, 400);
+  if (body.action !== "status" && body.action !== "overview" && body.action !== "audit" && body.action !== "health") return reply({ error: "Unsupported action." }, 400);
   const { data: authData, error: authError } = await server.auth.getUser(bearer);
   if (authError || !authData.user) return reply({ error: "Session expired. Sign in again." }, 401);
 
@@ -93,6 +93,76 @@ Deno.serve(async (req: Request) => {
       return reply({ error: "Security audit unavailable; request denied." }, 503);
     }
     return reply({ error: "Akaunti hii haijaidhinishwa kuwa Platform Admin." }, 403);
+  }
+
+  if (body.action === "health") {
+    const { data: snapshot, error: healthError } = await server.rpc("whatsapp_operational_health_snapshot");
+    if (healthError || !snapshot || typeof snapshot !== "object") {
+      console.error("Platform health snapshot failed:", healthError?.message || "empty snapshot");
+      return reply({ error: "System health is temporarily unavailable." }, 503);
+    }
+    const s = snapshot as Record<string, any>;
+    const scheduler = s.scheduler || {};
+    const health = {
+      generatedAt: s.generated_at || new Date().toISOString(),
+      shops: { total: Number(s.shops?.shop_count || 0) },
+      orders: {
+        total: Number(s.orders?.total_orders || 0),
+        pending: Number(s.orders?.pending_orders || 0),
+        confirmed: Number(s.orders?.confirmed_orders || 0),
+        completed: Number(s.orders?.completed_orders || 0),
+        cancelled: Number(s.orders?.cancelled_orders || 0),
+      },
+      webhooks: {
+        failed: Number(s.webhooks?.failed_events || 0),
+        stale: Number(s.webhooks?.stale_received_events || 0),
+        receivedLast24Hours: Number(s.webhooks?.received_last_24h || 0),
+      },
+      whatsapp: {
+        activeConnections: Number(s.whatsapp_connections?.active_connections || 0),
+        attentionConnections: Number(s.whatsapp_connections?.attention_connections || 0),
+        expiredTokens: Number(s.whatsapp_connections?.expired_active_tokens || 0),
+        liveReady: s.health_flags?.whatsapp_live_ready === true,
+      },
+      notifications: {
+        sent: Number(s.notifications?.sent_total || 0),
+        failed: Number(s.notifications?.failed_total || 0),
+        staleClaims: Number(s.notifications?.stale_claims || 0),
+        manualReview: Number(s.notifications?.ambiguous_send_reviews || 0),
+      },
+      inventory: {
+        balanceRows: Number(s.inventory?.balance_rows || 0),
+        movementRows: Number(s.inventory?.movement_rows || 0),
+      },
+      scheduler: {
+        ready: scheduler.scheduler_ready === true,
+        notificationScheduleActive: scheduler.notification_schedule_active === true,
+        pgNetEnabled: scheduler.pg_net_enabled === true,
+        projectUrlConfigured: scheduler.project_url_present === true,
+        workerSecretConfigured: scheduler.worker_secret_present === true,
+      },
+      flags: {
+        webhookFailures: s.health_flags?.webhook_failures_present === true,
+        webhookBacklog: s.health_flags?.webhook_backlog_present === true,
+        expiredTokens: s.health_flags?.expired_whatsapp_tokens_present === true,
+        notificationRecovery: s.health_flags?.notification_claim_recovery_needed === true,
+        notificationManualReview: s.health_flags?.notification_manual_review_required === true,
+      },
+    };
+    const audit = await server.schema("private").from("platform_admin_audit").insert({
+      actor_user_id: userId,
+      actor_role: adminRecord.role,
+      action: "platform_admin.health",
+      outcome: "success",
+      request_id: requestId,
+      source: "dashboard",
+      metadata: { response: "sanitized_operational_snapshot" },
+    });
+    if (audit.error) {
+      console.error("Platform health audit failed:", audit.error.message);
+      return reply({ error: "Security audit could not be recorded; request denied." }, 503);
+    }
+    return reply({ authorized: true, health });
   }
 
   if (body.action === "audit") {
