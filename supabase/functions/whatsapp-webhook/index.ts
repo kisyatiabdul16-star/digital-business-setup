@@ -1146,9 +1146,9 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
   if (currencyResult.error || !currencyResult.data) throw new Error("whatsapp_currency_lookup_failed");
   const currency = String(currencyResult.data);
 
-  if (/^KAMPENI(?:\s+ANZA)?\s+/i.test(message)) {
+  if (/^KAMPENI\s+ANZA\s+/i.test(message)) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kuandaa kampeni kunaruhusiwa kwa mmiliki au meneja pekee.";
-    const parts = message.replace(/^KAMPENI(?:\s+ANZA)?\s+/i,"").split("|").map((part:string)=>part.trim());
+    const parts = message.replace(/^KAMPENI\s+ANZA\s+/i,"").split("|").map((part:string)=>part.trim());
     if (parts.length !== 2 || parts[0].length < 2 || parts[1].length < 2) {
       return "Tumia: KAMPENI ANZA jina | ujumbe wa tangazo (herufi 2–900). Hii huhifadhi draft tu; haitumi ujumbe.";
     }
