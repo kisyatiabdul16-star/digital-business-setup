@@ -32,6 +32,10 @@ The shop URL uses a readable name prefix plus a 64-bit random suffix to reduce s
 - The current production database is in Sydney (`ap-southeast-2`). Supabase does not support changing a project's region in place; a move requires a new project and data migration. Before a Tanzania-wide or Africa-wide campaign, benchmark latency from Tanzania and plan a migration to a closer region (for example Mumbai `ap-south-1`) if the measured improvement justifies the cost and migration work.
 - For a broad public launch, configure custom SMTP, Auth CAPTCHA, backups/restore testing and operational monitoring. Increase compute only when measured usage requires it.
 
+## V1 release readiness
+
+The V1 scope is frozen: prioritize reliability, security, real WhatsApp acceptance testing and launch readiness over new major modules. See [the V1 release checklist](docs/V1-RELEASE-CHECKLIST.md) for verified engineering status and launch gates. The platform is not ready for public launch until Meta/WABA onboarding, live WhatsApp acceptance tests, payment-provider verification and production account hardening are complete.
+
 ## Current application
 
 | Page | Purpose |
