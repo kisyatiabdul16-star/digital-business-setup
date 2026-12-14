@@ -309,6 +309,73 @@ async function sendShopManagerMenu(
   }
 }
 
+
+async function sendShopManagerMoreMenu(
+  phoneNumberId: string,
+  token: string,
+  recipient: string,
+  shopName: string,
+  language: "sw" | "en" = "sw",
+): Promise<void> {
+  const en = language === "en";
+  const rows = en
+    ? [
+        { id: "KM_CATEGORIES", title: "Categories", description: "Organize products into categories." },
+        { id: "KM_REORDER", title: "Smart reorder", description: "Review low stock and suggested purchases." },
+        { id: "KM_DEBTS", title: "Customer credit", description: "Review customer balances and record payments." },
+        { id: "KM_REPORTS", title: "Reports", description: "Sales, orders and operating reports." },
+        { id: "KM_INTELLIGENCE", title: "Business intelligence", description: "Review business performance insights." },
+        { id: "KM_SUPPLIERS", title: "Suppliers", description: "Supplier directory and performance." },
+        { id: "KM_CLAIMS", title: "Supplier claims", description: "Track damaged, missing or disputed goods." },
+        { id: "KM_TRANSFERS", title: "Stock transfers", description: "Move stock between business locations." },
+        { id: "KM_CAMPAIGNS", title: "Marketing", description: "Prepare customer campaign drafts." },
+        { id: "KM_PROFILE", title: "Shop profile", description: "View and update shop information." },
+      ]
+    : [
+        { id: "KM_CATEGORIES", title: "Makundi", description: "Panga bidhaa kwenye makundi." },
+        { id: "KM_REORDER", title: "Agiza tena", description: "Angalia stock ndogo na mapendekezo ya manunuzi." },
+        { id: "KM_DEBTS", title: "Madeni ya wateja", description: "Angalia salio na rekodi malipo." },
+        { id: "KM_REPORTS", title: "Ripoti", description: "Ripoti za mauzo, oda na shughuli." },
+        { id: "KM_INTELLIGENCE", title: "Akili ya biashara", description: "Tathmini mwenendo na utendaji wa biashara." },
+        { id: "KM_SUPPLIERS", title: "Suppliers", description: "Orodha na utendaji wa wasambazaji." },
+        { id: "KM_CLAIMS", title: "Madai ya supplier", description: "Bidhaa zilizoharibika, kupotea au kugombaniwa." },
+        { id: "KM_TRANSFERS", title: "Uhamisho wa stock", description: "Hamisha stock kati ya maeneo ya biashara." },
+        { id: "KM_CAMPAIGNS", title: "Masoko", description: "Andaa rasimu za kampeni kwa wateja." },
+        { id: "KM_PROFILE", title: "Taarifa za duka", description: "Angalia na badili taarifa za duka." },
+      ];
+  const response = await fetch(
+    "https://graph.facebook.com/" + graphVersion + "/" + phoneNumberId + "/messages",
+    {
+      method: "POST",
+      headers: { "Authorization": "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: recipient,
+        type: "interactive",
+        interactive: {
+          type: "list",
+          body: {
+            text: en
+              ? "More services for " + String(shopName).slice(0, 100) + ". Choose a service below. Send MENU to return to the main menu."
+              : "Huduma zaidi za " + String(shopName).slice(0, 100) + ". Chagua huduma hapa chini. Tuma MENYU kurudi kwenye menyu kuu.",
+          },
+          action: {
+            button: en ? "More services" : "Huduma zaidi",
+            sections: [{ title: en ? "Business tools" : "Zana za biashara", rows }],
+          },
+        },
+      }),
+      signal: AbortSignal.timeout(20000),
+    },
+  );
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    console.error("Connected shop manager more menu failed:", response.status, detail.slice(0, 400));
+    throw new Error("connected_shop_manager_more_menu_failed");
+  }
+}
+
 async function sendShopCheckoutFlow(
   phoneNumberId: string,
   token: string,
@@ -633,7 +700,16 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
       KM_DELIVERY: "DELIVERY RIPOTI",
       KM_STAFF: "WAFANYAKAZI",
       KM_PURCHASES: "MANUNUZI",
-      KM_MORE: "MENYU",
+      KM_CATEGORIES: "MAKUNDI",
+      KM_REORDER: "REORDER",
+      KM_DEBTS: "DENI",
+      KM_REPORTS: "RIPOTI",
+      KM_INTELLIGENCE: "INTEL",
+      KM_SUPPLIERS: "SUPPLIERS",
+      KM_CLAIMS: "CLAIMS",
+      KM_TRANSFERS: "OMBI UGAVI",
+      KM_CAMPAIGNS: "KAMPENI",
+      KM_PROFILE: "DUKA",
     };
     const connectedManagerPrompts: Record<string, string> = {
       KM_ADD_PRODUCT: managerLanguage === "en"
@@ -646,6 +722,8 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
 
     if (message.type === "text" && /^(MENYU|MENU|MSAADA|HELP)$/i.test(incomingText)) {
       await sendShopManagerMenu(phoneNumberId, connection.token, String(message.from), connection.shop_name, managerLanguage);
+    } else if (selectedId === "KM_MORE") {
+      await sendShopManagerMoreMenu(phoneNumberId, connection.token, String(message.from), connection.shop_name, managerLanguage);
     } else if (message.type === "image") {
       await sendShopText(
         phoneNumberId,
