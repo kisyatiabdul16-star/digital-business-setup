@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
     return reply({ error: "Invalid request." }, 400);
   }
 
-  if (body.action !== "status" && body.action !== "overview") return reply({ error: "Unsupported action." }, 400);
+  if (body.action !== "status" && body.action !== "overview" && body.action !== "audit") return reply({ error: "Unsupported action." }, 400);
   const { data: authData, error: authError } = await server.auth.getUser(bearer);
   if (authError || !authData.user) return reply({ error: "Session expired. Sign in again." }, 401);
 
@@ -93,6 +93,29 @@ Deno.serve(async (req: Request) => {
       return reply({ error: "Security audit unavailable; request denied." }, 503);
     }
     return reply({ error: "Akaunti hii haijaidhinishwa kuwa Platform Admin." }, 403);
+  }
+
+  if (body.action === "audit") {
+    const { data: events, error: auditReadError } = await server.schema("private")
+      .from("platform_admin_audit")
+      .select("action,actor_role,outcome,source,target_type,created_at")
+      .order("created_at", { ascending: false })
+      .limit(25);
+    if (auditReadError) {
+      console.error("Platform audit read failed:", auditReadError.message);
+      return reply({ error: "Audit history is temporarily unavailable." }, 503);
+    }
+    return reply({
+      authorized: true,
+      events: (events || []).map(event => ({
+        action: event.action,
+        actorRole: event.actor_role,
+        outcome: event.outcome,
+        source: event.source,
+        targetType: event.target_type,
+        createdAt: event.created_at,
+      })),
+    });
   }
 
   if (body.action === "overview") {
