@@ -1,12 +1,10 @@
 -- Supplier delivery commitments, inspected goods receipts, and evidence-based supplier scoring.
 ALTER TABLE private.whatsapp_purchase_orders
   ADD COLUMN IF NOT EXISTS expected_delivery_date date;
-
 ALTER TABLE private.whatsapp_purchase_receipts
   ADD COLUMN IF NOT EXISTS quantity_damaged bigint NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS quality_status text NOT NULL DEFAULT 'good',
   ADD COLUMN IF NOT EXISTS quality_note text;
-
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='whatsapp_purchase_receipts_damaged_qty_check') THEN
@@ -18,7 +16,6 @@ BEGIN
       CHECK (quality_status IN ('good','partially_damaged','damaged'));
   END IF;
 END $$;
-
 CREATE OR REPLACE FUNCTION public.whatsapp_set_purchase_order_commitment(p_shop_id uuid, p_order_reference text, p_expected_delivery_date date, p_actor_user_id uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -47,7 +44,6 @@ $function$
 
 REVOKE ALL ON FUNCTION public.whatsapp_set_purchase_order_commitment(uuid,text,date,uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.whatsapp_set_purchase_order_commitment(uuid,text,date,uuid) TO service_role;
-
 CREATE OR REPLACE FUNCTION public.whatsapp_receive_purchase_order_inspected(p_shop_id uuid, p_order_reference text, p_product_name text, p_quantity_received bigint, p_quantity_damaged bigint, p_location_name text, p_quality_note text, p_request_id uuid, p_actor_user_id uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -136,7 +132,7 @@ BEGIN
     shop_id,location_id,product_id,movement_type,quantity,
     delta_on_hand,delta_blocked,reference_type,reference_id,request_id,actor_user_id,note
   ) VALUES(
-    p_shop_id,v_location_id,v_item.product_id,'receive_inspected',p_quantity_received,
+    p_shop_id,v_location_id,v_item.product_id,'receive',p_quantity_received,
     p_quantity_received,p_quantity_damaged,'purchase_order',v_po.id,p_request_id,p_actor_user_id,
     'Inspected receipt against PO '||v_po.order_reference||'; receipt '||v_receipt_id::text||
     '; good='||v_good::text||'; damaged='||p_quantity_damaged::text
@@ -175,7 +171,6 @@ $function$
 
 REVOKE ALL ON FUNCTION public.whatsapp_receive_purchase_order_inspected(uuid,text,text,bigint,bigint,text,text,uuid,uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.whatsapp_receive_purchase_order_inspected(uuid,text,text,bigint,bigint,text,text,uuid,uuid) TO service_role;
-
 CREATE OR REPLACE FUNCTION public.whatsapp_supplier_performance_snapshot(p_shop_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
