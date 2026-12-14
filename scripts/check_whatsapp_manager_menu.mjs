@@ -4,10 +4,10 @@ import { readFile } from "node:fs/promises";
 const source = await readFile(new URL("../supabase/functions/whatsapp-webhook/index.ts", import.meta.url), "utf8");
 
 // WhatsApp's interactive manager menu contract (Meta list messages allow at most 10 rows).
-assert.match(source, /async function sendManagerMenu\\(recipient: string, language: "sw" \\| "en" = "sw"\\)/);
+assert.match(source, /async function sendManagerMenu\(recipient: string, language: "sw" \| "en" = "sw"\)/);
 assert.match(source, /type: "interactive"/);
 assert.match(source, /type: "list"/);
-assert.match(source, /button: en \\? "Open menu" : "Fungua menyu"/);
+assert.match(source, /button: en \? "Open menu" : "Fungua menyu"/);
 
 const ids = [...source.matchAll(/id: "(KM_[A-Z_]+)"/g)].map((match) => match[1]);
 assert.equal(ids.length, 10, "The manager list should contain exactly ten actions.");
@@ -47,6 +47,6 @@ assert.match(source, /CONFIRM ORDER/);
 assert.match(source, /COMPLETE ORDER/);
 assert.match(source, /CANCEL ORDER/);
 assert.match(source, /whole line labels\/headings/);
-assert.match(source, /line\\.startsWith\\(sw\\)/);
+assert.match(source, /line\.startsWith\(sw\)/);
 
 console.log("WhatsApp manager menu, language, order, payment and security contract checks passed.");
