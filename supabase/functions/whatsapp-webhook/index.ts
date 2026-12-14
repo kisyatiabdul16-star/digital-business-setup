@@ -1312,6 +1312,75 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     return "TAREHE YA AHADI IMEHIFADHIWA ✓\nPO: "+result.data.reference+"\nSupplier ameahidi kuleta bidhaa: "+result.data.expected_delivery_date+"\nTarehe hii itatumika kupima uwasilishaji kwa wakati.";
   }
 
+  const claimOpenMatch=message.match(/^CLAIM\s+FUNGUA\s+([A-Z0-9-]{3,40})\s*\|\s*(.{1,160}?)\s*\|\s*([0-9]{1,10})\s*\|\s*(.{3,500})$/i);
+  if(claimOpenMatch) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kufungua madai ya supplier kunaruhusiwa kwa mmiliki au meneja pekee.";
+    const result=await admin.rpc("whatsapp_open_supplier_claim",{
+      p_shop_id:operator.shop_id,p_order_reference:claimOpenMatch[1].toUpperCase(),
+      p_product_name:claimOpenMatch[2].trim(),p_quantity:Number(claimOpenMatch[3]),
+      p_claim_reason:claimOpenMatch[4].trim(),p_request_id:crypto.randomUUID(),
+      p_actor_user_id:operator.user_id || null,
+    });
+    if(result.error) {
+      const detail=result.error.message || "";
+      if(detail.includes("No damaged inspected receipt")) return "Hakuna receipt ya bidhaa iliyoharibika iliyokaguliwa kwenye PO hiyo. Kwanza tumia PO POKEA KAGUZI.";
+      if(detail.includes("exceeds unclaimed damaged units")) return "Kiasi cha dai kimezidi bidhaa zilizoharibika ambazo bado hazijadai. Tuma CLAIMS kuona madai yaliyopo.";
+      if(detail.includes("Product not found")) return "Bidhaa haipo ndani ya PO hiyo.";
+      return "Dai halikufunguliwa. Hakiki PO, bidhaa, kiasi na sababu.";
+    }
+    return [
+      "DAI LA SUPPLIER LIMEFUNGULIWA ✓",
+      "Dai: "+result.data.reference,
+      "Supplier: "+result.data.supplier,
+      "PO: "+result.data.purchase_order,
+      "Bidhaa: "+result.data.product,
+      "Kiasi kinachodaiwa: "+result.data.quantity_claimed,
+      "Kilichobaki bila dai: "+result.data.remaining_damaged_units,
+      "Hali: OPEN",
+      "Supplier akijibu tumia CLAIM JIBU "+result.data.reference+" | KUBALI/KATAA | replacement/refund/credit_note/no_recovery | maelezo."
+    ].join("\n");
+  }
+
+  const claimResponseMatch=message.match(/^CLAIM\s+JIBU\s+(SC-[A-Z0-9]{8})\s*\|\s*(KUBALI|KATAA)\s*\|\s*(replacement|refund|credit_note|no_recovery)\s*\|\s*(.{3,500})$/i);
+  if(claimResponseMatch) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kurekodi jibu la supplier kunaruhusiwa kwa mmiliki au meneja pekee.";
+    const accepted=claimResponseMatch[2].toUpperCase()==="KUBALI";
+    const result=await admin.rpc("whatsapp_respond_supplier_claim",{
+      p_shop_id:operator.shop_id,p_claim_reference:claimResponseMatch[1].toUpperCase(),
+      p_supplier_accepted:accepted,p_resolution_method:claimResponseMatch[3].toLowerCase(),
+      p_note:claimResponseMatch[4].trim(),p_request_id:crypto.randomUUID(),
+      p_actor_user_id:operator.user_id || null,
+    });
+    if(result.error) return "Jibu halikuhifadhiwa. Hakiki rejea ya dai, hali yake na aina ya suluhisho.";
+    return "JIBU LA SUPPLIER LIMEREKODIWA ✓\nDai: "+result.data.reference+"\nHali: "+result.data.status.toUpperCase()+"\nSuluhisho lililopangwa: "+result.data.expected_resolution+"\n"+(accepted?"Baada ya replacement/refund/credit note kutekelezwa kweli, tumia CLAIM FUNGA "+result.data.reference+" | maelezo ya ushahidi.":"Supplier amekataa dai; hakuna refund au stock iliyobadilishwa moja kwa moja.");
+  }
+
+  const claimCloseMatch=message.match(/^CLAIM\s+FUNGA\s+(SC-[A-Z0-9]{8})\s*\|\s*(.{3,500})$/i);
+  if(claimCloseMatch) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kufunga dai kunaruhusiwa kwa mmiliki au meneja pekee.";
+    const result=await admin.rpc("whatsapp_settle_supplier_claim",{
+      p_shop_id:operator.shop_id,p_claim_reference:claimCloseMatch[1].toUpperCase(),
+      p_settlement_note:claimCloseMatch[2].trim(),p_request_id:crypto.randomUUID(),
+      p_actor_user_id:operator.user_id || null,
+    });
+    if(result.error) return "Dai halijafungwa. Hakikisha supplier alikubali dai na suluhisho limetekelezwa kweli.";
+    return "DAI LIMEFUNGWA ✓\nRejea: "+result.data.reference+"\nSuluhisho: "+result.data.resolution_method+"\nKiasi kilichodaiwa: "+result.data.quantity_claimed+"\nMaelezo yamehifadhiwa kwenye audit trail. Hakuna malipo au stock iliyobadilishwa na mfumo.";
+  }
+
+  if(/^CLAIMS$/i.test(message)) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Orodha ya madai inapatikana kwa mmiliki au meneja pekee.";
+    const result=await admin.rpc("whatsapp_supplier_claim_snapshot",{p_shop_id:operator.shop_id});
+    if(result.error) throw new Error("supplier_claim_snapshot_failed");
+    const rows=Array.isArray(result.data?.claims)?result.data.claims:[];
+    if(!rows.length) return "MADAI YA SUPPLIER\nBado hakuna madai yaliyofunguliwa. Fungua kwa CLAIM FUNGUA PO | bidhaa | kiasi | sababu.";
+    return [
+      "MADAI YA SUPPLIER",
+      "Yasiyojibiwa: "+result.data.open_count+" · Yaliyokubaliwa: "+result.data.accepted_count,
+      "Yaliyokataliwa: "+result.data.rejected_count+" · Yaliyofungwa: "+result.data.settled_count,
+      ...rows.slice(0,10).map((row:any)=>row.reference+" · "+row.status.toUpperCase()+"\n"+row.supplier+" / "+row.purchase_order+" / "+row.product+"\nKiasi: "+row.quantity_claimed+" · Suluhisho: "+(row.expected_resolution||"bado")+"\nSababu: "+row.reason)
+    ].join("\n\n");
+  }
+
   const inspectedReceiveMatch=message.match(/^PO\s+POKEA\s+KAGUZI\s+([A-Z0-9-]{3,40})\s*\|\s*(.{1,160}?)\s*\|\s*([0-9]{1,10})\s*\|\s*([0-9]{1,10})\s*\|\s*(.{1,120}?)(?:\s*\|\s*(.{0,500}))?$/i);
   if(inspectedReceiveMatch) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Ukaguzi na upokeaji wa bidhaa unaruhusiwa kwa mmiliki au meneja pekee.";
@@ -1391,6 +1460,10 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "SUPPLIER ONGEZA jina | simu | maelezo — sajili supplier",
       "SUPPLIERS — orodha ya suppliers",
       "SUPPLIER RIPOTI — pima historia ya manunuzi, muda wa kupokea na kiwango cha kupokea",
+      "CLAIM FUNGUA PO | bidhaa | kiasi | sababu — fungua dai la bidhaa mbovu",
+      "CLAIMS — fuatilia madai ya supplier",
+      "CLAIM JIBU ref | KUBALI/KATAA | replacement/refund/credit_note/no_recovery | maelezo — rekodi jibu",
+      "CLAIM FUNGA ref | ushahidi wa suluhisho lililotekelezwa — funga dai",
       "PO ANZA supplier | bidhaa | kiasi | gharama ya kipande — tengeneza draft",
       "MANUNUZI — angalia purchase orders",
       "PO TUMA rejea — thibitisha kuwa umetuma oda kwa supplier",
