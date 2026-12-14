@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
     return reply({ error: "Invalid request." }, 400);
   }
 
-  if (body.action !== "status") return reply({ error: "Unsupported action." }, 400);
+  if (body.action !== "status" && body.action !== "overview") return reply({ error: "Unsupported action." }, 400);
   const { data: authData, error: authError } = await server.auth.getUser(bearer);
   if (authError || !authData.user) return reply({ error: "Session expired. Sign in again." }, 401);
 
@@ -88,8 +88,36 @@ Deno.serve(async (req: Request) => {
       source: "dashboard",
       metadata: { reason: "not_active_admin" },
     });
-    if (audit.error) console.error("Denied admin audit insert failed:", audit.error.message);
+    if (audit.error) {
+      console.error("Denied admin audit insert failed:", audit.error.message);
+      return reply({ error: "Security audit unavailable; request denied." }, 503);
+    }
     return reply({ error: "Akaunti hii haijaidhinishwa kuwa Platform Admin." }, 403);
+  }
+
+  if (body.action === "overview") {
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const [shops, activeShops, products, orders, recentOrders, paidOrders, paymentIntents] = await Promise.all([
+      server.from("shops").select("id", { count: "exact", head: true }),
+      server.from("shops").select("id", { count: "exact", head: true }).eq("status", "active"),
+      server.from("products").select("id", { count: "exact", head: true }),
+      server.from("orders").select("id", { count: "exact", head: true }),
+      server.from("orders").select("id", { count: "exact", head: true }).gte("created_at", since),
+      server.from("orders").select("id", { count: "exact", head: true }).eq("payment_status", "paid"),
+      server.schema("private").from("order_payment_intents").select("id", { count: "exact", head: true }),
+    ]);
+    const queryErrors = [shops, activeShops, products, orders, recentOrders, paidOrders, paymentIntents].filter(x => x.error);
+    if (queryErrors.length) {
+      console.error("Platform overview query failed:", queryErrors.map(x => x.error?.message));
+      return reply({ error: "Platform overview is temporarily unavailable." }, 503);
+    }
+    const metrics = { shopsTotal: shops.count ?? 0, shopsActive: activeShops.count ?? 0, productsTotal: products.count ?? 0, ordersTotal: orders.count ?? 0, ordersLast30Days: recentOrders.count ?? 0, ordersMarkedPaid: paidOrders.count ?? 0, paymentIntentsTotal: paymentIntents.count ?? 0, generatedAt: new Date().toISOString(), windowDays: 30 };
+    const overviewAudit = await server.schema("private").from("platform_admin_audit").insert({ actor_user_id: userId, actor_role: adminRecord.role, action: "platform_admin.overview", outcome: "success", request_id: requestId, source: "dashboard", metadata: { metrics: "aggregate_counts", window_days: 30 } });
+    if (overviewAudit.error) {
+      console.error("Platform overview audit failed:", overviewAudit.error.message);
+      return reply({ error: "Security audit could not be recorded; request denied." }, 503);
+    }
+    return reply({ authorized: true, admin: { role: adminRecord.role, label: adminRecord.display_label || null, approvedAt: adminRecord.approved_at }, capabilities: ["platform.read_overview", "platform.read_audit"], writeActionsEnabled: false, metrics });
   }
 
   const audit = await server.schema("private").from("platform_admin_audit").insert({
