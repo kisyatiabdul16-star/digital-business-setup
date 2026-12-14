@@ -245,3 +245,14 @@ Do not label KhanWHSP production-ready until a real merchant WABA is connected a
 - Added least-privilege grants: service_role SELECT on `private.platform_admins` and INSERT on `private.platform_admin_audit`; anon/authenticated retain no table grants.
 - The only exposed action is read-only `status`; no write/financial/account-management capabilities are enabled. No platform admin identity exists yet, so all normal users remain denied.
 - Source is tracked at `supabase/functions/platform-admin/index.ts`. Live integration tests with an authenticated approved admin account remain pending because no admin identity has been verified/provisioned.
+
+
+## 2026-12-14 — Platform Admin Console checkpoint
+
+- Added `platform-admin.html`, a noindex/no-follow read-only admin access console.
+- Added a navigation link from `whatsapp-manager.html`.
+- The console uses the authenticated Supabase browser session and invokes only the `platform-admin` Edge Function status action; it does not access private admin tables from the browser.
+- Aligned the UI response parsing with the server contract: `authorized`, `admin.label`, `admin.approvedAt`, and the capabilities array.
+- Fixed the server bearer-token whitespace parser and redeployed `platform-admin` as ACTIVE v2. The function continues to verify the user session itself (`verify_jwt=false` by design) and checks the active, approved admin record server-side.
+- No admin has been provisioned or activated. No platform metrics or write actions are exposed yet.
+- GitHub Actions run #695 is in progress for the latest source commit; do not mark the latest changes CI-passed until the run completes.
