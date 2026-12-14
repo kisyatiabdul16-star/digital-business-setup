@@ -60,6 +60,8 @@ jobs:
         run: node scripts/check_order_inventory_reservation_allocation.mjs
       - name: Check WhatsApp COD cash collection
         run: node scripts/check_whatsapp_cod_cash_collection.mjs
+      - name: Check WhatsApp payment refund ledger
+        run: node scripts/check_whatsapp_payment_refund_ledger.mjs
       - name: Check completed unpaid order exception queue
         run: node scripts/check_whatsapp_completed_unpaid_exception.mjs
       - name: Check WhatsApp delivery lifecycle
