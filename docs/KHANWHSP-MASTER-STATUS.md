@@ -454,3 +454,12 @@ Schema inventory found no expense, payroll, tax-accounting, or general journal t
 - Latest security advisor: no finance SECURITY DEFINER warning; remaining warnings are leaked-password protection disabled and the existing seller status RPC. Private RLS-without-policy notices remain informational and direct client table grants are revoked. Health advisor remains clear. Performance advisor unused-index INFO notices remain due low workload.
 - Delivery E2E remains blocked by absence of an active WhatsApp Business connection/manager context and courier test registration path; do not mark the delivery lifecycle as fully E2E accepted. COD cash collection RPC contract was separately tested previously.
 - Migration `20261214124755` committed to main with the public-invoker/private-definer wrapper hardening.
+
+
+## 2026-12-14 — Seller finance workspace UI
+- Added authenticated seller page `finance.html`, linked from the main seller dashboard navigation as “Fedha na hesabu”.
+- The page resolves the signed-in user with Supabase Auth, loads only the shop owned by that user, and uses owner-checked finance RPCs rather than direct reads/writes to private finance tables.
+- UI workflows: record business expenses; add employees; create one-employee payroll drafts; approve payroll; mark payroll paid only with a real payment reference; configure a shop tax rate and record an assessment; request partial refunds against verified payment intents; approve refund requests; view multi-currency reports.
+- Added `public.finance_workspace_snapshot(p_shop_id)` as a SECURITY INVOKER read endpoint backed by a private SECURITY DEFINER implementation with the same owner assertion. It returns shop-scoped employees, recent expenses, payroll runs, active tax profiles, verified payment intents and refund requests. Anonymous EXECUTE is false; authenticated EXECUTE is true.
+- Snapshot migration committed: `20261214131500_finance_workspace_snapshot_for_seller_ui.sql`. Seller page committed as `finance.html`; dashboard navigation updated.
+- Limitations remain explicit: tax rate is manually configured and not TRA-validated; payroll is manually entered and no bank/mobile-money salary disbursement is integrated; refund approval is not provider settlement; finance UI still requires signed-in seller browser acceptance. The UI does not claim these external actions are complete.
