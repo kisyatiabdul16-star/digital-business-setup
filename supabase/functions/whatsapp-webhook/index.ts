@@ -1061,6 +1061,32 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
   if (currencyResult.error || !currencyResult.data) throw new Error("whatsapp_currency_lookup_failed");
   const currency = String(currencyResult.data);
 
+  if (/^UJUMBE$/i.test(message)) {
+    const summary = await admin.rpc("whatsapp_manager_notification_summary", { p_sender_hash: senderHash });
+    if (summary.error) {
+      if ((summary.error.message || "").includes("Permission denied")) return "Hali ya taarifa za wateja inapatikana kwa mmiliki au meneja pekee.";
+      throw new Error("whatsapp_notification_summary_failed");
+    }
+    const totals = summary.data?.totals || {};
+    const connections = summary.data?.template_connections || {};
+    const errors = Array.isArray(summary.data?.failure_codes) ? summary.data.failure_codes : [];
+    const count = (key:string) => Number(totals[key] || 0);
+    const lines = [
+      "TAARIFA ZA UJUMBE · DUKA",
+      "Zinazosubiri: " + count("queued"),
+      "Zilizotumwa ndani ya saa 24: " + count("sent_last_24h"),
+      "Zilizoshindwa ndani ya saa 24: " + count("failed_last_24h"),
+      "Zilizozuiwa kwa kutokuwa na ruhusa: " + count("suppressed_total"),
+      "Zinazohitaji ukaguzi wa mkono: " + count("ambiguous_send_review"),
+      "Claims zilizokwama: " + count("stale_claims"),
+      "WABA hai zenye template iliyoidhinishwa: " + Number(connections.active_with_approved_template || 0),
+      "WABA hai zinazokosa template iliyoidhinishwa: " + Number(connections.active_missing_approved_template || 0),
+    ];
+    if (errors.length) lines.push("Sababu kuu za hitilafu: " + errors.slice(0,3).map((item:any)=>String(item.code)+" ("+Number(item.count||0)+")").join(", "));
+    lines.push("Kumbuka: ujumbe unaohitaji ukaguzi hautatumwa tena moja kwa moja.");
+    return lines.join("\\n");
+  }
+
   if (/^MAKUNDI$/i.test(message)) {
     const listed = await admin.rpc("whatsapp_manager_categories", { p_sender_hash: senderHash });
     if (listed.error) throw new Error("whatsapp_category_list_failed");
@@ -1279,6 +1305,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "Amri zinazopatikana:",
       "MUHTASARI — muhtasari wa biashara",
       "RIPOTI — takwimu za oda, malipo na madeni za siku 7 zilizopita",
+      "UJUMBE — hali ya taarifa za oda kwa wateja",
       "INTEL — bidhaa zinazouza, stock ndogo na delivery zinazochelewa",
       "REORDER — makadirio ya stock ya kuagiza tena",
       "SUPPLIER ONGEZA jina | simu | maelezo — sajili supplier",
