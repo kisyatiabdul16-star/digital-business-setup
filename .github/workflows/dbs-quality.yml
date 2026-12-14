@@ -64,6 +64,8 @@ jobs:
         run: node scripts/check_whatsapp_customer_notification_preferences.mjs
       - name: Check WhatsApp notification delivery engine
         run: node scripts/check_whatsapp_notification_delivery_engine.mjs
+      - name: Check WhatsApp notification delivery snapshot
+        run: node scripts/check_whatsapp_notification_delivery_snapshot.mjs
       - name: Check WhatsApp business insights snapshot
         run: node scripts/check_whatsapp_business_insights.mjs
       - name: Check WhatsApp smart reorder forecast
