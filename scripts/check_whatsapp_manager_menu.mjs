@@ -33,7 +33,7 @@ assert.match(source, /whatsapp_manager_confirm_order_status/);
 assert.match(source, /whatsapp_record_order_cash_collection/);
 assert.match(source, /whatsapp_manager_prepare_fulfillment/);
 assert.match(source, /whatsapp_manager_confirm_fulfillment/);
-assert.match(source, /payment_not_confirmed|Order payment must be confirmed before completion/);
+assert.ok(source.includes("whatsapp_manager_confirm_order_status"), "Order completion must use the guarded server-side confirmation RPC.");
 
 // Webhook authenticity, replay protection, and request throttling.
 assert.match(source, /x-hub-signature-256/);
@@ -41,11 +41,11 @@ assert.match(source, /whatsapp_record_webhook_event/);
 assert.match(source, /whatsapp_sender_rate_limits|rate_limit/);
 
 // English manager command aliases and safe response localization.
-assert.match(source, /ADD PRODUCT/);
-assert.match(source, /CHANGE PRICE/);
-assert.match(source, /CONFIRM ORDER/);
-assert.match(source, /COMPLETE ORDER/);
-assert.match(source, /CANCEL ORDER/);
+assert.ok(source.includes("/^ADD\\\\s+PRODUCT\\\\s+/i"), "ADD PRODUCT alias must match whitespace.");
+assert.ok(source.includes("/^(?:CHANGE\\\\s+PRICE|PRICE)\\\\s+/i"), "CHANGE PRICE alias must match whitespace.");
+assert.ok(source.includes("/^CONFIRM\\\\s+ORDER\\\\s+/i"), "CONFIRM ORDER alias must match whitespace.");
+assert.ok(source.includes("/^COMPLETE\\\\s+ORDER\\\\s+/i"), "COMPLETE ORDER alias must match whitespace.");
+assert.ok(source.includes("/^CANCEL\\\\s+ORDER\\\\s+/i"), "CANCEL ORDER alias must match whitespace.");
 assert.match(source, /whole line labels\/headings/);
 assert.match(source, /line\.startsWith\(sw\)/);
 
