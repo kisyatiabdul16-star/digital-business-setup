@@ -38,7 +38,7 @@ Deno.serve(async (req: Request) => {
   if (!admin) return reply({ error: "server_not_configured" }, 503);
 
   try {
-    const bearer = (req.headers.get("authorization") || "").match(/^Bearer\\s+(.+)$/i)?.[1] || "";
+    const bearer = (req.headers.get("authorization") || "").match(/^Bearer\s+(.+)$/i)?.[1] || "";
     if (bearer.length < 20) return reply({ error: "auth_required" }, 401);
     const { data: authData, error: authError } = await admin.auth.getUser(bearer);
     if (authError || !authData.user) return reply({ error: "auth_required" }, 401);
