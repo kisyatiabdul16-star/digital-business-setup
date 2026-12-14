@@ -2169,7 +2169,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     ).join("\n");
   }
 
-  if (/^DELIVERY\\s+RIPOTI$/i.test(message)) {
+  if (/^DELIVERY\s+RIPOTI$/i.test(message)) {
     const result = await admin.rpc("whatsapp_manager_delivery_snapshot", { p_sender_hash: senderHash });
     if (result.error) {
       if ((result.error.message || "").includes("Permission denied")) return "Ripoti ya delivery inapatikana kwa mmiliki au meneja pekee.";
@@ -2745,7 +2745,7 @@ Deno.serve(async (req: Request) => {
           ?String(message.interactive?.list_reply?.id||message.interactive?.button_reply?.id||"")
           :"";
         const managerPrompts: Record<string,string> = {
-          KM_DELIVERY:"Usimamizi wa delivery\nCourier ajisajili kupitia WhatsApp ya duka: COURIER JIUNGE | Jina | Eneo | Aina ya chombo\nMfano: COURIER JIUNGE | Juma | Kinondoni | motorcycle\nKisha tuma: DELIVERY REJEA | preparing\nKumkabidhi: DELIVERY REJEA | assigned | Juma | 255712345678\nCourier atasimamia KUBALI, NIMECHUKUA, NIKO NJIANI na NIMEFIKISHA. Mabadiliko ya mmiliki yanahitaji uthibitisho.",
+          KM_DELIVERY:"Usimamizi wa delivery\nRipoti: DELIVERY RIPOTI\nCourier ajisajili kupitia WhatsApp ya duka: COURIER JIUNGE | Jina | Eneo | Aina ya chombo\nMfano: COURIER JIUNGE | Juma | Kinondoni | motorcycle\nKisha tuma: DELIVERY REJEA | preparing\nKumkabidhi: DELIVERY REJEA | assigned | Juma | 255712345678\nCourier atasimamia KUBALI, NIMECHUKUA, NIKO NJIANI na NIMEFIKISHA. Mabadiliko ya mmiliki yanahitaji uthibitisho.",
 
           KM_ADD_PRODUCT:"Tuma bidhaa mpya kwa muundo huu:\nONGEZA Jina la bidhaa | Bei\nMfano: ONGEZA Sukari 1kg | 3000",
           KM_STAFF:"USIMAMIZI WA TIMU\nAlika: ONGEZA MFANYAKAZI Jina | Simu | manager/staff\nMfano: ONGEZA MFANYAKAZI Asha | 255712345678 | staff\nOrodha: WAFANYAKAZI\nOndoa: ONDOA MFANYAKAZI Simu\nMwaliko ni wa namba maalum, unaisha dakika 15 na hutumika mara moja. Mmiliki pekee ndiye anayeweza kualika au kuondoa timu.\nKubadili bei bado: BEI Jina | Bei mpya.",
