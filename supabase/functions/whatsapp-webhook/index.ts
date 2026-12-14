@@ -1408,6 +1408,27 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     ].join("\n");
   }
 
+  if(/^OMBI\s+UGAVI$/i.test(message)) {
+    const result=await admin.rpc("whatsapp_branch_stock_rebalance_snapshot",{
+      p_shop_id:operator.shop_id,p_sender_hash:senderHash,
+    });
+    if(result.error) {
+      const detail=result.error.message||"";
+      if(detail.includes("owner or manager")) return "OMBI UGAVI inapatikana kwa mmiliki au meneja pekee.";
+      return "Mapendekezo ya ugavi hayapatikani kwa sasa. Hakiki taarifa za stock na maombi ya matawi.";
+    }
+    const transfers=Array.isArray(result.data?.transfer_recommendations)?result.data.transfer_recommendations:[];
+    const products=Array.isArray(result.data?.product_summary)?result.data.product_summary:[];
+    return [
+      "MAPENDEKEZO YA UGAVI WA MATAWI",
+      "Mistari ya uhamisho: "+Number(result.data?.transfer_line_count||0),
+      "Jumla ya vipande vinavyoweza kuhamishwa: "+Number(result.data?.total_transfer_units||0),
+      ...(transfers.length?["\nHAMISHA STOCK",...transfers.slice(0,12).map((x:any)=>x.product+" · "+x.quantity+" pcs\n"+x.from_location+" → "+x.to_location)]:["Hakuna uhamisho wa ndani unaopendekezwa kwa sasa."]),
+      ...(products.length?["\nMAPENGO BAADA YA UGAVI",...products.slice(0,12).map((x:any)=>x.product+": baki "+x.remaining_purchase_gap+" pcs kununua")]:[]),
+      "\nHaya ni mapendekezo tu. Hakuna stock iliyohamishwa au PO iliyotengenezwa. Uhamisho halisi tumia workflow ya inventory transfer."
+    ].join("\n");
+  }
+
   const branchApproveMatch=message.match(/^OMBI\s+IDHINISHA\s+([A-Z0-9-]{3,40})\s*\|\s*(.{3,500})$/i);
   if(branchApproveMatch) {
     const result=await admin.rpc("whatsapp_approve_branch_purchase_request",{
