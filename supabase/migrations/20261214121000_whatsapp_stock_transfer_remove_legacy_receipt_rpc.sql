@@ -1,0 +1,1 @@
+drop function if exists public.whatsapp_receive_stock_transfer(uuid,text,text,uuid,text);
