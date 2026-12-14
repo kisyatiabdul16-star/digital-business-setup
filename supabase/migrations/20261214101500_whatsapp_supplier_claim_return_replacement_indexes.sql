@@ -1,0 +1,3 @@
+CREATE INDEX IF NOT EXISTS whatsapp_supplier_claim_returns_shop_fk_idx ON private.whatsapp_supplier_claim_returns(shop_id);
+CREATE INDEX IF NOT EXISTS whatsapp_supplier_claim_returns_receipt_fk_idx ON private.whatsapp_supplier_claim_returns(source_receipt_id);
+CREATE INDEX IF NOT EXISTS whatsapp_supplier_claim_replacements_shop_fk_idx ON private.whatsapp_supplier_claim_replacements(shop_id);
