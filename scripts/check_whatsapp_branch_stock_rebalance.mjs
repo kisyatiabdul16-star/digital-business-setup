@@ -12,7 +12,7 @@ assert.match(migration, /inventory_balances/);
 assert.match(migration, /rows between unbounded preceding and 1 preceding/i);
 assert.match(migration, /revoke all on function .* from public/i);
 assert.match(migration, /grant execute .* to service_role/i);
-assert.match(webhook, /OMBI\\s+UGAVI/);
+assert.match(webhook, /OMBI\s+UGAVI/);
 assert.match(webhook, /whatsapp_branch_stock_rebalance_snapshot/);
 assert.match(webhook, /OMBI UGAVI — mapendekezo/);
 assert.match(guide, /OMBI UGAVI/);
