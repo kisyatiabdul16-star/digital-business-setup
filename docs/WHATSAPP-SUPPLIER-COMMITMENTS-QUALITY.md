@@ -11,7 +11,7 @@ Example:
 
 `PO POKEA KAGUZI PO-123 | Sukari 1kg | 50 | 3 | Main Location | Pakiti 3 zimepasuka`
 
-In this example 47 good units are added to on-hand stock and 3 damaged units are added to blocked stock. Damaged units never become sellable stock. The receipt, PO item totals, inventory balance, and append-only inventory movement are committed atomically and use request idempotency.
+In this example All 50 units are recorded as received on-hand, while 3 damaged units are marked blocked; therefore 47 units are available for sale. Damaged units never become sellable stock. The receipt, PO item totals, inventory balance, and append-only inventory movement are committed atomically and use request idempotency.
 
 ## Supplier performance
 
