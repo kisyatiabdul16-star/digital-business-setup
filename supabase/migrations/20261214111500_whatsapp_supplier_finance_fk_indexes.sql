@@ -1,0 +1,3 @@
+CREATE INDEX IF NOT EXISTS whatsapp_supplier_invoices_supplier_fk_idx ON private.whatsapp_supplier_invoices(supplier_id);
+CREATE INDEX IF NOT EXISTS whatsapp_supplier_invoice_payments_invoice_fk_idx ON private.whatsapp_supplier_invoice_payments(invoice_id);
+CREATE INDEX IF NOT EXISTS whatsapp_supplier_credit_notes_invoice_fk_idx ON private.whatsapp_supplier_credit_notes(invoice_id);
