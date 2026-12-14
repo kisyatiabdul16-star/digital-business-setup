@@ -215,3 +215,16 @@ Do not label KhanWHSP production-ready until a real merchant WABA is connected a
 - Rollback-only SQL test passed: a second active intent was rejected; after the first intent was marked failed, a new attempt was accepted. Follow-up counts confirmed zero test orders and zero test intents remained.
 - The payment-intent RPC remains SECURITY DEFINER with an empty search_path and EXECUTE denied to anon/authenticated; service_role only.
 - Current live project has zero payment intents, zero payment events and zero paid orders. There is no active WABA connection and no deployed AzamPay callback Edge Function, so no live provider payment acceptance is claimed.
+
+
+## 2026-12-14 AzamPay refund ledger hardening
+
+- Added and applied migration `20261214250000_whatsapp_full_refund_ledger_and_callback_validation.sql` (live migration version `20261214071950`).
+- Added private refund ledger with a unique provider refund reference and at most one full refund per payment intent.
+- The payment-result RPC now accepts a full refund only for a previously verified AzamPay intent and paid order, and only when amount/currency exactly match the original payment.
+- Identical refund callback replays are idempotent; changed replay details and reused provider refund references are rejected and audited. Partial refunds are deliberately unsupported until a cumulative refund model is designed.
+- Rollback-only database verification passed: valid payment verification, wrong amount rejection, wrong currency rejection, one full refund accepted, identical replay accepted without duplication, changed replay rejected, and order/refund ledger reconciliation. All fixtures were rolled back.
+- Follow-up live counts show zero payment intents, zero refund rows and zero paid orders. No actual money was collected or refunded.
+- GitHub DBS Quality Checks run #678 passed for the documentation commit. The new refund-ledger static contract test has now been added to the workflow; its CI result must be checked on the resulting commit.
+- AzamPay checkout initiation and authenticated callback integration remain blocked pending the current official API contract, credentials issued specifically for KhanWHSP, and sandbox acceptance.
+- The official AzamPay developer landing page advertises REST APIs and a sandbox, and the hosted Checkout product advertises webhook notifications. The detailed official developer reference could not be retrieved during this pass; community SDK material is not treated as sufficient authority to invent callback authentication or payment request fields.
