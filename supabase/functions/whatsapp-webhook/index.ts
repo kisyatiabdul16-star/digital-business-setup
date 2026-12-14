@@ -1412,7 +1412,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "MADAI YA SUPPLIER",
       "Yasiyojibiwa: "+result.data.open_count+" · Yaliyokubaliwa: "+result.data.accepted_count,
       "Yaliyokataliwa: "+result.data.rejected_count+" · Yaliyofungwa: "+result.data.settled_count,
-      ...rows.slice(0,10).map((row:any)=>row.reference+" · "+row.status.toUpperCase()+"\n"+row.supplier+" / "+row.purchase_order+" / "+row.product+"\nKiasi: "+row.quantity_claimed+" · Suluhisho: "+(row.expected_resolution||"bado")+"\nSababu: "+row.reason)
+      ...rows.slice(0,10).map((row:any)=>row.reference+" · "+row.status.toUpperCase()+"\n"+row.supplier+" / "+row.purchase_order+" / "+row.product+"\nDai: "+row.quantity_claimed+" · Zilizorudishwa: "+(row.quantity_returned||0)+"\nReplacement nzuri: "+(row.replacement_good_units||0)+" · Zenye kasoro: "+(row.replacement_damaged_units||0)+"\nSuluhisho: "+(row.expected_resolution||"bado")+"\nSababu: "+row.reason)
     ].join("\n\n");
   }
 
