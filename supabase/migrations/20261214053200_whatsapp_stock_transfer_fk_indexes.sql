@@ -1,0 +1,4 @@
+create index if not exists whatsapp_stock_transfers_product_fk_idx on private.whatsapp_stock_transfers(product_id);
+create index if not exists whatsapp_stock_transfers_source_location_fk_idx on private.whatsapp_stock_transfers(source_location_id);
+create index if not exists whatsapp_stock_transfers_destination_location_fk_idx on private.whatsapp_stock_transfers(destination_location_id);
+create index if not exists whatsapp_stock_transfer_events_transfer_fk_idx on private.whatsapp_stock_transfer_events(transfer_id);
