@@ -30,6 +30,6 @@ assert.match(fkIndex, /whatsapp_branch_purchase_requests_converted_po_fk_idx/);
 for (const command of ["BRANCH\\s+", "OMBI\\s+ANZA", "OMBI\\s+BIDHAA", "OMBI\\s+TUMA", "OMBI\\s+ORODHA", "OMBI\\s+IDHINISHA", "OMBI\\s+KATAA", "OMBI\\s+GEUZA"]) {
   assert.match(webhook, new RegExp(command));
 }
-assert.match(webhook, /hmac\\(senderHashSecret,targetPhone\\)/);
+assert.ok(webhook.includes("hmac(senderHashSecret,targetPhone)"));
 assert.match(guide, /Aggregated demand is a planning view/);
 console.log("WhatsApp branch procurement checks passed.");
