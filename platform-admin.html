@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="sw">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#102b36">
+<link rel="icon" type="image/svg+xml" href="./assets/brand/khan-digital-mark.svg">
+<title>Platform Admin Console | KhanWHSP</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+<style>
+:root{color-scheme:light;--ink:#142b3a;--green:#08765d;--muted:#64748b;--line:#e2e8f0;--bg:#f3f7f5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 Inter,Arial,sans-serif}
+header{background:#fff;border-bottom:1px solid var(--line);padding:16px 22px}nav{max-width:1000px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+a{color:var(--green);font-weight:700;text-decoration:none}main{max-width:1000px;margin:34px auto;padding:0 18px 50px}
+.hero,.panel{background:#fff;border:1px solid var(--line);border-radius:17px;padding:clamp(20px,4vw,30px);box-shadow:0 8px 28px #142b3a0a}
+.eyebrow{font-size:11px;letter-spacing:.12em;font-weight:900;color:var(--green)}h1{font-size:clamp(28px,5vw,42px);line-height:1.15;margin:8px 0}h2{font-size:19px;margin:0 0 8px}
+.muted{color:var(--muted)}.status{margin:18px 0;padding:14px;border-radius:11px;background:#f1f5f9;border:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
+.tile{border:1px solid var(--line);border-radius:13px;padding:17px;background:#fbfdfc}.tile strong{display:block;font-size:16px}.tile span{font-size:13px;color:var(--muted)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}button{border:0;border-radius:10px;padding:12px 16px;background:var(--green);color:white;font-weight:800;cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#64748b}
+[hidden]{display:none!important}footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
+</style>
+</head>
+<body>
+<header><nav><strong>KhanWHSP · Platform Admin</strong><a href="./whatsapp-manager.html">Rudi WhatsApp Manager</a></nav></header>
+<main>
+<section class="hero">
+<span class="eyebrow">SECURE PLATFORM CONSOLE</span>
+<h1>Usimamizi mkuu wa jukwaa</h1>
+<p class="muted">Eneo hili ni la wasimamizi wa jukwaa waliothibitishwa. Ruhusa hukaguliwa na seva kwa kila ombi; kuingia kwenye akaunti pekee hakukupi mamlaka ya usimamizi.</p>
+<div id="status" class="status" role="status" aria-live="polite">Inakagua kikao chako salama...</div>
+<div class="actions"><button id="refresh" type="button">Kagua ruhusa tena</button><button id="signIn" class="secondary" type="button" hidden>Ingia kwenye akaunti</button><button id="signOut" class="secondary" type="button" hidden>Toka</button></div>
+</section>
+<section id="adminPanel" class="panel" style="margin-top:16px" hidden>
+<h2>Utambulisho wa msimamizi</h2>
+<div class="grid">
+<div class="tile"><span>Jukumu</span><strong id="role">—</strong></div>
+<div class="tile"><span>Hali ya idhini</span><strong id="approval">—</strong></div>
+<div class="tile"><span>Lebo ya akaunti</span><strong id="label">—</strong></div>
+</div>
+<h2 style="margin-top:24px">Hali ya uwezo</h2>
+<p id="capabilities" class="muted">Inapakia uwezo ulioruhusiwa...</p>
+<div class="status">Kwa sasa console hii ni ya uthibitishaji wa ufikiaji tu. Hakuna vitendo vya kubadilisha biashara, malipo, watumiaji au ruhusa vilivyoamilishwa hapa.</div>
+</section>
+<section id="deniedPanel" class="panel" style="margin-top:16px" hidden>
+<h2>Ufikiaji haujaidhinishwa</h2>
+<p class="muted">Akaunti hii haijaorodheshwa kama msimamizi hai aliyeidhinishwa. Hakuna taarifa za usimamizi zitakazoonyeshwa. Usijaribu kutumia akaunti au namba ya mtu mwingine.</p>
+</section>
+<section class="panel" style="margin-top:16px">
+<h2>Ulinzi wa mfumo</h2>
+<ul class="muted">
+<li>Uthibitishaji wa kikao na ukaguzi wa jukumu hufanyika upande wa seva.</li>
+<li>Ufikiaji wa moja kwa moja wa jedwali la wasimamizi haupewi browser.</li>
+<li>Matukio ya ukaguzi huhifadhiwa bila kuruhusu kubadilishwa au kufutwa.</li>
+<li>Vitendo nyeti vitahitaji uthibitisho wa ziada na kumbukumbu ya ukaguzi.</li>
+</ul>
+</section>
+</main>
+<footer>© 2026 KhanWHSP · Secure administration</footer>
+<script>
+"use strict";
+const SUPABASE_URL="https://mrtfagryspzupulbutra.supabase.co";
+const SUPABASE_KEY="sb_publishable_K8BBuF6ZJgqDpha-ItDSOg_L13kax0b";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const $=id=>document.getElementById(id);
+let checking=false;
+function status(message){$("status").textContent=message;}
+function clearAdmin(){ $("adminPanel").hidden=true; $("deniedPanel").hidden=true; }
+async function checkAccess(){
+ if(checking)return;checking=true;$("refresh").disabled=true;clearAdmin();
+ try{
+  const {data:{session},error:sessionError}=await db.auth.getSession();
+  if(sessionError)throw sessionError;
+  if(!session){status("Hujaingia kwenye akaunti. Ingia kwanza ili seva iweze kukagua ruhusa zako.");$("signIn").hidden=false;$("signOut").hidden=true;return;}
+  $("signIn").hidden=true;$("signOut").hidden=false;
+  status("Kikao kimepatikana. Seva inathibitisha ruhusa za msimamizi...");
+  const {data,error}=await db.functions.invoke("platform-admin",{body:{action:"status"}});
+  if(error){
+   let message=error.message||"Imeshindikana kuthibitisha ruhusa.";
+   if(error.context&&typeof error.context.json==="function"){
+    try{const body=await error.context.json();if(body&&body.error)message=body.error;}catch(_){}
+   }
+   if(/403|not authorized|not an active|forbidden/i.test(message)){status("Akaunti imeingia lakini haijaidhinishwa kuwa msimamizi.");$("deniedPanel").hidden=false;return;}
+   throw new Error(message);
+  }
+  if(!data||data.ok!==true||!data.admin){status("Seva haikurudisha uthibitisho halali wa msimamizi.");$("deniedPanel").hidden=false;return;}
+  $("role").textContent=String(data.admin.role||"—").replaceAll("_"," ");
+  $("approval").textContent=data.admin.approvedAt?"Imeidhinishwa":"Haijathibitishwa";
+  $("label").textContent=data.admin.displayLabel||"Msimamizi";
+  const caps=data.capabilities||{};
+  $("capabilities").textContent=Object.keys(caps).length
+   ?Object.entries(caps).map(([key,value])=>key.replaceAll("_"," ")+": "+(value===true?"Ruhusa ipo":value===false?"Haijawezeshwa":String(value))).join(" · ")
+   :"Hakuna uwezo wa ziada ulioamilishwa.";
+  $("adminPanel").hidden=false;
+  status("Uthibitisho wa seva umefanikiwa. Console iko kwenye hali ya kusoma tu.");
+ }catch(error){status("Hitilafu ya uthibitishaji: "+(error.message||"Jaribu tena baadaye."));}
+ finally{checking=false;$("refresh").disabled=false;}
+}
+$("refresh").addEventListener("click",checkAccess);
+$("signIn").addEventListener("click",()=>{window.location.href="./login.html";});
+$("signOut").addEventListener("click",async()=>{const {error}=await db.auth.signOut();if(error){status("Imeshindikana kutoka: "+error.message);return;}clearAdmin();$("signOut").hidden=true;$("signIn").hidden=false;status("Umetoka kwenye akaunti.");});
+db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_IN"||event==="SIGNED_OUT"||event==="TOKEN_REFRESHED")setTimeout(checkAccess,0);});
+checkAccess();
+</script>
+</body>
+</html>
