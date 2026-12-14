@@ -162,5 +162,5 @@ Do not label KhanWHSP production-ready until a real merchant WABA is connected a
 - Replayed the same courier status request ID; the RPC returned duplicate without adding a second event.
 - Verified exactly 7 immutable fulfillment events and 7 deduplicated customer notification outbox rows for the scenario. All temporary orders, courier profiles, manager operator, events and outbox records were rolled back; follow-up counts are zero.
 - Customer tracking webhook supplies the WhatsApp sender number (message.from) to the tracking RPC; it does not accept an arbitrary phone number typed into the message.
-- Added scripts/check_whatsapp_delivery_lifecycle.mjs to DBS Quality Checks. CI run #660 is running; the final CI status must be checked before marking the new regression contract PASS.
+- Added scripts/check_whatsapp_delivery_lifecycle.mjs to DBS Quality Checks. CI run #661 passed, including the delivery lifecycle regression contract.
 - Delivery tests are database-level rollback tests. No actual courier WhatsApp conversation, live customer notification, WABA delivery or physical delivery was performed; those remain blocked by Meta onboarding and live acceptance.
