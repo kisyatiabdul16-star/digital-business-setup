@@ -586,7 +586,7 @@ async function createOrderFromWhatsApp(
   value: any,
   connection: any,
   language: "sw" | "en" = "sw",
-): Promise<{ text: string; orderId?: string }> {
+): Promise<{ text: string; orderId?: string; orderReference?: string }> {
   const rawItems = message.order?.product_items;
   if (!Array.isArray(rawItems) || rawItems.length < 1 || rawItems.length > 100) {
     return { text: language === "en" ? "Your cart contains unreadable items. Please reopen the catalogue and try again." : "Oda haikuwa na bidhaa zinazosomeka. Tafadhali fungua katalogi tena kisha jaribu kuagiza." };
@@ -638,6 +638,7 @@ async function createOrderFromWhatsApp(
   if (!order?.order_reference || !order?.order_id) throw new Error("whatsapp_order_reference_missing");
   return {
     orderId: String(order.order_id),
+    orderReference: String(order.order_reference),
     text: [
       (language === "en" ? "We received your order at " : "Tumepokea oda yako kwa ") + connection.shop_name + ".",
       (language === "en" ? "Order number: " : "Namba ya oda: ") + order.order_reference,
@@ -664,6 +665,11 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
   let customerLanguage: "sw" | "en" = languageResult.data === "en" ? "en" : "sw";
 
   const incomingText = message.type === "text" ? cleanText(String(message.text?.body || "")) : "";
+  const interactiveReplyId = message.type === "interactive"
+    ? String(message.interactive?.list_reply?.id || message.interactive?.button_reply?.id || "")
+    : message.type === "button"
+    ? String(message.button?.payload || "")
+    : "";
 
   // A verified shop owner/manager/staff member may operate this same shop
   // through its own connected WhatsApp Business number. Customer messages
@@ -1062,9 +1068,56 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
     return;
   }
 
+  const cashOnDeliveryChoice = interactiveReplyId.match(/^KHAN_PAY_COD_([A-Z0-9_-]{3,80})$/i);
+  if (cashOnDeliveryChoice) {
+    const orderReference = cashOnDeliveryChoice[1].toUpperCase();
+    const paymentIntent = await admin.rpc("whatsapp_create_order_payment_intent", {
+      p_phone_number_id: phoneNumberId,
+      p_customer_phone: String(message.from),
+      p_order_reference: orderReference,
+      p_request_id: await deterministicUuid("whatsapp-cod-payment:" + phoneNumberId + ":" + senderHash + ":" + orderReference),
+      p_method: "cash_on_delivery",
+      p_payer_phone: null,
+    });
+    if (paymentIntent.error) {
+      const detail = paymentIntent.error.message || "";
+      if (detail.includes("Order not found")) {
+        await sendShopText(phoneNumberId, connection.token, String(message.from),
+          customerLanguage === "en" ? "I could not match that order to your WhatsApp number. Please contact the shop." : "Sijaweza kuoanisha oda hiyo na namba yako ya WhatsApp. Tafadhali wasiliana na duka.");
+      } else {
+        console.error("Cash-on-delivery intent creation failed:", detail);
+        await sendShopText(phoneNumberId, connection.token, String(message.from),
+          customerLanguage === "en" ? "Cash on delivery could not be selected right now. Please contact the shop." : "Chaguo la kulipa ukipokea halijafanikiwa kwa sasa. Tafadhali wasiliana na duka.");
+      }
+      return;
+    }
+    const intent = Array.isArray(paymentIntent.data) ? paymentIntent.data[0] : paymentIntent.data;
+    await sendShopText(phoneNumberId, connection.token, String(message.from), [
+      customerLanguage === "en" ? "CASH ON DELIVERY SELECTED ✓" : "UMCHAGUA KULIPA UKIPOKEA ✓",
+      (customerLanguage === "en" ? "Order: " : "Oda: ") + orderReference,
+      (customerLanguage === "en" ? "Amount due: " : "Kiasi cha kulipa: ") + money(intent?.amount, intent?.currency || "TZS"),
+      customerLanguage === "en"
+        ? "Pay the courier when your order arrives. The shop will confirm collection in its WhatsApp manager."
+        : "Lipa kwa courier bidhaa zitakapofika. Duka litathibitisha kupokea fedha kupitia WhatsApp Manager yake.",
+    ].join("\n"));
+    return;
+  }
+
   if (eventType === "order") {
     const orderResult = await createOrderFromWhatsApp(message, value, connection, customerLanguage);
     await sendShopText(phoneNumberId, connection.token, String(message.from), orderResult.text);
+    if (orderResult.orderReference) {
+      await sendShopButtons(
+        phoneNumberId,
+        connection.token,
+        String(message.from),
+        customerLanguage === "en" ? "Choose an available payment method." : "Chagua njia ya malipo inayopatikana.",
+        [{
+          id: "KHAN_PAY_COD_" + orderResult.orderReference,
+          title: customerLanguage === "en" ? "Cash on delivery" : "Lipa ukipokea",
+        }],
+      );
+    }
     if (orderResult.orderId) {
       let flowSent = false;
       if (connection.checkout_flow_id) {
