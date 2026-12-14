@@ -80,32 +80,55 @@ const graphVersion = Deno.env.get("META_GRAPH_API_VERSION") || Deno.env.get("WHA
 const assistantDisplayNumber = Deno.env.get("WHATSAPP_ASSISTANT_DISPLAY_NUMBER") || "";
 
 async function sendText(recipient: string, body: string): Promise<void> {
-  if (!accessToken || !assistantPhoneNumberId || !/^v[0-9]+\.[0-9]+$/.test(graphVersion)) {
+  if (!accessToken || !assistantPhoneNumberId || !/^v[0-9]+\\.[0-9]+$/.test(graphVersion)) {
     throw new Error("whatsapp_sender_not_configured");
   }
 
-  const response = await fetch(
-    "https://graph.facebook.com/" + graphVersion + "/" + assistantPhoneNumberId + "/messages",
-    {
-      method: "POST",
-      headers: {
-        "Authorization": "Bearer " + accessToken,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        recipient_type: "individual",
-        to: recipient,
-        type: "text",
-        text: { preview_url: false, body: body.slice(0, 3800) },
-      }),
-    },
-  );
+  // WhatsApp text messages have a bounded body size. Split long command
+  // directories on line boundaries so merchants receive every command.
+  const chunks: string[] = [];
+  let current = "";
+  for (const line of body.split("\n")) {
+    const pieces = line.length > 3500
+      ? line.match(/[\\s\\S]{1,3500}/g) || [line]
+      : [line];
+    for (const piece of pieces) {
+      const candidate = current ? current + "\n" + piece : piece;
+      if (candidate.length > 3500 && current) {
+        chunks.push(current);
+        current = piece;
+      } else {
+        current = candidate;
+      }
+    }
+  }
+  if (current || chunks.length === 0) chunks.push(current);
 
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    console.error("WhatsApp send failed:", response.status, detail.slice(0, 400));
-    throw new Error("whatsapp_send_failed");
+  for (const chunk of chunks) {
+    const response = await fetch(
+      "https://graph.facebook.com/" + graphVersion + "/" + assistantPhoneNumberId + "/messages",
+      {
+        method: "POST",
+        headers: {
+          "Authorization": "Bearer " + accessToken,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          recipient_type: "individual",
+          to: recipient,
+          type: "text",
+          text: { preview_url: false, body: chunk },
+        }),
+        signal: AbortSignal.timeout(20000),
+      },
+    );
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      console.error("WhatsApp send failed:", response.status, detail.slice(0, 400));
+      throw new Error("whatsapp_send_failed");
+    }
   }
 }
 
