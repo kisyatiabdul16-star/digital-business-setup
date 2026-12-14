@@ -27,6 +27,9 @@ assert.match(migration, /deleted_at IS NULL/);
 assert.match(migration, /coalesce\(is_anonymous, false\) = false/);
 assert.match(migration, /last_sign_in_at >= now\(\) - interval '30 days'/);
 assert.match(migration, /FROM private\.order_payment_intents/);
+assert.match(migration, /FROM private\.whatsapp_webhook_events/);
+assert.match(migration, /connection_status = 'active'/);
+assert.match(migration, /received_at >= now\(\) - interval '30 days'/);
 assert.match(migration, /REVOKE ALL ON FUNCTION public\.platform_admin_overview_snapshot\(\) FROM PUBLIC, anon, authenticated/);
 assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.platform_admin_overview_snapshot\(\) TO service_role/);
 
