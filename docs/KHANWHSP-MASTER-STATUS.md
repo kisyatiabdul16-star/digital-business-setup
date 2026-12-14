@@ -256,3 +256,15 @@ Do not label KhanWHSP production-ready until a real merchant WABA is connected a
 - Fixed the server bearer-token whitespace parser and redeployed `platform-admin` as ACTIVE v2. The function continues to verify the user session itself (`verify_jwt=false` by design) and checks the active, approved admin record server-side.
 - No admin has been provisioned or activated. No platform metrics or write actions are exposed yet.
 - GitHub Actions run #695 is in progress for the latest source commit; do not mark the latest changes CI-passed until the run completes.
+
+
+## 2026-12-14 — Platform overview metrics
+
+- Inspected actual database columns before adding aggregate metrics. Confirmed the platform tables and fields used: `public.shops(status)`, `public.products`, `public.orders(created_at,payment_status)`, and `private.order_payment_intents`.
+- Added `overview` action to the `platform-admin` Edge Function and deployed ACTIVE v3.
+- Overview returns aggregate counts only: shops total/active, products, orders total, orders created in the last 30 days, orders marked paid, and payment intents. No customer names, phone numbers, order line items, or payment identifiers are returned.
+- Every successful overview read is recorded in the append-only admin audit table; denied access now fails closed if the denial audit cannot be written.
+- Updated `platform-admin.html` to request the overview action and display these server-returned metrics only after server-side admin authorization.
+- SQL validation snapshot at implementation time: 1 shop (1 active), 1 product, 2 orders (both within 30 days), 0 orders marked paid, 0 payment intents. These are live database counts at that time, not production performance claims.
+- Admin account remains unprovisioned; dashboard metrics remain inaccessible to non-admin users. Write actions remain disabled.
+- CI run #696 completed successfully for the prior admin-auth checkpoint. The latest overview/UI changes require their own successful CI run before being marked CI-verified.
