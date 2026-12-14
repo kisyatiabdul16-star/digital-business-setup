@@ -189,6 +189,7 @@ Deno.serve(async (req: Request) => {
       merchantAccounts: Number(snapshot.merchant_accounts || 0),
       customersWithOrders: Number(snapshot.customers_with_orders || 0),
       whatsappCustomerProfiles: Number(snapshot.whatsapp_customer_profiles || 0),
+      whatsappCustomersActiveLast30Days: Number(snapshot.whatsapp_customers_active_last_30_days || 0),
       generatedAt: snapshot.generated_at || new Date().toISOString(),
       windowDays: Number(snapshot.window_days || 30),
     };
