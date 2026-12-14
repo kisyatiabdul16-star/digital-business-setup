@@ -178,3 +178,13 @@ Do not label KhanWHSP production-ready until a real merchant WABA is connected a
 - Updated and deployed `whatsapp-notification-worker` v4. The worker runs stale-send reconciliation before claiming new events and fails closed if reconciliation fails.
 - Verified the new RPC is SECURITY DEFINER with an empty search_path, EXECUTE denied to anon/authenticated and granted to service_role. Current reconciliation changed zero rows; the live notification outbox is empty and there are zero WhatsApp shop connections.
 - No notification cron was enabled and no outbound WhatsApp message was sent. Meta/WABA onboarding and live delivery acceptance remain pending.
+
+
+## 2026-12-14 WhatsApp customer journey and consent audit
+
+- Reviewed the webhook customer path for native WhatsApp catalogue orders, order creation, one-time checkout Flow sessions, delivery-location sessions, customer order lookup, tracking, and notification preferences.
+- Confirmed inbound webhook payloads are HMAC-SHA256 verified against the raw request body before processing. Provider message IDs are deduplicated; failed events may be retried up to five attempts, while already processed duplicates are ignored. Webhook event RPCs are SECURITY DEFINER with an empty search_path and service-role-only execution.
+- Confirmed customer order lookup RPCs are service-role-only and scope results to the active shop connected to the receiving WhatsApp phone number plus the sender's WhatsApp number. Checkout Flow completion binds a single-use, expiring token to the same phone-number ID and sender hash.
+- Found a consent edge case: the generic `STOP` command disabled order notifications but did not revoke a separate marketing opt-in. Updated the webhook so `STOP` now disables both order updates and marketing consent for that shop. Rejoining marketing still requires the explicit `ANZA MATANGAZO` command; `ANZA` only re-enables service/order updates.
+- Deployed WhatsApp webhook v66 and committed the correction to `main` (commit `de4cb3eef8ed28114698bebaf2664bbdc1bae41d`).
+- Live database review confirms zero WhatsApp shop connections, zero catalog connections, zero marketing-consent rows and zero customer notification preference rows. Therefore these are code and database-policy reviews, not real customer acceptance tests. Meta/WABA onboarding is still required to test the journey with actual customers.
