@@ -527,6 +527,78 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
 
   const incomingText = message.type === "text" ? cleanText(String(message.text?.body || "")) : "";
 
+  // A verified shop owner/manager/staff member may operate this same shop
+  // through its own connected WhatsApp Business number. Customer messages
+  // remain on the customer path unless the sender is explicitly linked to
+  // this exact shop; this prevents cross-tenant command execution.
+  const managerContextResult = await admin.rpc("whatsapp_manager_context", {
+    p_sender_hash: senderHash,
+  });
+  if (managerContextResult.error) throw new Error("whatsapp_connected_number_manager_lookup_failed");
+  const managerRows = Array.isArray(managerContextResult.data)
+    ? managerContextResult.data
+    : (managerContextResult.data ? [managerContextResult.data] : []);
+  const connectedNumberManager = managerRows[0];
+
+  if (connectedNumberManager?.shop_id &&
+      String(connectedNumberManager.shop_id) === String(connection.shop_id)) {
+    const managerLanguageResult = await admin.schema("private").rpc("whatsapp_get_manager_language", {
+      p_phone_number_id: phoneNumberId,
+      p_sender_hash: senderHash,
+    });
+    if (managerLanguageResult.error) throw new Error("connected_number_manager_language_lookup_failed");
+    const managerLanguage: "sw" | "en" = managerLanguageResult.data === "en" ? "en" : "sw";
+    const selectedId = message.type === "interactive"
+      ? String(message.interactive?.list_reply?.id || message.interactive?.button_reply?.id || "")
+      : message.type === "button"
+      ? String(message.button?.payload || "")
+      : "";
+
+    const connectedManagerCommands: Record<string, string> = {
+      KM_SUMMARY: "MUHTASARI",
+      KM_PRODUCTS: "BIDHAA",
+      KM_ORDERS: "ODA",
+      KM_STOCK: "STOCK",
+      KM_DELIVERY: "DELIVERY RIPOTI",
+      KM_STAFF: "WAFANYAKAZI",
+      KM_PURCHASES: "MANUNUZI",
+      KM_MORE: "MENYU",
+    };
+    const connectedManagerPrompts: Record<string, string> = {
+      KM_ADD_PRODUCT: managerLanguage === "en"
+        ? "Add a product: ONGEZA Product name | Price\\nExample: ONGEZA Sugar 1kg | 3000\\nAfter confirmation, send the product photo here."
+        : "Ongeza bidhaa: ONGEZA Jina la bidhaa | Bei\\nMfano: ONGEZA Sukari 1kg | 3000\\nBaada ya kuthibitisha, tuma picha ya bidhaa hapa.",
+      KM_CHANGE_PRICE: managerLanguage === "en"
+        ? "Change price: BEI Product name | New price\\nExample: BEI Sugar 1kg | 3500"
+        : "Badili bei: BEI Jina la bidhaa | Bei mpya\\nMfano: BEI Sukari 1kg | 3500",
+    };
+
+    if (message.type === "image") {
+      await sendShopText(
+        phoneNumberId,
+        connection.token,
+        String(message.from),
+        await handleAssistantProductImage(senderHash, message),
+      );
+    } else if (connectedManagerPrompts[selectedId]) {
+      await sendShopText(phoneNumberId, connection.token, String(message.from), connectedManagerPrompts[selectedId]);
+    } else {
+      const command = connectedManagerCommands[selectedId] || incomingText;
+      const answer = command
+        ? await handleCommand(senderHash, command)
+        : (managerLanguage === "en"
+          ? "Send MENU to see your shop services, or type a command such as SUMMARY, PRODUCTS, ORDERS or STOCK."
+          : "Tuma MENYU kuona huduma za duka lako, au andika amri kama MUHTASARI, BIDHAA, ODA au STOCK.");
+      await sendShopText(
+        phoneNumberId,
+        connection.token,
+        String(message.from),
+        localizeManagerResponse(answer, managerLanguage),
+      );
+    }
+    return;
+  }
+
   if (/^(POINTI|POINTI ZANGU|LOYALTY|MY POINTS)$/i.test(incomingText)) {
     const customerPhone = String(message.from || "").replace(/\D/g, "");
     if (!/^[0-9]{8,15}$/.test(customerPhone) || !senderHashSecret) {
