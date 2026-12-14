@@ -2,7 +2,7 @@
 <html lang="sw"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,follow"><title>Khan Digital | Fedha</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script><style>
 :root{font-family:Inter,Arial,sans-serif;color:#172033;background:#f4f6fb}*{box-sizing:border-box}body{margin:0}.shell{max-width:1120px;margin:auto;padding:24px}.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.head a{color:#1769e0;text-decoration:none}.muted{color:#64748b}.panel{background:white;border:1px solid #e4e9f2;border-radius:16px;padding:20px;margin:18px 0;box-shadow:0 6px 24px #14213d0a}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}.tabs button,button{border:0;border-radius:9px;padding:11px 15px;background:#1769e0;color:white;font-weight:700;cursor:pointer}.tabs button.active{background:#14213d}.tabs button.secondary,.secondary{background:#64748b}.tab{display:none}.tab.active{display:block}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}label{display:block;font-weight:650;font-size:13px;margin:10px 0 5px}input,select,textarea{width:100%;padding:11px;border:1px solid #d6dce8;border-radius:8px;font:inherit;background:white}textarea{min-height:70px}.form-actions{margin-top:14px}button:disabled{opacity:.5}table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;padding:10px;border-bottom:1px solid #edf0f5;vertical-align:top}th{color:#64748b;font-size:12px}.table-wrap{overflow:auto}.status{padding:10px;border-radius:9px;background:#eef4ff;margin:14px 0;white-space:pre-wrap}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}.metric{background:#f7f9fc;padding:14px;border-radius:12px}.metric b{display:block;font-size:20px;margin-top:5px}.small{font-size:12px}.danger{background:#b42318}@media(max-width:600px){.shell{padding:14px}.panel{padding:15px}td,th{padding:8px}}
 </style></head><body><main class="shell">
-<div class="head"><div><a href="./dashboard.html">← Dashboard</a><h1 style="margin:8px 0">Khan Digital — Usimamizi wa Fedha</h1><div class="muted" id="shopLabel">Inathibitisha akaunti...</div></div><button id="logout" class="secondary">Ondoka</button></div>
+<div class="head"><div><a href="./dashboard.html" id="backDashboard">← Dashboard</a><h1 style="margin:8px 0">Khan Digital — Usimamizi wa Fedha</h1><div class="muted" id="shopLabel">Inathibitisha akaunti...</div></div><div style="display:flex;gap:8px;align-items:center"><label for="financeLanguage" style="margin:0">Lugha / Language</label><select id="financeLanguage" aria-label="Language" style="width:auto;min-width:110px"><option value="sw">Kiswahili</option><option value="en">English</option></select><button id="logout" class="secondary">Ondoka</button></div></div>
 <div id="notice" class="status" role="status">Inapakia...</div>
 <div class="tabs"><button class="active" data-tab="overview">Muhtasari</button><button data-tab="expenses">Matumizi</button><button data-tab="employees">Wafanyakazi</button><button data-tab="payroll">Mishahara</button><button data-tab="tax">Kodi</button><button data-tab="refunds">Refunds</button></div>
 <section id="overview" class="tab active"><div class="panel"><h2>Muhtasari wa fedha</h2><div class="grid"><div><label>Tarehe kuanzia</label><input id="fromDate" type="date"></div><div><label>Tarehe hadi</label><input id="toDate" type="date"></div></div><div class="form-actions"><button id="loadReport">Tengeneza ripoti</button></div><div id="report" class="cards" style="margin-top:14px"></div></div><div class="panel"><h3>Matumizi ya karibuni</h3><div id="expenseList" class="table-wrap"></div><h3>Mizunguko ya mishahara</h3><div id="payrollList" class="table-wrap"></div></div></section>
@@ -18,7 +18,7 @@ const $=id=>document.getElementById(id), notice=t=>{$("notice").textContent=t};
 const today=new Date().toISOString().slice(0,10);
 $("fromDate").value=today.slice(0,8)+"01";$("toDate").value=today;
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const fmt=(n,c)=>new Intl.NumberFormat("sw-TZ",{style:"currency",currency:c||"TZS",maximumFractionDigits:2}).format(Number(n||0));
+const fmt=(n,c)=>new Intl.NumberFormat(currentFinanceLanguage === "sw" ? "sw-TZ" : "en-US",{style:"currency",currency:c||"TZS",maximumFractionDigits:2}).format(Number(n||0));
 const rpc=async(name,args)=>{const {data,error}=await db.rpc(name,args);if(error)throw error;return data};
 const table=(headers,rows)=>rows.length?'<table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>':'<p class="muted">Hakuna rekodi bado.</p>';
 const refresh=async()=>{snapshot=await rpc("finance_workspace_snapshot",{p_shop_id:shop.id});render();};
@@ -45,4 +45,99 @@ $("taxAssessmentForm").onsubmit=async ev=>{ev.preventDefault();const f=new FormD
 $("refundForm").onsubmit=async ev=>{ev.preventDefault();const f=new FormData(ev.target),opt=$("paymentSelect").selectedOptions[0];try{await rpc("finance_request_refund",{p_shop_id:shop.id,p_payment_intent_id:f.get("payment"),p_request_id:crypto.randomUUID(),p_request_reference:f.get("ref"),p_amount:Number(f.get("amount")),p_currency:opt.dataset.currency,p_reason:f.get("reason")});ev.target.reset();await refresh();notice("Ombi la refund limewasilishwa.");}catch(e){notice("Hitilafu: "+e.message)}};
 $("loadReport").onclick=async()=>{try{const r=await rpc("finance_report_snapshot",{p_shop_id:shop.id,p_from:$("fromDate").value,p_to:$("toDate").value});$("report").innerHTML=(r.by_currency||[]).map(x=>'<div class="metric"><span>'+esc(x.currency)+'</span><b>'+fmt(x.expenses,x.currency)+'</b><small>Matumizi · Payroll net '+fmt(x.payroll_net,x.currency)+'</small></div>').join('')||'<p>Hakuna taarifa kwa kipindi hiki.</p>';notice("Ripoti imepakiwa.");}catch(e){notice("Hitilafu ya ripoti: "+e.message)}};
 (async()=>{try{const {data,error}=await db.auth.getUser();if(error||!data.user){location.href="./login.html";return;}user=data.user;const s=await db.from("shops").select("id,shop_name,currency").eq("owner_id",user.id).maybeSingle();if(s.error)throw s.error;if(!s.data){notice("Akaunti hii bado haina duka. Tengeneza duka kwanza kwenye Dashboard.");return;}shop=s.data;$("shopLabel").textContent=shop.shop_name+" · "+shop.currency;await refresh();notice("Fedha zimepakiwa. Taarifa zinahifadhiwa kwa duka lako pekee.");}catch(e){notice("Imeshindikana kufungua fedha: "+e.message)}})();
+</script>
+<script>
+/* Khan Digital Finance bilingual interface: Swahili + English only. */
+let currentFinanceLanguage = localStorage.getItem("khan_finance_language") === "en" ? "en" : "sw";
+const financeTranslations = {
+"← Dashboard":"← Dashboard",
+"Khan Digital — Usimamizi wa Fedha":"Khan Digital — Financial Management",
+"Inathibitisha akaunti...":"Verifying account...",
+"Ondoka":"Log out","Inapakia...":"Loading...",
+"Muhtasari":"Overview","Matumizi":"Expenses","Wafanyakazi":"Employees","Mishahara":"Payroll","Kodi":"Tax","Refunds":"Refunds",
+"Muhtasari wa fedha":"Financial overview","Tarehe kuanzia":"From date","Tarehe hadi":"To date","Tengeneza ripoti":"Generate report",
+"Matumizi ya karibuni":"Recent expenses","Mizunguko ya mishahara":"Payroll runs",
+"Rekodi matumizi ya biashara":"Record business expense","Rejea ya matumizi":"Expense reference","Kiasi":"Amount","Sarafu":"Currency","Tarehe":"Date",
+"Mlipwaji / muuzaji":"Payee / supplier","Njia ya malipo":"Payment method","Maelezo":"Description","Rejea ya malipo (hiari)":"Payment reference (optional)","Hifadhi matumizi":"Save expense",
+"Ongeza mfanyakazi":"Add employee","Namba ya mfanyakazi":"Employee number","Jina kamili":"Full name","Cheo":"Job title","Simu":"Phone",
+"Mshahara wa msingi":"Base salary","Marudio":"Pay frequency","Kila mwezi":"Monthly","Kila wiki":"Weekly","Kila siku":"Daily","Hifadhi mfanyakazi":"Save employee",
+"Tengeneza payroll":"Create payroll","Mfanyakazi":"Employee","Gross pay":"Gross pay","Makato yote":"Total deductions","Tarehe mwanzo":"Start date","Tarehe mwisho":"End date","Rejea ya payroll":"Payroll reference","Tengeneza payroll draft":"Create payroll draft",
+"Makato huingizwa na mmiliki; mfumo haukokotoi kodi ya mishahara kisheria moja kwa moja.":"Deductions are entered by the owner; the system does not automatically calculate statutory payroll taxes.",
+"Hatua za payroll":"Payroll actions","Wasifu wa kodi":"Tax profile","Jina la kodi":"Tax name","Aina":"Type","Mfano: Kodi ya mauzo":"Example: Sales tax","Mfano: configurable_rate":"Example: configurable_rate","Kiwango (%)":"Rate (%)",
+"Wasifu huu hutumia sarafu iliyosanidiwa na mfumo kwa akaunti ya kodi.":"This profile uses the currency configured for the tax account.","Hifadhi wasifu":"Save profile",
+"Rekodi tathmini ya kodi":"Record tax assessment","Wasifu wa kodi":"Tax profile","Kiasi kinachotozwa":"Taxable amount","Rejea":"Reference","Hesabu na rekodi":"Calculate and record",
+"Hii ni hesabu inayotumia kiwango ulichoweka. Si uthibitisho wa TRA wala ushauri wa kodi.":"This calculation uses the rate you configured. It is not TRA verification or tax advice.",
+"Omba refund ya malipo yaliyothibitishwa":"Request a refund for a verified payment","Malipo yaliyothibitishwa":"Verified payment","Kiasi cha refund":"Refund amount","Rejea ya ombi":"Request reference","Sababu":"Reason","Wasilisha ombi":"Submit request",
+"Ku-approve ombi hakumaanishi fedha zimerudishwa. Provider settlement bado inahitajika.":"Approving a request does not mean the money has been refunded. Provider settlement is still required.",
+"Maombi ya refund":"Refund requests","Hakuna rekodi bado.":"No records yet.",
+"Jina":"Name","Namba":"Number","Mshahara":"Salary","Hali":"Status","Tarehe":"Date","Maelezo":"Description","Kiasi":"Amount","Net":"Net pay","Hatua":"Action","Gross":"Gross pay","Makato":"Deductions",
+"Rejea":"Reference","Sababu":"Reason","Approve":"Approve","Mark paid":"Mark paid",
+"Weka payment reference ya malipo halisi:":"Enter the payment reference for the actual payment:","Njia ya malipo (cash/bank/mobile_money):":"Payment method (cash/bank/mobile_money):",
+"Hatua ya payroll imehifadhiwa.":"Payroll action saved.","Ombi limeidhinishwa. Provider bado anatakiwa kufanya settlement.":"Request approved. The provider must still complete settlement.",
+"Matumizi yamehifadhiwa na journal ime-postiwa.":"Expense saved and journal posted.","Mfanyakazi ameongezwa.":"Employee added.",
+"Payroll draft imeundwa. Net: ":"Payroll draft created. Net: ","Wasifu wa kodi umehifadhiwa.":"Tax profile saved.",
+"Tathmini imehifadhiwa. Kodi: ":"Assessment saved. Tax: ","Ombi la refund limewasilishwa.":"Refund request submitted.",
+"Ripoti imepakiwa.":"Report loaded.","Hakuna taarifa kwa kipindi hiki.":"No data for this period.",
+"Fedha zimepakiwa. Taarifa zinahifadhiwa kwa duka lako pekee.":"Finance loaded. Records are stored for your shop only.",
+"Akaunti hii bado haina duka. Tengeneza duka kwanza kwenye Dashboard.":"This account does not have a shop yet. Create a shop first in the Dashboard.",
+"Imeshindikana kufungua fedha: ":"Could not load finance: ","Hitilafu ya ripoti: ":"Report error: ","Hitilafu: ":"Error: ",
+"Matumizi":"Expenses","Mizunguko ya mishahara":"Payroll runs","active":"Active","draft":"Draft","approved":"Approved","paid":"Paid","requested":"Requested","rejected":"Rejected","cancelled":"Cancelled",
+"Cash":"Cash","Bank":"Bank","Mobile Money":"Mobile Money","provider":"provider"
+};
+const financeSwahili = Object.fromEntries(Object.entries(financeTranslations).map(([sw,en])=>[en,sw]));
+function translateFinanceText(value, lang) {
+  const dict = lang === "en" ? financeTranslations : financeSwahili;
+  if (Object.prototype.hasOwnProperty.call(dict,value)) return dict[value];
+  for (const [from,to] of Object.entries(dict)) {
+    if (value.startsWith(from) && from.length > 8) return to + value.slice(from.length);
+  }
+  return value;
+}
+function applyFinanceLanguage() {
+  const lang = currentFinanceLanguage;
+  document.documentElement.lang = lang;
+  document.title = lang === "en" ? "Khan Digital | Finance" : "Khan Digital | Fedha";
+  document.querySelectorAll("body *").forEach(el => {
+    for (const attr of ["placeholder","title","aria-label"]) {
+      if (el.hasAttribute(attr)) el.setAttribute(attr, translateFinanceText(el.getAttribute(attr),lang));
+    }
+    if (el.children.length === 0 && el.textContent.trim()) {
+      const before = el.textContent;
+      const after = translateFinanceText(before,lang);
+      if (after !== before) el.textContent = after;
+    }
+  });
+  const selector = document.getElementById("financeLanguage");
+  if (selector) selector.value = lang;
+}
+const financeObserver = new MutationObserver(records => {
+  for (const record of records) {
+    if (record.type === "characterData") {
+      const node = record.target, next = translateFinanceText(node.nodeValue,currentFinanceLanguage);
+      if (next !== node.nodeValue) node.nodeValue = next;
+    } else {
+      record.addedNodes.forEach(node => {
+        if (node.nodeType === Node.TEXT_NODE) {
+          const next=translateFinanceText(node.nodeValue,currentFinanceLanguage);
+          if(next!==node.nodeValue) node.nodeValue=next;
+        } else if (node.nodeType === Node.ELEMENT_NODE) {
+          const walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT);
+          let textNode;
+          while((textNode=walker.nextNode())) {
+            const next=translateFinanceText(textNode.nodeValue,currentFinanceLanguage);
+            if(next!==textNode.nodeValue) textNode.nodeValue=next;
+          }
+          for(const attr of ["placeholder","title","aria-label"]) if(node.hasAttribute?.(attr)) node.setAttribute(attr,translateFinanceText(node.getAttribute(attr),currentFinanceLanguage));
+        }
+      });
+    }
+  }
+});
+financeObserver.observe(document.body,{subtree:true,childList:true,characterData:true});
+document.getElementById("financeLanguage").addEventListener("change",event=>{
+  currentFinanceLanguage=event.target.value==="en"?"en":"sw";
+  localStorage.setItem("khan_finance_language",currentFinanceLanguage);
+  applyFinanceLanguage();
+});
+applyFinanceLanguage();
 </script></body></html>
