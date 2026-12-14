@@ -34,7 +34,7 @@ for (const item of [
 
 // Webhook authenticity, replay protection, and request throttling.
 for (const item of [
-  "x-hub-signature-256", "whatsapp_record_webhook_event", "whatsapp_sender_rate_limits",
+  "x-hub-signature-256", "whatsapp_record_webhook_event", "whatsapp_consume_sender_limit",
 ]) has(item);
 
 // English manager command prefixes must match real whitespace, not a literal backslash.
