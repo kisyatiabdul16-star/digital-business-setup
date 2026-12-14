@@ -1255,17 +1255,18 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     const result=await admin.rpc("whatsapp_supplier_finance_snapshot",{p_shop_id:operator.shop_id});
     if(result.error) throw new Error("supplier_finance_snapshot_failed");
     const rows=Array.isArray(result.data?.invoices)?result.data.invoices:[];
+    const totals=Array.isArray(result.data?.totals_by_currency)?result.data.totals_by_currency:[];
     if(!rows.length) return "FEDHA ZA SUPPLIERS\nBado hakuna ankara zilizosajiliwa. Sajili kwa PO ANKARA PO-REF | namba ya ankara | kiasi | YYYY-MM-DD | YYYY-MM-DD au -.";
     const money=(n:any,c:string)=>Number(n||0).toLocaleString("en-US",{maximumFractionDigits:2})+" "+c;
     return ["FEDHA ZA SUPPLIERS",
       "Ankara: "+result.data.invoice_count,
-      "Jumla ya ankara: "+money(result.data.total_invoiced,rows[0].currency),
-      "Zilizolipwa: "+money(result.data.total_paid,rows[0].currency),
-      "Credit notes: "+money(result.data.total_credit_notes,rows[0].currency),
-      "Deni lililobaki: "+money(result.data.total_outstanding,rows[0].currency),
-      "Madeni yaliyochelewa: "+money(result.data.overdue_outstanding,rows[0].currency),
-      ...rows.slice(0,8).map((r:any)=>r.reference+" · "+r.status.toUpperCase()+"\n"+r.supplier+" / PO "+r.purchase_order+"\nAnkara "+r.invoice_number+": "+money(r.amount,r.currency)+"\nPaid: "+money(r.paid,r.currency)+" · Credit: "+money(r.credit_notes,r.currency)+" · Baki: "+money(r.outstanding,r.currency)+"\nDue: "+(r.due_date||"haijawekwa")),
-      "Kumbuka: ripoti ni kwa kila invoice/currency; usijumlishe currencies tofauti. Malipo hapa ni rekodi ya meneja, si uthibitisho wa benki au mobile money."
+      ...totals.map((t:any)=>t.currency+": ankara "+money(t.invoiced,t.currency)+" · zimelipwa "+money(t.paid,t.currency)+
+        " · credit "+money(t.credit_notes,t.currency)+" · deni "+money(t.outstanding,t.currency)+
+        " · overdue "+money(t.overdue_outstanding,t.currency)),
+      ...rows.slice(0,8).map((r:any)=>r.reference+" · "+r.status.toUpperCase()+"\n"+r.supplier+" / PO "+r.purchase_order+
+        "\nAnkara "+r.invoice_number+": "+money(r.amount,r.currency)+"\nPaid: "+money(r.paid,r.currency)+
+        " · Credit: "+money(r.credit_notes,r.currency)+" · Baki: "+money(r.outstanding,r.currency)+"\nDue: "+(r.due_date||"haijawekwa")),
+      "Kumbuka: fedha zimejumlishwa kwa kila currency tofauti. Malipo hapa ni rekodi ya meneja, si uthibitisho wa benki au mobile money."
     ].join("\n\n");
   }
 
