@@ -430,3 +430,17 @@ See [Supplier Settlement & Procurement Finance](WHATSAPP-SUPPLIER-FINANCE.md) fo
 - `SUPPLIER FEDHA` — view invoices, paid amounts, credit notes, outstanding and overdue balances grouped by currency.
 
 Payment entries are accounting records only; they do not initiate or independently verify bank/mobile-money transfers. The system does not issue refunds or pay suppliers automatically.
+
+
+## Procurement planning and approval
+
+See [Procurement Planning & Approval](WHATSAPP-PROCUREMENT-APPROVAL.md) for the full approval model. A purchase order must be approved before it can be submitted:
+
+- `PO IDHINI PO-REF | sababu` — request approval.
+- `MANUNUZI IDHINI` — list pending requests.
+- `PO KUBALI PO-REF | maelezo` — approve within the actor's authority.
+- `PO KATAA PO-REF | sababu` — owner rejects.
+- `MANUNUZI SERA` — inspect currency-specific manager limits.
+- `MANUNUZI KIWANGO | TZS | kiasi` — owner configures manager approval limit.
+
+Default manager limit is zero (owner approval required). Managers cannot approve their own requests. `PO TUMA` is blocked by the database until the PO is approved.
