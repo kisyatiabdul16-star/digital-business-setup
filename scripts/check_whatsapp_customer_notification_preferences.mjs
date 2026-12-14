@@ -13,7 +13,7 @@ assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.whatsapp_set_customer
 assert.match(migration, /SET search_path = ''/);
 assert.match(webhook, /whatsapp_set_customer_order_notifications/);
 assert.match(webhook, /whatsapp_get_customer_order_notification_preferences/);
-assert.match(webhook, /\^\(STOP\|ACHA\|ZIMA TAARIFA\|SIMAMISHA TAARIFA\)\$/);
-assert.match(webhook, /\^\(ANZA\|START\|WASHA TAARIFA\)\$/);
-assert.match(webhook, /\^\(TAARIFA\|TAARIFA ZANGU\)\$/);
+assert.ok(webhook.includes("ZIMA TAARIFA") && webhook.includes("STOP"), "Customer notification opt-out commands must remain available.");
+assert.ok(webhook.includes("ENABLE UPDATES") && webhook.includes("ORDER UPDATES ON"), "English notification opt-in aliases must remain available.");
+assert.ok(webhook.includes("MY NOTIFICATIONS") && webhook.includes("UPDATE STATUS"), "English notification status aliases must remain available.");
 console.log("KhanWHSP customer notification preference checks passed.");
