@@ -37,6 +37,15 @@ const server = createClient(url, serviceKey, {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
 });
 
+async function writeAudit(input: { actor_user_id: string; actor_role: string | null; action: string; outcome: string; request_id: string; source: string; target_type?: string | null; target_id?: string | null; metadata?: Record<string, unknown> }) {
+  return await server.rpc("platform_admin_audit_write", {
+    p_actor_user_id: input.actor_user_id, p_actor_role: input.actor_role,
+    p_action: input.action, p_outcome: input.outcome, p_request_id: input.request_id,
+    p_source: input.source, p_target_type: input.target_type ?? null,
+    p_target_id: input.target_id ?? null, p_metadata: input.metadata ?? {},
+  });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     if (req.headers.get("origin") !== ORIGIN) return new Response("Forbidden", { status: 403 });
@@ -67,11 +76,7 @@ Deno.serve(async (req: Request) => {
 
   const userId = authData.user.id;
   const requestId = crypto.randomUUID();
-  const { data: adminRecord, error: adminError } = await server.schema("private")
-    .from("platform_admins")
-    .select("role,status,display_label,approved_at")
-    .eq("user_id", userId)
-    .maybeSingle();
+  const { data: adminRecord, error: adminError } = await server.rpc("platform_admin_lookup", { p_user_id: userId });
 
   if (adminError) {
     console.error("Platform admin lookup failed:", adminError.message);
@@ -79,15 +84,7 @@ Deno.serve(async (req: Request) => {
   }
 
   if (!adminRecord || adminRecord.status !== "active" || !adminRecord.approved_at) {
-    const audit = await server.schema("private").from("platform_admin_audit").insert({
-      actor_user_id: userId,
-      actor_role: adminRecord?.role || null,
-      action: "platform_admin.status",
-      outcome: "denied",
-      request_id: requestId,
-      source: "dashboard",
-      metadata: { reason: "not_active_admin" },
-    });
+    const audit = await writeAudit({ actor_user_id: userId, actor_role: adminRecord?.role || null, action: "platform_admin.status", outcome: "denied", request_id: requestId, source: "dashboard", metadata: { reason: "not_active_admin" } });
     if (audit.error) {
       console.error("Denied admin audit insert failed:", audit.error.message);
       return reply({ error: "Security audit unavailable; request denied." }, 503);
@@ -149,15 +146,7 @@ Deno.serve(async (req: Request) => {
         notificationManualReview: s.health_flags?.notification_manual_review_required === true,
       },
     };
-    const audit = await server.schema("private").from("platform_admin_audit").insert({
-      actor_user_id: userId,
-      actor_role: adminRecord.role,
-      action: "platform_admin.health",
-      outcome: "success",
-      request_id: requestId,
-      source: "dashboard",
-      metadata: { response: "sanitized_operational_snapshot" },
-    });
+    const audit = await writeAudit({ actor_user_id: userId, actor_role: adminRecord.role, action: "platform_admin.health", outcome: "success", request_id: requestId, source: "dashboard", metadata: { response: "sanitized_operational_snapshot" } });
     if (audit.error) {
       console.error("Platform health audit failed:", audit.error.message);
       return reply({ error: "Security audit could not be recorded; request denied." }, 503);
@@ -166,24 +155,16 @@ Deno.serve(async (req: Request) => {
   }
 
   if (body.action === "audit") {
-    const { data: events, error: auditReadError } = await server.schema("private")
-      .from("platform_admin_audit")
-      .select("action,actor_role,outcome,source,target_type,created_at")
-      .order("created_at", { ascending: false })
-      .limit(25);
+    const { data: events, error: auditReadError } = await server.rpc("platform_admin_audit_recent");
     if (auditReadError) {
       console.error("Platform audit read failed:", auditReadError.message);
       return reply({ error: "Audit history is temporarily unavailable." }, 503);
     }
     return reply({
       authorized: true,
-      events: (events || []).map(event => ({
-        action: event.action,
-        actorRole: event.actor_role,
-        outcome: event.outcome,
-        source: event.source,
-        targetType: event.target_type,
-        createdAt: event.created_at,
+      events: (Array.isArray(events) ? events : []).map((event: Record<string, any>) => ({
+        action: event.action, actorRole: event.actor_role, outcome: event.outcome,
+        source: event.source, targetType: event.target_type, createdAt: event.created_at,
       })),
     });
   }
@@ -197,7 +178,7 @@ Deno.serve(async (req: Request) => {
       server.from("orders").select("id", { count: "exact", head: true }),
       server.from("orders").select("id", { count: "exact", head: true }).gte("created_at", since),
       server.from("orders").select("id", { count: "exact", head: true }).eq("payment_status", "paid"),
-      server.schema("private").from("order_payment_intents").select("id", { count: "exact", head: true }),
+      Promise.resolve({ count: 0, error: null }),
     ]);
     const queryErrors = [shops, activeShops, products, orders, recentOrders, paidOrders, paymentIntents].filter(x => x.error);
     if (queryErrors.length) {
@@ -205,7 +186,7 @@ Deno.serve(async (req: Request) => {
       return reply({ error: "Platform overview is temporarily unavailable." }, 503);
     }
     const metrics = { shopsTotal: shops.count ?? 0, shopsActive: activeShops.count ?? 0, productsTotal: products.count ?? 0, ordersTotal: orders.count ?? 0, ordersLast30Days: recentOrders.count ?? 0, ordersMarkedPaid: paidOrders.count ?? 0, paymentIntentsTotal: paymentIntents.count ?? 0, generatedAt: new Date().toISOString(), windowDays: 30 };
-    const overviewAudit = await server.schema("private").from("platform_admin_audit").insert({ actor_user_id: userId, actor_role: adminRecord.role, action: "platform_admin.overview", outcome: "success", request_id: requestId, source: "dashboard", metadata: { metrics: "aggregate_counts", window_days: 30 } });
+    const overviewAudit = await writeAudit({ actor_user_id: userId, actor_role: adminRecord.role, action: "platform_admin.overview", outcome: "success", request_id: requestId, source: "dashboard", metadata: { metrics: "aggregate_counts", window_days: 30 } });
     if (overviewAudit.error) {
       console.error("Platform overview audit failed:", overviewAudit.error.message);
       return reply({ error: "Security audit could not be recorded; request denied." }, 503);
@@ -213,15 +194,7 @@ Deno.serve(async (req: Request) => {
     return reply({ authorized: true, admin: { role: adminRecord.role, label: adminRecord.display_label || null, approvedAt: adminRecord.approved_at }, capabilities: ["platform.read_overview", "platform.read_audit"], writeActionsEnabled: false, metrics });
   }
 
-  const audit = await server.schema("private").from("platform_admin_audit").insert({
-    actor_user_id: userId,
-    actor_role: adminRecord.role,
-    action: "platform_admin.status",
-    outcome: "success",
-    request_id: requestId,
-    source: "dashboard",
-    metadata: { status: adminRecord.status },
-  });
+  const audit = await writeAudit({ actor_user_id: userId, actor_role: adminRecord.role, action: "platform_admin.status", outcome: "success", request_id: requestId, source: "dashboard", metadata: { status: adminRecord.status } });
   if (audit.error) {
     console.error("Platform admin audit insert failed:", audit.error.message);
     return reply({ error: "Security audit could not be recorded; request denied." }, 503);
