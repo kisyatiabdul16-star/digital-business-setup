@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 
-const APP_ORIGIN = "https://kisyatiabd16-star.github.io";
+const APP_ORIGIN = "https://kisyatiabdul16-star.github.io";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 function readServiceKey() {
   const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
