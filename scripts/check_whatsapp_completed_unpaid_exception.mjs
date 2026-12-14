@@ -8,7 +8,7 @@ const migration = await readFile(
 
 assert.match(migration, /CREATE OR REPLACE FUNCTION public\.whatsapp_order_exception_queue/);
 assert.match(migration, /completed_unpaid_orders AS/);
-assert.match(migration, /o\.status='completed' AND o\.payment_status <> 'paid'/);
+assert.match(migration, /o\.status='completed'\s+AND\s+o\.payment_status <> 'paid'/);
 assert.match(migration, /'completed_order_unpaid'/);
 assert.match(migration, /verify_actual_cash_receipt_or_provider_confirmation_before_manual_reconciliation/);
 assert.match(migration, /never_assume_paid/);
