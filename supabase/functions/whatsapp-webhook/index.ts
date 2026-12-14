@@ -3025,15 +3025,15 @@ Deno.serve(async (req: Request) => {
           };
           let command=englishAliases[rawCommand.trim().toUpperCase()]||rawCommand;
           const commandPrefixes: Array<[RegExp,string]> = [
-            [/^ADD\\s+PRODUCT\\s+/i,"ONGEZA "],
-            [/^(?:CHANGE\\s+PRICE|PRICE)\\s+/i,"BEI "],
-            [/^CONFIRM\\s+ORDER\\s+/i,"THIBITISHA ODA "],
-            [/^COMPLETE\\s+ORDER\\s+/i,"KAMILISHA ODA "],
-            [/^CANCEL\\s+ORDER\\s+/i,"GHAIRI ODA "],
-            [/^SET\\s+STOCK\\s+/i,"WEKA STOCK "],
-            [/^ADD\\s+STOCK\\s+/i,"ONGEZA STOCK "],
-            [/^REDUCE\\s+STOCK\\s+/i,"PUNGUZA STOCK "],
-            [/^LIST\\s+STAFF$/i,"WAFANYAKAZI"]
+            [/^ADD\s+PRODUCT\s+/i,"ONGEZA "],
+            [/^(?:CHANGE\s+PRICE|PRICE)\s+/i,"BEI "],
+            [/^CONFIRM\s+ORDER\s+/i,"THIBITISHA ODA "],
+            [/^COMPLETE\s+ORDER\s+/i,"KAMILISHA ODA "],
+            [/^CANCEL\s+ORDER\s+/i,"GHAIRI ODA "],
+            [/^SET\s+STOCK\s+/i,"WEKA STOCK "],
+            [/^ADD\s+STOCK\s+/i,"ONGEZA STOCK "],
+            [/^REDUCE\s+STOCK\s+/i,"PUNGUZA STOCK "],
+            [/^LIST\s+STAFF$/i,"WAFANYAKAZI"]
           ];
           for (const [pattern,replacement] of commandPrefixes) {
             if (pattern.test(command)) { command=command.replace(pattern,replacement); break; }
