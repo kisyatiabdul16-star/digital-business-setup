@@ -84,6 +84,8 @@ jobs:
         run: node scripts/check_whatsapp_supplier_performance.mjs
       - name: Check WhatsApp supplier commitments and quality inspection
         run: node scripts/check_whatsapp_supplier_commitments_quality.mjs
+      - name: Check WhatsApp supplier claims and returns
+        run: node scripts/check_whatsapp_supplier_claims_returns.mjs
       - name: Check WhatsApp webhook claim leases
         run: node scripts/check_whatsapp_webhook_claim_leases.mjs
       - name: Check WhatsApp webhook recovery snapshot
