@@ -2190,8 +2190,8 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "Zimeshindwa: " + (r.failed || 0),
       "Zimerudishwa: " + (r.returned || 0),
       "Zilizozidi saa 24 bila hatua: " + (r.overdue || 0),
-      exceptions.length ? "\\nMATATIZO YA KARIBUNI\\n" + exceptions.map((x:any) => x.reference + " · " + x.status + (x.courier ? " · " + x.courier : "")).join("\\n") : ""
-    ].filter(Boolean).join("\\n");
+      exceptions.length ? "\nMATATIZO YA KARIBUNI\n" + exceptions.map((x:any) => x.reference + " · " + x.status + (x.courier ? " · " + x.courier : "")).join("\n") : ""
+    ].filter(Boolean).join("\n");
   }
 
   if (/^DELIVERY$/i.test(message)) {
