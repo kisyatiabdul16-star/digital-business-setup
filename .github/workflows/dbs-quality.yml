@@ -56,6 +56,8 @@ jobs:
         run: node scripts/check_whatsapp_payment_recovery_queue.mjs
       - name: Check WhatsApp inventory reconciliation
         run: node scripts/check_whatsapp_inventory_reconciliation.mjs
+      - name: Check order inventory reservation allocation
+        run: node scripts/check_order_inventory_reservation_allocation.mjs
       - name: Check WhatsApp order exception queue
         run: node scripts/check_whatsapp_order_exception_queue.mjs
       - name: Check WhatsApp customer notification outbox
