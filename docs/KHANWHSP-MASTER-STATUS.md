@@ -103,3 +103,10 @@ Do not label KhanWHSP production-ready until a real merchant WABA is connected a
 - Security advisor returned 51 informational `rls_enabled_no_policy` findings on private-schema tables. These tables intentionally have RLS enabled without client policies; `anon` and `authenticated` have no USAGE on schema `private`, and the notification outbox grants no direct client access. Do not add broad client policies to silence this informational finding.
 - Security advisor also flags `public.seller_update_order_status(uuid,text)` because authenticated sellers can execute a SECURITY DEFINER RPC. Inspection confirms the function requires a non-null `auth.uid()`, joins the order to its shop owner, locks the target order, restricts status transitions to pending -> confirmed/cancelled and confirmed -> completed/cancelled, and uses an empty search_path. This is an intentional authenticated seller workflow, not an anonymous endpoint. Keep the warning documented and retain the ownership/transition tests; do not revoke seller execution without replacing the seller workflow.
 - Leaked-password protection remains disabled and requires an Auth configuration change; it is a security warning to address before public launch.
+
+## 2026-12-14 foreign-key performance remediation
+
+- Supabase performance advisor identified nine foreign keys without covering indexes, including notification outbox, loyalty ledger, checkout sessions and procurement/receiving relations.
+- Added migration `20261214162000_whatsapp_fk_performance_indexes.sql` to the repository and applied it to the active Supabase project.
+- Verified all nine expected indexes exist with the intended single-column or composite key definitions.
+- Re-ran the performance advisor: the `unindexed_foreign_keys` finding is cleared. Remaining findings are informational unused-index notices; many are expected before live production traffic exists. Do not drop indexes based solely on pre-launch usage counters.
