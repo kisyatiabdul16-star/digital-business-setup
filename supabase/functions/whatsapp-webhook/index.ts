@@ -460,7 +460,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
   const incomingText = message.type === "text" ? cleanText(String(message.text?.body || "")) : "";
 
   if (/^(POINTI|POINTI ZANGU|LOYALTY|MY POINTS)$/i.test(incomingText)) {
-    const customerPhone = String(message.from || "").replace(/\\D/g, "");
+    const customerPhone = String(message.from || "").replace(/\D/g, "");
     if (!/^[0-9]{8,15}$/.test(customerPhone) || !senderHashSecret) {
       await sendShopText(phoneNumberId, connection.token, String(message.from),
         "Sijaweza kuthibitisha namba yako ya WhatsApp. Tafadhali jaribu tena.");
@@ -497,7 +497,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
       "",
       "Pointi hutolewa kwa oda zilizolipwa na kuthibitishwa pekee. Pointi za sarafu tofauti huhesabiwa tofauti.",
       "Kwa sasa matumizi ya pointi/zawadi bado hayajafunguliwa.",
-    ].join("\\n"));
+    ].join("\n"));
     return;
   }
 
