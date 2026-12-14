@@ -96,6 +96,8 @@ jobs:
         run: node scripts/check_whatsapp_branch_stock_rebalance.mjs
       - name: Check WhatsApp inter-branch stock transfer
         run: node scripts/check_whatsapp_inter_branch_stock_transfer.mjs
+      - name: Check WhatsApp partial stock transfer receiving
+        run: node scripts/check_whatsapp_stock_transfer_partial_receiving.mjs
       - name: Check WhatsApp webhook claim leases
         run: node scripts/check_whatsapp_webhook_claim_leases.mjs
       - name: Check WhatsApp webhook recovery snapshot
