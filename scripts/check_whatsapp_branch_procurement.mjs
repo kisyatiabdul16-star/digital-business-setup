@@ -5,6 +5,7 @@ const tables = await readFile(new URL("../supabase/migrations/20261214051433_wha
 const core = await readFile(new URL("../supabase/migrations/20261214051455_whatsapp_branch_procurement_workflow_core.sql", import.meta.url), "utf8");
 const workflow = await readFile(new URL("../supabase/migrations/20261214051524_whatsapp_branch_procurement_workflow.sql", import.meta.url), "utf8");
 const snapshot = await readFile(new URL("../supabase/migrations/20261214051600_whatsapp_branch_procurement_demand_snapshot.sql", import.meta.url), "utf8");
+const fkIndex = await readFile(new URL("../supabase/migrations/20261214051630_whatsapp_branch_procurement_converted_po_index.sql", import.meta.url), "utf8");
 const webhook = await readFile(new URL("../supabase/functions/whatsapp-webhook/index.ts", import.meta.url), "utf8");
 const guide = await readFile(new URL("../docs/WHATSAPP-BRANCH-PROCUREMENT.md", import.meta.url), "utf8");
 
@@ -25,6 +26,7 @@ assert.match(workflow, /Goods must be received at the branch destination assigne
 assert.match(snapshot, /aggregated_demand/);
 assert.match(snapshot, /net_gap/);
 assert.match(snapshot, /LIMIT 100/);
+assert.match(fkIndex, /whatsapp_branch_purchase_requests_converted_po_fk_idx/);
 for (const command of ["BRANCH\\s+", "OMBI\\s+ANZA", "OMBI\\s+BIDHAA", "OMBI\\s+TUMA", "OMBI\\s+ORODHA", "OMBI\\s+IDHINISHA", "OMBI\\s+KATAA", "OMBI\\s+GEUZA"]) {
   assert.match(webhook, new RegExp(command));
 }
