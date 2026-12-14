@@ -228,3 +228,13 @@ Do not label KhanWHSP production-ready until a real merchant WABA is connected a
 - GitHub DBS Quality Checks run #678 passed for the documentation commit. The new refund-ledger static contract test has now been added to the workflow; its CI result must be checked on the resulting commit.
 - AzamPay checkout initiation and authenticated callback integration remain blocked pending the current official API contract, credentials issued specifically for KhanWHSP, and sandbox acceptance.
 - The official AzamPay developer landing page advertises REST APIs and a sandbox, and the hosted Checkout product advertises webhook notifications. The detailed official developer reference could not be retrieved during this pass; community SDK material is not treated as sufficient authority to invent callback authentication or payment request fields.
+
+## 2026-12-14 platform Super Admin security foundation
+
+- Added and applied Supabase migration `platform_admin_foundation`.
+- Created private `platform_admins` allowlist with explicit roles (`owner`, `super_admin`, `operations`, `support`, `finance`, `security`) and lifecycle states (`pending`, `active`, `suspended`, `revoked`). Active records require an approval timestamp.
+- Created private `platform_admin_audit` with actor, role, action, target, outcome, request ID, source and JSON metadata. Added a database trigger that rejects UPDATE and DELETE to keep the audit trail append-only.
+- Both tables have RLS enabled and no direct table grants to `anon`, `authenticated`, or `service_role`. Verification returned: 0 active admins, 0 total admin records, both RLS flags true, append-only trigger present, 0 exposed grants.
+- No admin was seeded or activated. Owner identity binding must use a verified authenticated user and a verified WhatsApp sender identity; do not authorize by client-supplied phone number, user metadata, or an unverified message.
+- This is the database security foundation only. The Super Admin dashboard/API, WhatsApp admin command router, step-up confirmation flow, and end-to-end authorization tests are not yet implemented. No claim of WhatsApp admin operation or production readiness is made.
+- Supabase security advisor reports the expected informational `rls_enabled_no_policy` finding for private tables; the new tables intentionally have no client-facing policies or grants. Continue to keep them server-only.
