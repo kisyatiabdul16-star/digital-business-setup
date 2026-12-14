@@ -84,3 +84,13 @@ Do not label KhanWHSP production-ready until a real merchant WABA is connected a
 - Fixed the `whatsapp-platform` Edge Function CORS allow-origin hostname to exactly match the deployed GitHub Pages origin: `https://kisyatiabdul16-star.github.io` (the previous value omitted `ul` from the account slug and did not match the actual page origin).
 - Deployed `whatsapp-platform` version 4. The function remains `verify_jwt: false` because it performs its own Supabase bearer-token user authentication before processing actions.
 - This correction removes a browser-origin mismatch; it does not configure Meta credentials, grant Meta permissions, or create a WABA connection. Those remain separate onboarding requirements.
+
+## 2026-12-14 notification and loyalty release audit
+
+- Notification worker hardening: the worker now counts a notification as sent only when the finish RPC returns an explicit successful result. A failed or unconfirmed finish is counted as failed; it is not reported as a successful delivery.
+- Regression coverage for the finish-result contract was added to `scripts/check_whatsapp_notification_delivery_engine.mjs`.
+- GitHub DBS Quality Checks run #636 passed on commit `ccba863cc937e3fed712c7c50f7bb1025702b98d`.
+- The notification worker Edge Function v3 is deployed, but it is not scheduled. Do not enable recurring execution until the project URL, a dedicated worker authorization secret, secure secret storage and outbound invocation policy have been configured and reviewed.
+- Loyalty points are reconciled idempotently when a customer requests their points statement. Automatic accrual at payment callback is not implemented. The webhook's customer HMAC uses `WHATSAPP_SENDER_HASH_SECRET`; no SQL trigger should attempt to reproduce this identity unless the same secret and canonicalization are securely provided to that execution path.
+- The payment database transition remains restricted to `service_role` and accepts automatic verification only for the AzamPay provider identity. No live AzamPay callback Edge Function, provider credentials or sandbox acceptance test is active.
+- No real WABA, WhatsApp message, payment, courier or notification acceptance test is implied by the code and CI results above.
