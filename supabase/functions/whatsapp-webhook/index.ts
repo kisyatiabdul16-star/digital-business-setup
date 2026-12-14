@@ -238,6 +238,77 @@ async function sendShopButtons(
   }
 }
 
+async function sendShopManagerMenu(
+  phoneNumberId: string,
+  token: string,
+  recipient: string,
+  shopName: string,
+  language: "sw" | "en" = "sw",
+): Promise<void> {
+  const en = language === "en";
+  const rows = en
+    ? [
+        { id: "KM_SUMMARY", title: "Overview", description: "Sales, orders and business status." },
+        { id: "KM_PRODUCTS", title: "My products", description: "Products and categories." },
+        { id: "KM_ORDERS", title: "Orders", description: "Recent orders and their status." },
+        { id: "KM_STOCK", title: "Stock", description: "On-hand, reserved and available stock." },
+        { id: "KM_ADD_PRODUCT", title: "Add product", description: "Add a product and its photo." },
+        { id: "KM_CHANGE_PRICE", title: "Change price", description: "Update a product price securely." },
+        { id: "KM_DELIVERY", title: "Delivery", description: "Delivery progress and courier activity." },
+        { id: "KM_STAFF", title: "Staff", description: "Team members and permissions." },
+        { id: "KM_PURCHASES", title: "Purchases", description: "Suppliers and purchase orders." },
+        { id: "KM_MORE", title: "More services", description: "Reports, credit, branches and settings." },
+      ]
+    : [
+        { id: "KM_SUMMARY", title: "Muhtasari", description: "Mauzo, oda na hali ya biashara." },
+        { id: "KM_PRODUCTS", title: "Bidhaa", description: "Bidhaa na makundi ya duka." },
+        { id: "KM_ORDERS", title: "Oda", description: "Oda za karibuni na hali zake." },
+        { id: "KM_STOCK", title: "Stock", description: "Iliyopo, iliyohifadhiwa na inayopatikana." },
+        { id: "KM_ADD_PRODUCT", title: "Ongeza bidhaa", description: "Ongeza bidhaa na picha yake." },
+        { id: "KM_CHANGE_PRICE", title: "Badili bei", description: "Sasisha bei kwa uthibitisho salama." },
+        { id: "KM_DELIVERY", title: "Delivery", description: "Ufuatiliaji na kazi za courier." },
+        { id: "KM_STAFF", title: "Wafanyakazi", description: "Timu ya biashara na ruhusa." },
+        { id: "KM_PURCHASES", title: "Manunuzi", description: "Suppliers na oda za manunuzi." },
+        { id: "KM_MORE", title: "Huduma zaidi", description: "Ripoti, madeni, matawi na mipangilio." },
+      ];
+  const response = await fetch(
+    "https://graph.facebook.com/" + graphVersion + "/" + phoneNumberId + "/messages",
+    {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: recipient,
+        type: "interactive",
+        interactive: {
+          type: "list",
+          header: { type: "text", text: "KHAN DIGITAL" },
+          body: {
+            text: en
+              ? "Manage " + String(shopName).slice(0, 100) + " directly in WhatsApp. Choose a service below."
+              : "Simamia " + String(shopName).slice(0, 100) + " moja kwa moja ndani ya WhatsApp. Chagua huduma hapa chini.",
+          },
+          footer: { text: "WhatsApp Business Manager" },
+          action: {
+            button: en ? "Open menu" : "Fungua menyu",
+            sections: [{ title: en ? "Business services" : "Huduma za biashara", rows }],
+          },
+        },
+      }),
+      signal: AbortSignal.timeout(20000),
+    },
+  );
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    console.error("Connected shop manager menu failed:", response.status, detail.slice(0, 400));
+    throw new Error("connected_shop_manager_menu_failed");
+  }
+}
+
 async function sendShopCheckoutFlow(
   phoneNumberId: string,
   token: string,
@@ -573,7 +644,9 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
         : "Badili bei: BEI Jina la bidhaa | Bei mpya\\nMfano: BEI Sukari 1kg | 3500",
     };
 
-    if (message.type === "image") {
+    if (message.type === "text" && /^(MENYU|MENU|MSAADA|HELP)$/i.test(incomingText)) {
+      await sendShopManagerMenu(phoneNumberId, connection.token, String(message.from), connection.shop_name, managerLanguage);
+    } else if (message.type === "image") {
       await sendShopText(
         phoneNumberId,
         connection.token,
