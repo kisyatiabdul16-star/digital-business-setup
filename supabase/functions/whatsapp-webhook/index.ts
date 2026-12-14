@@ -1865,7 +1865,8 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "MUHTASARI — muhtasari wa biashara",
       "RIPOTI — takwimu za oda, malipo na madeni za siku 7 zilizopita",
       "UJUMBE — hali ya taarifa za oda kwa wateja",
-      "AKILI [7|30|90] — uchambuzi wa mauzo, bidhaa, stock, delivery na madeni",
+      "INTEL — bidhaa zinazouza, stock ndogo na delivery zinazochelewa",
+      "AKILI [7|30|90] — uchambuzi wa siku 7, 30 au 90 za mauzo, bidhaa, stock, delivery na madeni",
       "REORDER — makadirio ya stock ya kuagiza tena",
       "SUPPLIER ONGEZA jina | simu | maelezo — sajili supplier",
       "SUPPLIERS — orodha ya suppliers",
@@ -1991,7 +1992,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     const delayed = Array.isArray(insight.delayed_deliveries) ? insight.delayed_deliveries : [];
     const credit = Array.isArray(insight.customer_credit_outstanding_by_shop_currency) ? insight.customer_credit_outstanding_by_shop_currency : [];
     const sections = [
-      "AKILI YA BIASHARA · SIKU " + periodDays,
+      periodDays === 7 ? "AKILI YA BIASHARA · SIKU 7" : "AKILI YA BIASHARA · SIKU " + periodDays,
       ...salesRows.map((row: any) =>
         "Oda: " + row.orders_total + " | Zimekamilika: " + row.orders_completed +
         " | Zimeghairiwa: " + row.orders_cancelled +
