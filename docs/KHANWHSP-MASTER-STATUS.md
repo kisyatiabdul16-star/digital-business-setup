@@ -164,3 +164,6 @@ Do not label KhanWHSP production-ready until a real merchant WABA is connected a
 - Customer tracking webhook supplies the WhatsApp sender number (message.from) to the tracking RPC; it does not accept an arbitrary phone number typed into the message.
 - Added scripts/check_whatsapp_delivery_lifecycle.mjs to DBS Quality Checks. CI run #661 passed, including the delivery lifecycle regression contract.
 - Delivery tests are database-level rollback tests. No actual courier WhatsApp conversation, live customer notification, WABA delivery or physical delivery was performed; those remain blocked by Meta onboarding and live acceptance.
+
+
+- Delivery RPC privilege review: all nine courier/manager/customer delivery RPCs checked are SECURITY DEFINER with an empty search_path; EXECUTE is denied to anon and authenticated and granted only to service_role. This matches the intended Edge Function mediation model.
