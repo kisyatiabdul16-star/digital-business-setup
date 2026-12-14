@@ -1013,16 +1013,16 @@ async function sendManagerMenu(recipient: string): Promise<void> {
             sections: [{
               title: "Huduma za duka",
               rows: [
-                { id: "KM_SUMMARY", title: "Muhtasari", description: "Angalia hali ya biashara na oda." },
-                { id: "KM_DELIVERY", title: "Delivery", description: "Panga courier na fuatilia hatua za usafirishaji." },
+                { id: "KM_SUMMARY", title: "Muhtasari", description: "Mauzo, oda na hali ya biashara." },
+                { id: "KM_PRODUCTS", title: "Bidhaa zangu", description: "Orodha ya bidhaa na makundi." },
                 { id: "KM_ORDERS", title: "Oda", description: "Oda za karibuni na hali zake." },
-                { id: "KM_STOCK", title: "Stock", description: "Angalia bidhaa, stock iliyopo na iliyohifadhiwa." },
-                { id: "KM_ADD_PRODUCT", title: "Ongeza bidhaa", description: "Ongeza bidhaa mpya na bei yake." },
-                { id: "KM_STAFF", title: "Wafanyakazi", description: "Alika meneja au mfanyakazi na dhibiti ruhusa." },
-                { id: "KM_CONFIRM_ORDER", title: "Thibitisha oda", description: "Kubali oda kwa kutumia rejea yake." },
-                { id: "KM_COMPLETE_ORDER", title: "Kamilisha oda", description: "Weka oda kuwa imekamilika." },
-                { id: "KM_CANCEL_ORDER", title: "Ghairi oda", description: "Ghairi oda kwa kutumia rejea yake." },
-                { id: "KM_CHANGE_PRICE", title: "Badili bei", description: "Sasisha bei ya bidhaa kwa uthibitisho salama." },
+                { id: "KM_STOCK", title: "Stock", description: "Stock iliyopo, iliyohifadhiwa na inayopatikana." },
+                { id: "KM_ADD_PRODUCT", title: "Ongeza bidhaa", description: "Weka jina, bei na picha ya bidhaa." },
+                { id: "KM_CHANGE_PRICE", title: "Badili bei", description: "Sasisha bei kwa uthibitisho salama." },
+                { id: "KM_DELIVERY", title: "Delivery", description: "Panga courier na fuatilia usafirishaji." },
+                { id: "KM_STAFF", title: "Wafanyakazi", description: "Dhibiti timu na ruhusa za duka." },
+                { id: "KM_PURCHASES", title: "Manunuzi", description: "Suppliers, oda za manunuzi na stoo." },
+                { id: "KM_MORE", title: "Huduma zaidi", description: "Madeni, ripoti, matawi, kampeni na mipangilio." },
               ],
             }],
           },
@@ -2886,7 +2886,9 @@ Deno.serve(async (req: Request) => {
           KM_PRODUCTS:"BIDHAA",
           KM_ORDERS:"ODA",
           KM_STOCK:"STOCK",
-          KM_CREDIT:"MENYU"
+          KM_CREDIT:"MENYU",
+          KM_PURCHASES:"MANUNUZI",
+          KM_MORE:"MENYU"
         };
         if(limit.data!==true){
           await sendText(sender,"Umetuma ujumbe mwingi kwa muda mfupi. Tafadhali subiri dakika chache kisha ujaribu tena.");
