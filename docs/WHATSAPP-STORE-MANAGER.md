@@ -377,3 +377,16 @@ Order and delivery state changes now create durable, private notification events
 - Sending remains disabled until customer consent, WhatsApp service-window or approved-template eligibility, an active WABA connection and Meta configuration are verified. No automatic push notifications are claimed.
 
 The outbox is in the private schema with RLS enabled and no anon/authenticated table privileges. The triggers only record status transitions; they do not alter order, delivery, payment or inventory state.
+
+
+## Customer order-notification preferences
+
+Customers can manage their per-shop preference inside the shop's WhatsApp chat:
+
+- `ANZA` (or `START`) — opt in to future order and delivery status notifications.
+- `STOP` (or `ACHA`) — opt out of those notifications immediately.
+- `TAARIFA` — check the current preference.
+
+The preference is scoped to the exact shop and the HMAC-hashed WhatsApp sender identity; raw phone numbers are not stored in this preference table. New customers are opted out by default. Opting out does not block customer-initiated orders, catalogue browsing, or replies to messages they initiate. The command confirmation is an immediate reply to the inbound message.
+
+This is preference capture only. The notification outbox is not yet connected to a sender/worker. Even after opt-in, no proactive message may be sent until the service-window or approved-template rules, customer consent record, WABA connection and Meta setup are checked at send time.
