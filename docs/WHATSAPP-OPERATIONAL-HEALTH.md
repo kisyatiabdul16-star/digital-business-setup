@@ -8,7 +8,7 @@ Run from a trusted server-side context using the service role:
 select public.whatsapp_operational_health_snapshot();
 ```
 
-This is a read-only, service-role-only RPC. It reports counts and readiness flags for shops, order lifecycle, webhook processing, WhatsApp connections, notification delivery, inventory, and the notification scheduler. It does not expose customer phone numbers, sender hashes, access tokens, or secret values, and it does not mutate queues or retry work.
+This is a read-only, service-role-only RPC. It reports counts and readiness flags for shops, order lifecycle, webhook processing, WhatsApp connections, notification delivery, inventory, and the notification scheduler. It does not expose customer phone numbers, sender hashes, access tokens, or secret values. It does not send WhatsApp messages, mutate queues, or retry work.
 
 ## Operational signals
 
