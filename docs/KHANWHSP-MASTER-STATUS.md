@@ -279,3 +279,16 @@ Do not label KhanWHSP production-ready until a real merchant WABA is connected a
 - Audit table remains append-only; no mutation or admin write actions were enabled.
 - GitHub DBS Quality Checks run #699 passed for the overview checkpoint. Run #701 passed for the audit-history UI commit `3444a3c5c4d94d639094fa82119a4d056f22563b`.
 - No active platform admin has been provisioned, so authorized live dashboard and audit-feed acceptance remains pending. The code, deployment, least-privilege grants and CI are verified; live authorized-user acceptance is not.
+
+
+## 2026-12-14 — Platform system health monitoring
+
+- Added the server-authorized read-only `health` action to `platform-admin` and deployed ACTIVE v5.
+- The endpoint calls the existing stable `public.whatsapp_operational_health_snapshot()` RPC using the server-only service role. Live privilege inspection confirms EXECUTE is granted to service_role and denied to anon/authenticated.
+- The response is a sanitized aggregate projection: order-state counts, webhook failure/backlog counts, WhatsApp connection readiness counts, notification delivery/recovery counts, inventory ledger row counts, and scheduler readiness booleans. It does not return webhook payloads, sender identities, access tokens, secrets, order identifiers or customer details.
+- Every successful health read is recorded in the append-only platform admin audit log. If the audit write fails, the endpoint fails closed.
+- Added a read-only System Health section to the admin console. The page renders returned values as DOM text nodes. No order, payment, stock, webhook, notification or scheduler state is changed by viewing the panel.
+- Direct SQL invocation of the existing STABLE health snapshot was used as a read-only validation. At the time of inspection: 1 shop; 2 orders (1 completed, 1 cancelled); 0 webhook failures/backlog; 0 active WhatsApp connections; 0 notification sends/failures/stale claims; 0 inventory balance/movement rows; scheduler not ready because pg_net, project URL and worker authorization secret are not configured; no notification schedule is active.
+- Supabase health advisor returned no lints. Security advisor still reports the documented leaked-password-protection warning and the existing authenticated seller status SECURITY DEFINER RPC warning; neither was changed in this pass. The private-schema RLS-without-policy informational findings remain intentional and must not be “fixed” with broad client access.
+- GitHub DBS Quality Checks run #704 passed, including HTML/JavaScript validation and the operational health snapshot contract test.
+- No active platform admin identity exists yet, so authenticated dashboard health endpoint acceptance remains pending. The database snapshot itself was read-only and did not mutate business data.
