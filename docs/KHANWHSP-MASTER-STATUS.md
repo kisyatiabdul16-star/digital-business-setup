@@ -197,3 +197,12 @@ Do not label KhanWHSP production-ready until a real merchant WABA is connected a
 - Added queue triggers for inventory balance and per-product tracking-setting changes. Stock receipt, reservation, sale, release, blocking, and tracking-mode changes now refresh the product's WhatsApp catalogue snapshot through the existing idempotent upsert queue.
 - A rollback-only database scenario verified: positive stock -> in stock; zero available stock -> out of stock; restock -> in stock; inventory changes enqueue an updated catalogue snapshot. Test locations and balances were rolled back; follow-up counts are zero.
 - The catalog worker already maps the snapshot's availability flag to Meta's `availability` field. Official Meta Product Item documentation confirms its `price` value is expressed in minor units with two decimal places; the existing price conversion follows that format. No live Meta catalogue sync was possible because there are no active WhatsApp shop connections.
+
+
+## 2026-12-14 WhatsApp webhook and notification-status regex correction
+
+- A source audit found over-escaped regular expressions in the webhook's Graph API version check, long-message chunk splitter and business-intelligence command parser. The Graph API check could reject a normal version such as `v27.0`, preventing inbound webhook processing; the chunk splitter and optional command argument parser also had incorrect whitespace character classes.
+- Corrected those patterns and deployed WhatsApp webhook v67.
+- Found and corrected the same over-escaped whitespace pattern in the notification-status endpoint's Bearer-token parser; deployed `whatsapp-notification-status` v2.
+- Re-fetched both deployed source files from GitHub and confirmed no remaining over-escaped regex lines in either file. Local checks passed for Graph version `v27.0`, arbitrary-character chunk matching, `AKILI 30` command parsing and Bearer-token extraction.
+- These are source-level regression checks. A signed live Meta webhook request and authenticated live notification-status request still require Meta setup and live acceptance.
