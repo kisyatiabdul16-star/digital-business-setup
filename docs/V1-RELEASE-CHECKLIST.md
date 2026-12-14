@@ -39,7 +39,7 @@ This checklist closes the first release. It is a release/verification plan, not 
 - [ ] Keep unsupported providers disabled. Cash-on-delivery is not a verified digital payment.
 
 ### 3. Security and account readiness
-- [ ] Enable leaked-password protection in Supabase Auth settings.
+- [ ] If/when the Supabase project is upgraded to Pro or above, enable leaked-password protection in Auth settings (the current organization is on the Free plan, where this feature is unavailable). Until then, enforce strong password length, rate limits/CAPTCHA and account monitoring as compensating controls.
 - [ ] Keep the seller order-status RPC's authenticated access only if required by the seller dashboard; it checks auth.uid() and shop ownership. Review the SECURITY DEFINER warning as an intentional, guarded seller action rather than blindly revoking it and breaking seller order management.
 - [ ] Confirm all private schemas remain inaccessible directly to anon/authenticated; service-role-only RPCs remain narrowly scoped.
 - [ ] Configure production SMTP and Auth CAPTCHA/rate controls before public acquisition.
