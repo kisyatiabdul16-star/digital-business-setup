@@ -377,3 +377,13 @@ A controlled transaction then inserted a synthetic manual-mobile-money intent ag
 The transaction was rolled back. Follow-up verification found zero QA payment intents; the historical completed/unpaid order remains completed/unpaid; all payment reconciliation counters returned to zero. No real payment was initiated or marked paid by this test.
 
 Important scope: this proves the reconciliation detector catches these three database mismatch patterns. It does not prove live provider callback verification, real AzamPay settlement/refunds, or cash collection authorization E2E. AzamPay onboarding/credentials remain an external blocker.
+
+
+A controlled provider-result RPC acceptance test was also run in a rolled-back transaction using a synthetic AzamPay intent:
+- Wrong amount was rejected; intent remained pending and order remained unpaid.
+- Exact amount/currency plus a transaction reference transitioned intent to verified and order to paid.
+- Replaying the same transaction returned success idempotently.
+- Replaying with a different transaction reference was rejected.
+- Rollback verification confirmed zero QA intents, restored the historical order to completed/unpaid, and returned every reconciliation counter to zero.
+
+Privilege inspection confirmed `whatsapp_record_order_payment_result` and `whatsapp_record_order_cash_collection` are executable by `service_role`, not by `anon` or `authenticated`. This is an internal RPC contract test only: it does not simulate a signed provider webhook or prove live AzamPay connectivity. No AzamPay webhook Edge Function is currently deployed in the project's Edge Function inventory; provider onboarding/credentials and a verified callback endpoint remain launch blockers.
