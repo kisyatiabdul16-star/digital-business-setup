@@ -2744,13 +2744,29 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "Invalid JSON." }, 400);
   }
 
+  // Accept only Meta WhatsApp Business Account webhook envelopes.
+  // Bound nested arrays before building work to prevent oversized signed batches
+  // from creating unbounded database and Graph API activity.
+  if (payload?.object !== "whatsapp_business_account" || !Array.isArray(payload?.entry) || payload.entry.length > 20) {
+    return jsonResponse({ error: "Invalid WhatsApp webhook envelope." }, 400);
+  }
+
   const inbound: Array<{message:any;value:any;phoneNumberId:string}> = [];
-  for (const entry of payload?.entry || []) {
-    for (const change of entry?.changes || []) {
+  for (const entry of payload.entry) {
+    if (!Array.isArray(entry?.changes) || entry.changes.length > 20) {
+      return jsonResponse({ error: "Invalid WhatsApp webhook changes." }, 400);
+    }
+    for (const change of entry.changes) {
       const value = change?.value;
       const phoneId = String(value?.metadata?.phone_number_id || "");
-      if (!phoneId) continue;
-      for (const message of value.messages || []) {
+      if (!Array.isArray(value?.messages)) continue; // Status-only callbacks are valid.
+      if (value.messages.length > 100 || inbound.length + value.messages.length > 100) {
+        return jsonResponse({ error: "Too many WhatsApp messages in one webhook." }, 413);
+      }
+      if (!/^[0-9]{5,40}$/.test(phoneId)) {
+        return jsonResponse({ error: "Invalid WhatsApp receiver identifier." }, 400);
+      }
+      for (const message of value.messages) {
         inbound.push({message,value,phoneNumberId:phoneId});
       }
     }
@@ -2758,7 +2774,12 @@ Deno.serve(async (req: Request) => {
 
   for (const item of inbound) {
     const message=item.message;
-    if (!message?.id || !message?.from) continue;
+    if (!message || typeof message.id !== "string" || message.id.length < 1 ||
+        message.id.length > 200 || typeof message.from !== "string" ||
+        !/^[0-9]{8,15}$/.test(message.from)) {
+      // Ignore malformed individual messages instead of retrying the whole batch.
+      continue;
+    }
     const sender=String(message.from);
     const senderHash=await hmac(senderHashSecret,sender);
     const phoneNumberId=item.phoneNumberId;
