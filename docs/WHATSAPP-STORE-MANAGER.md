@@ -418,3 +418,15 @@ Pass a shop UUID to scope the snapshot to one shop. It reports queued/in-flight/
 This endpoint never changes event state and never retries a message. A row with `send_started_at` set but no `sent_at` is an ambiguous outcome: check the WhatsApp Manager message logs and provider evidence before deciding what happened. Do not clear the marker or resend automatically; Meta may already have accepted the original message. Stale claims with no send-start marker are distinguishable and may be safely reclaimed by the existing fenced worker when its prerequisites are satisfied.
 
 The snapshot is exposed to the signed-in shop owner through the `whatsapp-notification-status` Edge Function, which validates the bearer session and resolves the owner's shop before calling the service-role RPC. The WhatsApp Manager page renders the operational metrics and recent event references; it does not expose service credentials or customer phone numbers. A zero count means no matching events exist in the current database; it does not prove a live WhatsApp delivery test. Never call this service-role RPC directly from browser code or expose the service-role key.
+
+
+## Supplier invoices, installments and credit notes
+
+See [Supplier Settlement & Procurement Finance](WHATSAPP-SUPPLIER-FINANCE.md) for the complete workflow. WhatsApp commands for owners/managers:
+
+- `PO ANKARA PO-REFERENCE | invoice-number | amount | invoice-date | due-date/-` — register the supplier invoice.
+- `PO LIPA SI-XXXXXXXX | amount | method | payment-reference/- | note` — record a payment installment.
+- `PO CREDIT SI-XXXXXXXX | SC-XXXXXXXX | credit-note-number | amount | note` — apply a supplier credit note to an accepted claim from the same PO.
+- `SUPPLIER FEDHA` — view invoices, paid amounts, credit notes, outstanding and overdue balances grouped by currency.
+
+Payment entries are accounting records only; they do not initiate or independently verify bank/mobile-money transfers. The system does not issue refunds or pay suppliers automatically.
