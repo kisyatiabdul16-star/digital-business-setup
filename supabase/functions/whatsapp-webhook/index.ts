@@ -720,7 +720,35 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
         : "Badili bei: BEI Jina la bidhaa | Bei mpya\\nMfano: BEI Sukari 1kg | 3500",
     };
 
-    if (message.type === "text" && /^(MENYU|MENU|MSAADA|HELP)$/i.test(incomingText)) {
+    if (message.type === "text" && /^(LUGHA|LANGUAGE)$/i.test(incomingText)) {
+      await sendShopButtons(
+        phoneNumberId,
+        connection.token,
+        String(message.from),
+        managerLanguage === "en" ? "Choose your manager language." : "Chagua lugha ya usimamizi.",
+        [
+          { id: "KM_LANG_SW", title: "Kiswahili" },
+          { id: "KM_LANG_EN", title: "English" },
+        ],
+      );
+    } else if (/^(KM_LANG_EN|KM_LANG_SW)$/i.test(selectedId || incomingText)) {
+      const nextLanguage: "sw" | "en" = (selectedId || incomingText) === "KM_LANG_EN" ? "en" : "sw";
+      const savedLanguage = await admin.schema("private").rpc("whatsapp_set_manager_language", {
+        p_phone_number_id: phoneNumberId,
+        p_sender_hash: senderHash,
+        p_language: nextLanguage,
+      });
+      if (savedLanguage.error || savedLanguage.data !== true) throw new Error("connected_manager_language_save_failed");
+      managerLanguage = nextLanguage;
+      await sendShopText(
+        phoneNumberId,
+        connection.token,
+        String(message.from),
+        managerLanguage === "en"
+          ? "Your manager language is now English. Send MENU to open your business services."
+          : "Lugha ya usimamizi sasa ni Kiswahili. Tuma MENYU kuona huduma za biashara.",
+      );
+    } else if (message.type === "text" && /^(MENYU|MENU|MSAADA|HELP)$/i.test(incomingText)) {
       await sendShopManagerMenu(phoneNumberId, connection.token, String(message.from), connection.shop_name, managerLanguage);
     } else if (selectedId === "KM_MORE") {
       await sendShopManagerMoreMenu(phoneNumberId, connection.token, String(message.from), connection.shop_name, managerLanguage);
