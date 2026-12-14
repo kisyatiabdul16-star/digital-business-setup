@@ -73,7 +73,9 @@ jobs:
       - name: Check WhatsApp business insights snapshot
         run: node scripts/check_whatsapp_business_insights.mjs
       - name: Check WhatsApp loyalty points
-        run: node scripts/check_whatsapp_loyalty_points.mjs\n      - name: Check WhatsApp marketing campaigns\n        run: node scripts/check_whatsapp_marketing_campaigns.mjs
+        run: node scripts/check_whatsapp_loyalty_points.mjs
+      - name: Check WhatsApp marketing campaigns
+        run: node scripts/check_whatsapp_marketing_campaigns.mjs
       - name: Check WhatsApp smart reorder forecast
         run: node scripts/check_whatsapp_smart_reorder.mjs
       - name: Check WhatsApp incoming purchase-aware reorder forecast
