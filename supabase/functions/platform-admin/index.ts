@@ -1,0 +1,119 @@
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
+
+const ORIGIN = "https://kisyatiabdul16-star.github.io";
+const headers = {
+  "Access-Control-Allow-Origin": ORIGIN,
+  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Max-Age": "86400",
+  "Vary": "Origin",
+  "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
+};
+
+function reply(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...headers, "Content-Type": "application/json; charset=utf-8" },
+  });
+}
+
+function getServiceKey(): string {
+  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (legacy) return legacy;
+  try {
+    const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}");
+    return String(keys.default || "");
+  } catch {
+    return "";
+  }
+}
+
+const url = Deno.env.get("SUPABASE_URL") || "";
+const serviceKey = getServiceKey();
+if (!url || !serviceKey) throw new Error("Platform admin server credentials are missing.");
+
+const server = createClient(url, serviceKey, {
+  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+});
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") {
+    if (req.headers.get("origin") !== ORIGIN) return new Response("Forbidden", { status: 403 });
+    return new Response("ok", { headers });
+  }
+  if (req.method !== "POST") return reply({ error: "Method not allowed." }, 405);
+  if (req.headers.get("origin") !== ORIGIN) return reply({ error: "Origin is not allowed." }, 403);
+
+  const bearer = (req.headers.get("authorization") || "").match(/^Bearer\\s+(.+)$/i)?.[1];
+  if (!bearer || bearer.length < 20 || bearer.length > 10000) {
+    return reply({ error: "Authentication required." }, 401);
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    const raw = await req.text();
+    if (new TextEncoder().encode(raw).byteLength > 2048) return reply({ error: "Request too large." }, 413);
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("invalid");
+    body = parsed;
+  } catch {
+    return reply({ error: "Invalid request." }, 400);
+  }
+
+  if (body.action !== "status") return reply({ error: "Unsupported action." }, 400);
+  const { data: authData, error: authError } = await server.auth.getUser(bearer);
+  if (authError || !authData.user) return reply({ error: "Session expired. Sign in again." }, 401);
+
+  const userId = authData.user.id;
+  const requestId = crypto.randomUUID();
+  const { data: adminRecord, error: adminError } = await server.schema("private")
+    .from("platform_admins")
+    .select("role,status,display_label,approved_at")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (adminError) {
+    console.error("Platform admin lookup failed:", adminError.message);
+    return reply({ error: "Admin authorization service unavailable." }, 503);
+  }
+
+  if (!adminRecord || adminRecord.status !== "active" || !adminRecord.approved_at) {
+    const audit = await server.schema("private").from("platform_admin_audit").insert({
+      actor_user_id: userId,
+      actor_role: adminRecord?.role || null,
+      action: "platform_admin.status",
+      outcome: "denied",
+      request_id: requestId,
+      source: "dashboard",
+      metadata: { reason: "not_active_admin" },
+    });
+    if (audit.error) console.error("Denied admin audit insert failed:", audit.error.message);
+    return reply({ error: "Akaunti hii haijaidhinishwa kuwa Platform Admin." }, 403);
+  }
+
+  const audit = await server.schema("private").from("platform_admin_audit").insert({
+    actor_user_id: userId,
+    actor_role: adminRecord.role,
+    action: "platform_admin.status",
+    outcome: "success",
+    request_id: requestId,
+    source: "dashboard",
+    metadata: { status: adminRecord.status },
+  });
+  if (audit.error) {
+    console.error("Platform admin audit insert failed:", audit.error.message);
+    return reply({ error: "Security audit could not be recorded; request denied." }, 503);
+  }
+
+  return reply({
+    authorized: true,
+    admin: {
+      role: adminRecord.role,
+      label: adminRecord.display_label || null,
+      approvedAt: adminRecord.approved_at,
+    },
+    capabilities: ["platform.read_overview", "platform.read_audit"],
+    writeActionsEnabled: false,
+  });
+});
