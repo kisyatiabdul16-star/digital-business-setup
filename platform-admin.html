@@ -18,7 +18,7 @@ a{color:var(--green);font-weight:700;text-decoration:none}main{max-width:1000px;
 .muted{color:var(--muted)}.status{margin:18px 0;padding:14px;border-radius:11px;background:#f1f5f9;border:1px solid var(--line)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px}
 .tile{border:1px solid var(--line);border-radius:13px;padding:17px;background:#fbfdfc}.tile strong{display:block;font-size:16px}.tile span{font-size:13px;color:var(--muted)}
-.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}button{border:0;border-radius:10px;padding:12px 16px;background:var(--green);color:white;font-weight:800;cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#64748b}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.metric-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:16px 0}.metric{border:1px solid var(--line);border-radius:12px;padding:14px;background:#fbfdfc}.metric strong{display:block;font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums}.metric span{font-size:12px;color:var(--muted)}button{border:0;border-radius:10px;padding:12px 16px;background:var(--green);color:white;font-weight:800;cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#64748b}
 [hidden]{display:none!important}footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
 </style>
 </head>
@@ -41,7 +41,7 @@ a{color:var(--green);font-weight:700;text-decoration:none}main{max-width:1000px;
 </div>
 <h2 style="margin-top:24px">Hali ya uwezo</h2>
 <p id="capabilities" class="muted">Inapakia uwezo ulioruhusiwa...</p>
-<div class="status">Kwa sasa console hii ni ya uthibitishaji wa ufikiaji tu. Hakuna vitendo vya kubadilisha biashara, malipo, watumiaji au ruhusa vilivyoamilishwa hapa.</div>
+<h2 style="margin-top:24px">Muhtasari wa jukwaa</h2><p class="muted">Takwimu hizi ni hesabu za jumla kutoka database. Oda za siku 30 zilizopita hutumia tarehe ya kuundwa; oda zilizolipwa ni zile zenye payment_status = paid.</p><div class="metric-grid"><div class="metric"><strong id="mShops">—</strong><span>Biashara zote</span></div><div class="metric"><strong id="mActiveShops">—</strong><span>Biashara active</span></div><div class="metric"><strong id="mProducts">—</strong><span>Bidhaa zote</span></div><div class="metric"><strong id="mOrders">—</strong><span>Oda zote</span></div><div class="metric"><strong id="mRecentOrders">—</strong><span>Oda siku 30</span></div><div class="metric"><strong id="mPaidOrders">—</strong><span>Oda zilizowekwa paid</span></div><div class="metric"><strong id="mPaymentIntents">—</strong><span>Payment intents</span></div></div><p id="metricsUpdated" class="muted"></p><div class="status">Console hii ni ya kusoma tu. Hakuna vitendo vya kubadilisha biashara, malipo, watumiaji au ruhusa vilivyoamilishwa hapa.</div>
 </section>
 <section id="deniedPanel" class="panel" style="margin-top:16px" hidden>
 <h2>Ufikiaji haujaidhinishwa</h2>
@@ -75,7 +75,7 @@ async function checkAccess(){
   if(!session){status("Hujaingia kwenye akaunti. Ingia kwanza ili seva iweze kukagua ruhusa zako.");$("signIn").hidden=false;$("signOut").hidden=true;return;}
   $("signIn").hidden=true;$("signOut").hidden=false;
   status("Kikao kimepatikana. Seva inathibitisha ruhusa za msimamizi...");
-  const {data,error}=await db.functions.invoke("platform-admin",{body:{action:"status"}});
+  const {data,error}=await db.functions.invoke("platform-admin",{body:{action:"overview"}});
   if(error){
    let message=error.message||"Imeshindikana kuthibitisha ruhusa.";
    if(error.context&&typeof error.context.json==="function"){
@@ -92,8 +92,18 @@ async function checkAccess(){
   $("capabilities").textContent=caps.length
    ?caps.map(key=>String(key).replaceAll("_"," ")).join(" · ")
    :"Hakuna uwezo wa ziada ulioamilishwa.";
+  const m=data.metrics||{};
+  const fmt=value=>Number(value??0).toLocaleString("en-US");
+  $("mShops").textContent=fmt(m.shopsTotal);
+  $("mActiveShops").textContent=fmt(m.shopsActive);
+  $("mProducts").textContent=fmt(m.productsTotal);
+  $("mOrders").textContent=fmt(m.ordersTotal);
+  $("mRecentOrders").textContent=fmt(m.ordersLast30Days);
+  $("mPaidOrders").textContent=fmt(m.ordersMarkedPaid);
+  $("mPaymentIntents").textContent=fmt(m.paymentIntentsTotal);
+  $("metricsUpdated").textContent=m.generatedAt?"Imesasishwa: "+new Date(m.generatedAt).toLocaleString("sw-TZ"):"";
   $("adminPanel").hidden=false;
-  status("Uthibitisho wa seva umefanikiwa. Console iko kwenye hali ya kusoma tu.");
+  status("Uthibitisho wa seva umefanikiwa. Takwimu za jumla zimepakiwa; console iko kwenye hali ya kusoma tu.");
  }catch(error){status("Hitilafu ya uthibitishaji: "+(error.message||"Jaribu tena baadaye."));}
  finally{checking=false;$("refresh").disabled=false;}
 }
