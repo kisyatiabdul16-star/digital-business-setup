@@ -42,3 +42,21 @@ The database and application foundation has substantial automated coverage, but 
 
 ## Release decision
 **Not ready for public production launch yet.** Core database guards and source-level CI checks are in place, but there are no connected WhatsApp shops, no live payment transactions, no notification delivery schedule, and no verified AzamPay sandbox integration. Keep payment checkout and outbound automation disabled until their relevant release gates pass.
+
+
+## Follow-up verification — 2026-12-14 (live recheck)
+
+The connected project and database were queried again after the initial report:
+- Project remains `ACTIVE_HEALTHY`, PostgreSQL 17.12.
+- The migration ledger includes the payment-intent idempotency/single-active-intent migration (`20261214070415`) and refund/callback-validation migration (`20261214071950`).
+- Runtime counts remain: WhatsApp shop connections 0; catalog sync queue 0; payment intents 0; payment events 0; refund rows 0; notification outbox 0; webhook events 0; orders 2.
+- Order status/payment summary remains one `cancelled/unpaid` and one `completed/unpaid`. The historical completed/unpaid record remains an exception for manual review; no financial history was changed.
+- Active cron inventory contains only `dbs-public-order-rate-limit-cleanup` (hourly). There is still no notification-worker schedule.
+- The current database privilege audit inspected 137 SECURITY DEFINER functions in the exposed `public` schema: 0 executable by `anon`, 1 executable by `authenticated` (the previously documented owner-checked `seller_update_order_status`), and 136 executable by `service_role`. All 137 have explicit empty `search_path` configuration. This is a positive privilege-boundary result; the authenticated seller RPC remains an intentional review item.
+- Current Supabase issue checks completed for security, performance, and health. Findings remain: leaked-password protection warning (plan-gated per repository documentation), the intentional authenticated seller SECURITY DEFINER RPC warning, 52 informational private-schema RLS-without-policy notices, and 63 informational unused-index notices. Health checks returned no warnings.
+
+## Updated interpretation
+
+The core implementation and privilege boundaries are stronger than the live-integration status alone suggests. Build completeness for database, order, inventory, and delivery components can therefore be scored highly based on code and rollback-test evidence. However, live verification is still unproven because the project has no connected WABA, no real payment or notification events, and no full customer-to-merchant WhatsApp acceptance run. Do not equate empty runtime tables with broken code; they show that production-like external traffic has not yet exercised these paths.
+
+No production data was changed during this follow-up audit.
