@@ -1825,6 +1825,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "OMBI BIDHAA ref | bidhaa | kiasi | gharama — ongeza bidhaa kwenye ombi",
       "OMBI TUMA ref — peleka ombi makao makuu",
       "OMBI ORODHA — maombi na mahitaji yaliyokusanywa",
+      "OMBI UGAVI — mapendekezo ya kuhamisha stock ya ziada kati ya matawi kabla ya kununua",
       "OMBI IDHINISHA ref | maelezo — idhinisha ombi",
       "OMBI KATAA ref | sababu — kataa ombi",
       "OMBI GEUZA ref | supplier — geuza ombi lililoidhinishwa kuwa PO",
