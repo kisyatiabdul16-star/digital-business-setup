@@ -20,7 +20,7 @@ The service-role-only RPC returns aggregate counts and up to all currently faile
 
 ## Replay safety limitation
 
-The webhook event table stores a payload hash, not the original provider payload. Consequently, this release deliberately does not replay events or reset their state. Replaying without the original verified payload risks losing message context, creating duplicate orders, or accepting forged data.
+The webhook event table stores a payload hash; the original provider payload is not retained. Consequently, this release deliberately does not replay events or reset their state. Replaying without the original verified payload risks losing message context, creating duplicate orders, or accepting forged data.
 
 A future replay feature must first introduce encrypted, short-retention payload storage with strict service-role access, signature-verification provenance, sender/receiver binding, provider-message idempotency, and audited operator approval. No replay should be enabled before those controls are implemented and tested.
 
