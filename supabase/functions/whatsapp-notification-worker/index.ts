@@ -41,6 +41,14 @@ Deno.serve(async (req: Request) => {
   const supplied=req.headers.get("x-whatsapp-worker-secret") || "";
   if(!equal(supplied,workerSecret)) return json({error:"unauthorized"},401);
 
+  // If a previous worker died after starting the Meta request, do not resend:
+  // Meta may already have accepted it. Close it for merchant/manual delivery review.
+  const reconciled=await admin.rpc("whatsapp_reconcile_stale_customer_notification_sends",{p_older_than:"15 minutes"});
+  if(reconciled.error) {
+    console.error("notification_stale_send_reconciliation_failed",reconciled.error.message);
+    return json({error:"stale_send_reconciliation_failed"},500);
+  }
+
   const body=await req.json().catch(()=>({}));
   const batchSize=Number.isInteger(body?.limit) ? Math.max(1,Math.min(50,body.limit)) : 20;
   const claimed=await admin.rpc("whatsapp_claim_customer_notification_events",{p_limit:batchSize});
