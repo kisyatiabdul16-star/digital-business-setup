@@ -68,6 +68,8 @@ jobs:
         run: node scripts/check_whatsapp_notification_delivery_snapshot.mjs
       - name: Check WhatsApp notification monitoring dashboard
         run: node scripts/check_whatsapp_notification_monitoring_dashboard.mjs
+      - name: Check WhatsApp-native notification summary
+        run: node scripts/check_whatsapp_manager_notification_summary.mjs
       - name: Check WhatsApp business insights snapshot
         run: node scripts/check_whatsapp_business_insights.mjs
       - name: Check WhatsApp smart reorder forecast
