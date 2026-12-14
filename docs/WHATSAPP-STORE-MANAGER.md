@@ -390,3 +390,16 @@ Customers can manage their per-shop preference inside the shop's WhatsApp chat:
 The preference is scoped to the exact shop and the HMAC-hashed WhatsApp sender identity; raw phone numbers are not stored in this preference table. New customers are opted out by default. Opting out does not block customer-initiated orders, catalogue browsing, or replies to messages they initiate. The command confirmation is an immediate reply to the inbound message.
 
 This is preference capture only. The notification outbox is not yet connected to a sender/worker. Even after opt-in, no proactive message may be sent until the service-window or approved-template rules, customer consent record, WABA connection and Meta setup are checked at send time.
+
+
+## Notification delivery engine (approved-template only)
+
+A private delivery worker is available at `supabase/functions/whatsapp-notification-worker`. It is an authenticated internal worker, not a public customer endpoint:
+
+- It claims due outbox events with `FOR UPDATE SKIP LOCKED`, a five-minute reclaim lease, a unique claim token and a bounded retry count.
+- It re-checks the customer's per-shop HMAC preference immediately before sending. Customers who have not opted in are suppressed.
+- It sends only a WhatsApp template message, using the exact template name and language configured on that shop's WABA connection. The template must have been verified as APPROVED and its approval timestamp recorded in `private.whatsapp_shop_connections.order_update_template_approved_at`.
+- The approved template must have exactly two body placeholders: order reference and status. A rejected request is recorded as failed; rate limits and server errors are retried with backoff.
+- Completion is fenced by the claim token so a stale worker cannot overwrite a newer claim.
+
+The worker deliberately does not send free-form messages outside the customer-service window. It is not scheduled and remains unavailable until the server secrets `WHATSAPP_NOTIFICATION_WORKER_SECRET` and `WHATSAPP_SENDER_HASH_SECRET` are configured, the Supabase service credential is present, a WABA is active, and an approved two-placeholder template is configured. Do not set the approval timestamp until Meta confirms the exact template is APPROVED. No live delivery is claimed before those prerequisites are met.
