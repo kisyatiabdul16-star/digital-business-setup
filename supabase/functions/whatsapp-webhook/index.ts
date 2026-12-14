@@ -578,7 +578,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
         phoneNumberId,
         connection.token,
         String(message.from),
-        await handleAssistantProductImage(senderHash, message),
+        await handleAssistantProductImage(senderHash, message, connection.token),
       );
     } else if (connectedManagerPrompts[selectedId]) {
       await sendShopText(phoneNumberId, connection.token, String(message.from), connectedManagerPrompts[selectedId]);
@@ -1159,8 +1159,8 @@ async function sendManagerMenu(recipient: string, language: "sw" | "en" = "sw"):
     throw new Error("whatsapp_manager_menu_send_failed");
   }
 }
-async function handleAssistantProductImage(senderHash: string, message: any): Promise<string> {
-  if (!accessToken || !senderHashSecret) return "Huduma ya kupokea picha haijasanidiwa kwa sasa.";
+async function handleAssistantProductImage(senderHash: string, message: any, mediaAccessToken = accessToken): Promise<string> {
+  if (!mediaAccessToken || !senderHashSecret) return "Huduma ya kupokea picha haijasanidiwa kwa sasa.";
   const pending = await admin.rpc("whatsapp_manager_pending_product_image", { p_sender_hash: senderHash });
   if (pending.error) return "Ili kuongeza picha, hakikisha namba hii imeunganishwa kama mmiliki, meneja au mfanyakazi mwenye ruhusa.";
   const session = Array.isArray(pending.data) ? pending.data[0] : pending.data;
@@ -1171,7 +1171,7 @@ async function handleAssistantProductImage(senderHash: string, message: any): Pr
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(mediaId)) return "Picha haikutambulika. Tafadhali itume tena kama picha ya kawaida.";
   const metadataResponse = await fetch(
     "https://graph.facebook.com/" + graphVersion + "/" + encodeURIComponent(mediaId),
-    { headers: { Authorization: "Bearer " + accessToken }, signal: AbortSignal.timeout(20000) },
+    { headers: { Authorization: "Bearer " + mediaAccessToken }, signal: AbortSignal.timeout(20000) },
   );
   if (!metadataResponse.ok) throw new Error("whatsapp_product_media_metadata_failed");
   const media: any = await metadataResponse.json().catch(() => ({}));
@@ -1185,7 +1185,7 @@ async function handleAssistantProductImage(senderHash: string, message: any): Pr
     throw new Error("whatsapp_product_media_host_invalid");
   }
   const download = await fetch(media.url, {
-    headers: { Authorization: "Bearer " + accessToken },signal: AbortSignal.timeout(25000),
+    headers: { Authorization: "Bearer " + mediaAccessToken },signal: AbortSignal.timeout(25000),
   });
   if (!download.ok) throw new Error("whatsapp_product_media_download_failed");
   const bytes = new Uint8Array(await download.arrayBuffer());
