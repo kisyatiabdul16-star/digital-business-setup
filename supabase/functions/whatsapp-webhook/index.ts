@@ -1250,6 +1250,69 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     ].join("\n\n");
   }
 
+  if (/^SUPPLIER\s+FEDHA$/i.test(message)) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Ripoti ya fedha za suppliers inapatikana kwa mmiliki au meneja pekee.";
+    const result=await admin.rpc("whatsapp_supplier_finance_snapshot",{p_shop_id:operator.shop_id});
+    if(result.error) throw new Error("supplier_finance_snapshot_failed");
+    const rows=Array.isArray(result.data?.invoices)?result.data.invoices:[];
+    if(!rows.length) return "FEDHA ZA SUPPLIERS\nBado hakuna ankara zilizosajiliwa. Sajili kwa PO ANKARA PO-REF | namba ya ankara | kiasi | YYYY-MM-DD | YYYY-MM-DD au -.";
+    const money=(n:any,c:string)=>Number(n||0).toLocaleString("en-US",{maximumFractionDigits:2})+" "+c;
+    return ["FEDHA ZA SUPPLIERS",
+      "Ankara: "+result.data.invoice_count,
+      "Jumla ya ankara: "+money(result.data.total_invoiced,rows[0].currency),
+      "Zilizolipwa: "+money(result.data.total_paid,rows[0].currency),
+      "Credit notes: "+money(result.data.total_credit_notes,rows[0].currency),
+      "Deni lililobaki: "+money(result.data.total_outstanding,rows[0].currency),
+      "Madeni yaliyochelewa: "+money(result.data.overdue_outstanding,rows[0].currency),
+      ...rows.slice(0,8).map((r:any)=>r.reference+" · "+r.status.toUpperCase()+"\n"+r.supplier+" / PO "+r.purchase_order+"\nAnkara "+r.invoice_number+": "+money(r.amount,r.currency)+"\nPaid: "+money(r.paid,r.currency)+" · Credit: "+money(r.credit_notes,r.currency)+" · Baki: "+money(r.outstanding,r.currency)+"\nDue: "+(r.due_date||"haijawekwa")),
+      "Kumbuka: ripoti ni kwa kila invoice/currency; usijumlishe currencies tofauti. Malipo hapa ni rekodi ya meneja, si uthibitisho wa benki au mobile money."
+    ].join("\n\n");
+  }
+
+  const invoiceMatch=message.match(/^PO\s+ANKARA\s+([A-Z0-9-]{3,40})\s*\|\s*(.{1,100}?)\s*\|\s*([0-9]{1,14}(?:\.[0-9]{1,2})?)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(\d{4}-\d{2}-\d{2}|-)$/i);
+  if(invoiceMatch) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kusajili ankara ya supplier kunaruhusiwa kwa mmiliki au meneja pekee.";
+    const result=await admin.rpc("whatsapp_register_supplier_invoice",{
+      p_shop_id:operator.shop_id,p_order_reference:invoiceMatch[1].toUpperCase(),
+      p_supplier_invoice_number:invoiceMatch[2].trim(),p_amount:Number(invoiceMatch[3]),
+      p_invoice_date:invoiceMatch[4],p_due_date:invoiceMatch[5]==="-"?null:invoiceMatch[5],
+      p_note:null,p_request_id:crypto.randomUUID(),p_actor_user_id:operator.user_id||null,
+    });
+    if(result.error) return "Ankara haijasajiliwa. Hakiki PO imeshatumwa, namba ya invoice haijatumika na tarehe ni sahihi.";
+    return "ANKARA YA SUPPLIER IMEHIFADHIWA ✓\nRejea: "+result.data.reference+"\nNamba ya supplier: "+result.data.supplier_invoice_number+
+      "\nKiasi: "+result.data.amount+" "+result.data.currency+"\nDue date: "+(result.data.due_date||"haijawekwa")+"\nSasa unaweza kurekodi awamu kwa PO LIPA "+result.data.reference+" | kiasi | njia | reference | maelezo.";
+  }
+
+  const paymentMatch=message.match(/^PO\s+LIPA\s+(SI-[A-Z0-9]{8})\s*\|\s*([0-9]{1,14}(?:\.[0-9]{1,2})?)\s*\|\s*(cash|bank_transfer|mobile_money|cheque|other)\s*\|\s*(.{1,120}?)\s*\|\s*(.{3,500})$/i);
+  if(paymentMatch) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kurekodi malipo ya supplier kunaruhusiwa kwa mmiliki au meneja pekee.";
+    const method=paymentMatch[3].toLowerCase(),reference=paymentMatch[4].trim()==="-"?null:paymentMatch[4].trim();
+    const result=await admin.rpc("whatsapp_record_supplier_invoice_payment",{
+      p_shop_id:operator.shop_id,p_invoice_reference:paymentMatch[1].toUpperCase(),
+      p_amount:Number(paymentMatch[2]),p_payment_method:method,p_payment_reference:reference,
+      p_note:paymentMatch[5].trim(),p_request_id:crypto.randomUUID(),p_actor_user_id:operator.user_id||null,
+    });
+    if(result.error) return "Malipo hayakurekodiwa. Hakiki deni lililobaki, invoice reference na payment reference. Mfumo hauwezi kurekodi kiasi kinachozidi deni.";
+    return "REKODI YA MALIPO IMEHIFADHIWA ✓\nInvoice: "+result.data.invoice_reference+"\nImerekodiwa: "+result.data.payment_recorded+" "+result.data.currency+
+      "\nJumla iliyolipwa: "+result.data.paid_total+"\nCredit notes: "+result.data.credit_notes_total+"\nDeni lililobaki: "+result.data.outstanding+
+      "\nHii ni rekodi ya malipo uliyoeleza; haijaanzisha wala kuthibitisha muamala wa benki/mobile money.";
+  }
+
+  const creditMatch=message.match(/^PO\s+CREDIT\s+(SI-[A-Z0-9]{8})\s*\|\s*(SC-[A-Z0-9]{8})\s*\|\s*(.{1,100}?)\s*\|\s*([0-9]{1,14}(?:\.[0-9]{1,2})?)\s*\|\s*(.{3,500})$/i);
+  if(creditMatch) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kurekodi supplier credit note kunaruhusiwa kwa mmiliki au meneja pekee.";
+    const result=await admin.rpc("whatsapp_apply_supplier_credit_note",{
+      p_shop_id:operator.shop_id,p_invoice_reference:creditMatch[1].toUpperCase(),
+      p_claim_reference:creditMatch[2].toUpperCase(),p_credit_note_number:creditMatch[3].trim(),
+      p_amount:Number(creditMatch[4]),p_note:creditMatch[5].trim(),
+      p_request_id:crypto.randomUUID(),p_actor_user_id:operator.user_id||null,
+    });
+    if(result.error) return "Credit note haijahifadhiwa. Hakiki supplier, PO, dai lililokubaliwa kwa credit_note na kiasi kisichozidi thamani ya dai au deni.";
+    return "SUPPLIER CREDIT NOTE IMEHIFADHIWA ✓\nNamba: "+result.data.credit_note_number+"\nDai: "+result.data.claim_reference+
+      "\nInvoice: "+result.data.invoice_reference+"\nCredit: "+result.data.amount+" "+result.data.currency+
+      "\nDeni jipya: "+result.data.outstanding_after+" "+result.data.currency+"\nDai limewekwa SETTLED kwa sababu credit note imerekodiwa.";
+  }
+
   if (/^SUPPLIERS$/i.test(message)) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Orodha ya suppliers inapatikana kwa mmiliki au meneja pekee.";
     const snapshot=await admin.rpc("whatsapp_purchase_order_snapshot",{p_shop_id:operator.shop_id});
@@ -1495,6 +1558,10 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "SUPPLIER ONGEZA jina | simu | maelezo — sajili supplier",
       "SUPPLIERS — orodha ya suppliers",
       "SUPPLIER RIPOTI — pima historia ya manunuzi, muda wa kupokea na kiwango cha kupokea",
+      "SUPPLIER FEDHA — ankara, malipo, credit notes na deni lililobaki",
+      "PO ANKARA PO-REF | namba | kiasi | YYYY-MM-DD | YYYY-MM-DD/- — sajili invoice ya supplier",
+      "PO LIPA SI-REF | kiasi | cash/bank_transfer/mobile_money/cheque/other | reference/- | maelezo — rekodi awamu ya malipo",
+      "PO CREDIT SI-REF | SC-REF | namba ya credit note | kiasi | maelezo — punguza deni kwa credit note iliyokubaliwa",
       "CLAIM FUNGUA PO | bidhaa | kiasi | sababu — fungua dai la bidhaa mbovu",
       "CLAIMS — fuatilia madai ya supplier",
       "CLAIM JIBU ref | KUBALI/KATAA | replacement/refund/credit_note/no_recovery | maelezo — rekodi jibu",
