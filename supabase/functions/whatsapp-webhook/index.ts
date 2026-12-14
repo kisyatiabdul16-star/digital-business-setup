@@ -1241,9 +1241,12 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
         "\nBidhaa: " + row.received_units + "/" + row.ordered_units + " · fill rate: " + (row.fill_rate_percent == null ? "haijulikani" : row.fill_rate_percent + "%") +
         "\nMuda hadi kupokea kwanza: " + formatDays(row.average_first_receipt_days) +
         "\nMuda hadi kupokea zote: " + formatDays(row.average_completion_days) +
+        "\nUwasilishaji kwa wakati: " + (row.on_time_delivery_rate_percent == null ? "bado hakuna data ya ahadi" : row.on_time_delivery_rate_percent + "%") +
+        "\nPO zilizochelewa: " + row.overdue_open_orders +
+        "\nBidhaa zilizoharibika: " + row.damaged_units + " · " + (row.damaged_rate_percent == null ? "hakuna ukaguzi" : row.damaged_rate_percent + "%") +
         (row.outstanding_units > 0 ? "\nZinazosubiri: " + row.outstanding_units + " vipande" : "")
       ),
-      "Kumbuka: takwimu hizi zinategemea tarehe za PO na upokeaji. Hazipimi ubora wa bidhaa au kuchelewa dhidi ya tarehe ya ahadi."
+      "Kumbuka: kipimo cha wakati hutumia tarehe ya ahadi uliyohifadhi. Ubora hupima tu bidhaa zilizokaguliwa kupitia PO POKEA KAGUZI."
     ].join("\n\n");
   }
 
@@ -1295,6 +1298,57 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     return locations.length ? "LOCATIONS ZA STOCK\n"+locations.map((name:string,i:number)=>(i+1)+". "+name).join("\n") : "Hakuna location hai ya stock. Tengeneza location kupitia mfumo wa inventory kwanza.";
   }
 
+  const commitmentMatch=message.match(/^PO\s+AHIDI\s+([A-Z0-9-]{3,40})\s*\|\s*(\d{4}-\d{2}-\d{2})$/i);
+  if(commitmentMatch) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kuweka tarehe ya ahadi kunaruhusiwa kwa mmiliki au meneja pekee.";
+    const dateValue=commitmentMatch[2];
+    const parsedDate=new Date(dateValue+"T00:00:00Z");
+    if(Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0,10)!==dateValue) return "Tarehe si sahihi. Tumia muundo YYYY-MM-DD, mfano 2026-12-20.";
+    const result=await admin.rpc("whatsapp_set_purchase_order_commitment",{
+      p_shop_id:operator.shop_id,p_order_reference:commitmentMatch[1].toUpperCase(),
+      p_expected_delivery_date:dateValue,p_actor_user_id:operator.user_id || null,
+    });
+    if(result.error) return "Tarehe ya ahadi haijahifadhiwa. Hakiki PO iliyotumwa na tarehe isiwe ya zamani.";
+    return "TAREHE YA AHADI IMEHIFADHIWA ✓\nPO: "+result.data.reference+"\nSupplier ameahidi kuleta bidhaa: "+result.data.expected_delivery_date+"\nTarehe hii itatumika kupima uwasilishaji kwa wakati.";
+  }
+
+  const inspectedReceiveMatch=message.match(/^PO\s+POKEA\s+KAGUZI\s+([A-Z0-9-]{3,40})\s*\|\s*(.{1,160}?)\s*\|\s*([0-9]{1,10})\s*\|\s*([0-9]{1,10})\s*\|\s*(.{1,120}?)(?:\s*\|\s*(.{0,500}))?$/i);
+  if(inspectedReceiveMatch) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Ukaguzi na upokeaji wa bidhaa unaruhusiwa kwa mmiliki au meneja pekee.";
+    const receivedQuantity=Number(inspectedReceiveMatch[3]);
+    const damagedQuantity=Number(inspectedReceiveMatch[4]);
+    if(damagedQuantity>receivedQuantity) return "Kiasi kilichoharibika hakiwezi kuzidi kiasi kilichofika.";
+    const result=await admin.rpc("whatsapp_receive_purchase_order_inspected",{
+      p_shop_id:operator.shop_id,p_order_reference:inspectedReceiveMatch[1].toUpperCase(),
+      p_product_name:inspectedReceiveMatch[2].trim(),p_quantity_received:receivedQuantity,
+      p_quantity_damaged:damagedQuantity,p_location_name:inspectedReceiveMatch[5].trim(),
+      p_quality_note:inspectedReceiveMatch[6]?.trim() || null,p_request_id:crypto.randomUUID(),
+      p_actor_user_id:operator.user_id || null,
+    });
+    if(result.error) {
+      const detail=result.error.message || "";
+      if(detail.includes("exceeds outstanding")) return "Kiasi kilichofika kimezidi kilichobaki kwenye PO. Angalia MANUNUZI.";
+      if(detail.includes("must be submitted")) return "Kwanza tuma PO kwa supplier kwa amri PO TUMA rejea.";
+      if(detail.includes("location not found")) return "Location haipo au haijawashwa. Tuma LOCATIONS kuona majina sahihi.";
+      if(detail.includes("Product not found")) return "Bidhaa hiyo haipo ndani ya PO uliyoitaja.";
+      return "Upokeaji wa ukaguzi haukufaulu. Hakiki rejea, kiasi, kasoro na location.";
+    }
+    return [
+      "GOODS RECEIPT + QUALITY CHECK IMEFANIKIWA ✓",
+      "PO: "+result.data.reference,
+      "Bidhaa: "+result.data.product,
+      "Zilizofika: "+result.data.quantity_received_now,
+      "Nzuri zilizoingia stock: "+result.data.quantity_good_now,
+      "Zilizoharibika zimezuiwa: "+result.data.quantity_damaged_now,
+      "Hali ya ubora: "+result.data.quality_status.toUpperCase(),
+      "Stock inayouzwa sasa: "+result.data.available_after_receipt,
+      "On-hand: "+result.data.on_hand+" · Blocked: +"+result.data.blocked_added,
+      "Location: "+result.data.location,
+      "PO status: "+result.data.status.toUpperCase(),
+      "Ukaguzi umehifadhiwa kwenye receipt na inventory ledger."
+    ].join("\n");
+  }
+
   const receiveMatch=message.match(/^PO\s+POKEA\s+([A-Z0-9-]{3,40})\s*\|\s*(.{1,160}?)\s*\|\s*([0-9]{1,10})\s*\|\s*(.{1,120})$/i);
   if(receiveMatch) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kupokea bidhaa kunaruhusiwa kwa mmiliki au meneja pekee.";
@@ -1340,6 +1394,8 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "PO ANZA supplier | bidhaa | kiasi | gharama ya kipande — tengeneza draft",
       "MANUNUZI — angalia purchase orders",
       "PO TUMA rejea — thibitisha kuwa umetuma oda kwa supplier",
+      "PO AHIDI rejea | YYYY-MM-DD — hifadhi tarehe ya ahadi ya supplier",
+      "PO POKEA KAGUZI rejea | bidhaa | zilizofika | zilizoharibika | location | maelezo — kagua mzigo",
       "LOCATIONS — angalia maeneo ya stock",
       "PO POKEA rejea | bidhaa | kiasi | location — pokea bidhaa zilizofika",
       "BIDHAA — bidhaa 10 za karibuni",
