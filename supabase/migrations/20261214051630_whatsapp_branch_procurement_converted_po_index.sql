@@ -1,0 +1,1 @@
+CREATE INDEX whatsapp_branch_purchase_requests_converted_po_fk_idx ON private.whatsapp_branch_purchase_requests(shop_id,converted_purchase_order_id) WHERE converted_purchase_order_id IS NOT NULL;
