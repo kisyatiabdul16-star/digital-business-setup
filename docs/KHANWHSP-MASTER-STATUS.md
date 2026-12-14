@@ -306,3 +306,11 @@ This section supersedes older version numbers and admin-console capability notes
 - The latest security advisor still reports the expected private-table RLS-without-policy informational findings, the documented authenticated seller status SECURITY DEFINER warning (its body enforces auth.uid(), shop ownership, row locking, allowed transitions and payment-gated completion), and leaked-password protection disabled. Do not misrepresent these as cleared.
 - Performance advisor currently reports informational unused-index notices; these are not grounds for dropping pre-launch indexes. Earlier unindexed-foreign-key warnings were remediated.
 - The launch checklist remains authoritative for external blockers: live Meta/WABA onboarding and approved templates, AzamPay credentials and sandbox/provider callback acceptance, SMTP/domain and CAPTCHA configuration, backup/restore evidence, real authenticated seller acceptance, load testing and legal/privacy review. The platform is a technical pilot candidate, not cleared for broad public production launch.
+
+## 2026-12-14 — Admin accessibility and release verification
+
+- A new unauthenticated Admin Console browser test initially exposed low footer text contrast. The footer color was darkened; the test was rerun against the corrected deployed revision.
+- Verified on commit `06355223c2f188563d1a6b6dae824f5a884fb090`: Quality Checks #787 PASS, Pages deployment #824 PASS, Browser Smoke Tests #721 PASS, Uptime Monitor #589 PASS.
+- SQL permission audit found no direct table grants to `anon` or `authenticated` on tables in the `private` schema. Private-schema RLS-without-policy advisor findings are informational defense-in-depth notices, not evidence of public access.
+- The public shop catalogue view is marked `security_barrier=true` and `security_invoker=true`; an anonymous-role read test returned only the active public catalogue row.
+- No broad-production launch claim: live Meta/WABA, AzamPay provider credentials/callback acceptance, backups/restore, SMTP/CAPTCHA, load test and legal/privacy review remain external launch gates.
