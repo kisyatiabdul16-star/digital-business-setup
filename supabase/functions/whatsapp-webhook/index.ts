@@ -656,7 +656,43 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
     } else if (connectedManagerPrompts[selectedId]) {
       await sendShopText(phoneNumberId, connection.token, String(message.from), connectedManagerPrompts[selectedId]);
     } else {
-      const command = connectedManagerCommands[selectedId] || incomingText;
+      // Keep the merchant's own WhatsApp number fully usable in either
+      // supported language. The command engine uses canonical Swahili
+      // commands internally; normalize English aliases before dispatch.
+      let command = connectedManagerCommands[selectedId] || incomingText;
+      const englishAliases: Record<string, string> = {
+        SUMMARY: "MUHTASARI",
+        OVERVIEW: "MUHTASARI",
+        REPORT: "RIPOTI",
+        PRODUCTS: "BIDHAA",
+        ORDERS: "ODA",
+        PURCHASES: "MANUNUZI",
+        "PURCHASE ORDERS": "MANUNUZI",
+        STAFF: "WAFANYAKAZI",
+        TEAM: "WAFANYAKAZI",
+        "DELIVERY REPORT": "DELIVERY RIPOTI",
+        MENU: "MENYU",
+        HELP: "MENYU",
+      };
+      const normalized = command.trim().toUpperCase();
+      command = englishAliases[normalized] || command;
+      const commandPrefixes: Array<[RegExp, string]> = [
+        [/^ADD\\s+PRODUCT\\s+/i, "ONGEZA "],
+        [/^(?:CHANGE\\s+PRICE|PRICE)\\s+/i, "BEI "],
+        [/^CONFIRM\\s+ORDER\\s+/i, "THIBITISHA ODA "],
+        [/^COMPLETE\\s+ORDER\\s+/i, "KAMILISHA ODA "],
+        [/^CANCEL\\s+ORDER\\s+/i, "GHAIRI ODA "],
+        [/^SET\\s+STOCK\\s+/i, "WEKA STOCK "],
+        [/^ADD\\s+STOCK\\s+/i, "ONGEZA STOCK "],
+        [/^REDUCE\\s+STOCK\\s+/i, "PUNGUZA STOCK "],
+        [/^LIST\\s+STAFF$/i, "WAFANYAKAZI"],
+      ];
+      for (const [pattern, prefix] of commandPrefixes) {
+        if (pattern.test(command)) {
+          command = command.replace(pattern, prefix);
+          break;
+        }
+      }
       const answer = command
         ? await handleCommand(senderHash, command)
         : (managerLanguage === "en"
