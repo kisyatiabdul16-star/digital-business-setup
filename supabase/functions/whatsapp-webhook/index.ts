@@ -435,6 +435,40 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
   if (!connection?.shop_id || !connection?.token) return;
 
   const incomingText = message.type === "text" ? cleanText(String(message.text?.body || "")) : "";
+
+  if (/^(STOP|ACHA|ZIMA TAARIFA|SIMAMISHA TAARIFA)$/i.test(incomingText)) {
+    const preference = await admin.rpc("whatsapp_set_customer_order_notifications", {
+      p_shop_id: connection.shop_id, p_sender_hash: senderHash, p_enabled: false,
+    });
+    if (preference.error) throw new Error("customer_notification_opt_out_failed");
+    await sendShopText(phoneNumberId, connection.token, String(message.from),
+      "Sawa. Umezima taarifa za mabadiliko ya oda za duka hili. Bado unaweza kuagiza na kufuatilia oda zako. Tuma ANZA ukiamua kuzipokea tena.");
+    return;
+  }
+
+  if (/^(ANZA|START|WASHA TAARIFA)$/i.test(incomingText)) {
+    const preference = await admin.rpc("whatsapp_set_customer_order_notifications", {
+      p_shop_id: connection.shop_id, p_sender_hash: senderHash, p_enabled: true,
+    });
+    if (preference.error) throw new Error("customer_notification_opt_in_failed");
+    await sendShopText(phoneNumberId, connection.token, String(message.from),
+      "Umejiunga kupokea taarifa za mabadiliko ya oda za duka hili. Unaweza kuzizima muda wowote kwa kutuma STOP. Taarifa zitatumwa tu pale WhatsApp na Meta zinaruhusu.");
+    return;
+  }
+
+  if (/^(TAARIFA|TAARIFA ZANGU)$/i.test(incomingText)) {
+    const preference = await admin.rpc("whatsapp_get_customer_order_notification_preferences", {
+      p_shop_id: connection.shop_id, p_sender_hash: senderHash,
+    });
+    if (preference.error) throw new Error("customer_notification_preference_lookup_failed");
+    const enabled = preference.data?.order_updates_enabled === true;
+    await sendShopText(phoneNumberId, connection.token, String(message.from),
+      enabled
+        ? "Taarifa za oda: ZIMEWASHWA. Tuma STOP kuzizima."
+        : "Taarifa za oda: ZIMEZIMWA. Tuma ANZA kujiunga kupokea taarifa za mabadiliko ya oda.");
+    return;
+  }
+
   const courierProfileResult = await admin.rpc("whatsapp_courier_get_profile", { p_sender_hash: senderHash });
   if (courierProfileResult.error) throw new Error("whatsapp_courier_profile_lookup_failed");
   const courierProfile = courierProfileResult.data;
