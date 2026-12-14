@@ -92,6 +92,8 @@ jobs:
         run: node scripts/check_whatsapp_purchase_approval.mjs
       - name: Check WhatsApp branch procurement
         run: node scripts/check_whatsapp_branch_procurement.mjs
+      - name: Check WhatsApp branch stock rebalance recommendations
+        run: node scripts/check_whatsapp_branch_stock_rebalance.mjs
       - name: Check WhatsApp webhook claim leases
         run: node scripts/check_whatsapp_webhook_claim_leases.mjs
       - name: Check WhatsApp webhook recovery snapshot
