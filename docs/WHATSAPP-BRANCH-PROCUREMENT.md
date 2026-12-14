@@ -29,3 +29,10 @@ Owners and managers can see all branches. Staff can only create and inspect requ
 - The generated PO is tied to its destination branch. The database rejects goods receipts into a different location. Inventory is updated only by the existing verified goods-receipt RPC.
 - Audit events are append-only. Branch tables are private, RLS-enabled and callable only through service-role RPCs.
 - Aggregated demand is a planning view, not an automatic consolidated supplier order. Multiple branches currently produce their own destination-specific POs so receipts remain correctly allocated. Supplier-level pooled purchasing is a later phase.
+
+
+## Cross-branch stock balancing recommendations
+
+Owners and managers can send `OMBI UGAVI` to inspect a read-only recommendation for moving existing stock from locations with a surplus to locations with an approved, submitted demand. The calculation uses available stock (on-hand less reserved and blocked units), groups by product across active locations, and allocates source surplus to destination shortages without recommending more units than either side can supply or receive.
+
+The response also reports the remaining purchase gap after possible internal transfers. This is a planning recommendation only: it does not create a stock transfer, reserve inventory, change balances, or create a supplier purchase order. Staff cannot access the cross-branch view. Any actual movement must use the existing inventory transfer lifecycle and its dispatch/receipt controls.
