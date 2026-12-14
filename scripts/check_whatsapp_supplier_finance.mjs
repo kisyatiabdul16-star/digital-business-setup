@@ -6,7 +6,7 @@ const webhook=await readFile(new URL("../supabase/functions/whatsapp-webhook/ind
 const docs=await readFile(new URL("../docs/WHATSAPP-SUPPLIER-FINANCE.md",import.meta.url),"utf8");
 for(const token of ["whatsapp_supplier_invoices","whatsapp_supplier_invoice_payments","whatsapp_supplier_credit_notes","whatsapp_register_supplier_invoice","whatsapp_record_supplier_invoice_payment","whatsapp_apply_supplier_credit_note","whatsapp_supplier_finance_snapshot"]) assert.ok(migration.includes(token),token);
 assert.match(migration,/ENABLE ROW LEVEL SECURITY/g);
-assert.match(migration,/SET search_path TO ''/g);
+assert.match(migration,/SET search_path=''/g);
 assert.match(migration,/REVOKE ALL ON FUNCTION public\.whatsapp_register_supplier_invoice/);
 assert.match(migration,/GRANT EXECUTE ON FUNCTION public\.whatsapp_supplier_finance_snapshot.*TO service_role/s);
 assert.match(migration,/Payment exceeds invoice outstanding balance/);
@@ -15,7 +15,7 @@ assert.match(currencyFix,/totals_by_currency/);
 assert.match(currencyFix,/v_claim\.purchase_order_id<>v_invoice\.purchase_order_id/);
 for(const command of ["SUPPLIER FEDHA","PO ANKARA","PO LIPA","PO CREDIT"]) assert.ok(webhook.includes(command),command);
 assert.match(webhook,/whatsapp_supplier_finance_snapshot/);
-assert.match(webhook,/recording_only/);
+assert.match(webhook,/haijaanzisha wala kuthibitisha muamala/);
 assert.match(docs,/never added together/i);
 assert.match(docs,/does not initiate a bank\/mobile-money transfer/i);
 console.log("KhanWHSP supplier finance checks passed.");
