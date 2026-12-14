@@ -188,3 +188,12 @@ Do not label KhanWHSP production-ready until a real merchant WABA is connected a
 - Found a consent edge case: the generic `STOP` command disabled order notifications but did not revoke a separate marketing opt-in. Updated the webhook so `STOP` now disables both order updates and marketing consent for that shop. Rejoining marketing still requires the explicit `ANZA MATANGAZO` command; `ANZA` only re-enables service/order updates.
 - Deployed WhatsApp webhook v66 and committed the correction to `main` (commit `de4cb3eef8ed28114698bebaf2664bbdc1bae41d`).
 - Live database review confirms zero WhatsApp shop connections, zero catalog connections, zero marketing-consent rows and zero customer notification preference rows. Therefore these are code and database-policy reviews, not real customer acceptance tests. Meta/WABA onboarding is still required to test the journey with actual customers.
+
+
+## 2026-12-14 WhatsApp catalogue stock availability correction
+
+- Customer journey review found that catalogue snapshots used only `products.is_available`, which could show a tracked product as in stock even when all active inventory locations had zero available units.
+- Added and applied migration `20261214230000_whatsapp_catalog_inventory_availability_sync.sql` (live migration version verified separately). Catalogue snapshots now require both the merchant availability flag and positive aggregate available stock whenever inventory tracking is enabled.
+- Added queue triggers for inventory balance and per-product tracking-setting changes. Stock receipt, reservation, sale, release, blocking, and tracking-mode changes now refresh the product's WhatsApp catalogue snapshot through the existing idempotent upsert queue.
+- A rollback-only database scenario verified: positive stock -> in stock; zero available stock -> out of stock; restock -> in stock; inventory changes enqueue an updated catalogue snapshot. Test locations and balances were rolled back; follow-up counts are zero.
+- The catalog worker already maps the snapshot's availability flag to Meta's `availability` field. Official Meta Product Item documentation confirms its `price` value is expressed in minor units with two decimal places; the existing price conversion follows that format. No live Meta catalogue sync was possible because there are no active WhatsApp shop connections.
