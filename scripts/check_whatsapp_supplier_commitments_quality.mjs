@@ -10,7 +10,7 @@ assert.match(migration,/CHECK \(quantity_damaged >= 0 AND quantity_damaged <= qu
 assert.match(migration,/whatsapp_set_purchase_order_commitment/);
 assert.match(migration,/whatsapp_receive_purchase_order_inspected/);
 assert.match(migration,/delta_on_hand,delta_blocked/);
-assert.match(migration,/on_hand=on_hand\\+p_quantity_received,blocked=blocked\\+p_quantity_damaged/);
+assert.ok(migration.includes("on_hand=on_hand+p_quantity_received,blocked=blocked+p_quantity_damaged"));
 assert.match(migration,/whatsapp_supplier_performance_snapshot/);
 assert.match(migration,/on_time_delivery_rate_percent/);
 assert.match(migration,/damaged_rate_percent/);
