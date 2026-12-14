@@ -1369,6 +1369,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     if(result.error) {
       const detail=result.error.message||"";
       if(detail.includes("manager approval limit")) return "Thamani ya PO imezidi kiwango cha meneja. Mmiliki ndiye anayepaswa kuidhinisha.";
+      if(detail.includes("Monthly purchase budget exceeded")) return "Bajeti ya mwezi itazidi. Mmiliki anaweza kuidhinisha kwa kuandika PO KUBALI rejea | OVERRIDE BAJETI: sababu.";
       if(detail.includes("Requester cannot approve")) return "Huwezi kuidhinisha ombi lako mwenyewe. Meneja mwingine au mmiliki ahakiki.";
       if(detail.includes("Owner-requested")) return "Ombi lililotolewa na mmiliki lazima liidhinishwe na mmiliki.";
       return "Idhini haikukamilika. Hakiki ombi na ruhusa zako.";
@@ -1401,6 +1402,18 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     ].join("\n\n");
   }
 
+  const monthlyBudgetMatch=message.match(/^MANUNUZI\s+BAJETI\s*\|\s*([A-Z]{3})\s*\|\s*([0-9]{1,14}(?:\.[0-9]{1,2})?|-)\s*$/i);
+  if(monthlyBudgetMatch) {
+    if (String(operator.operator_role || "").toLowerCase()!=="owner") return "Kuweka bajeti ya manunuzi kunaruhusiwa kwa mmiliki pekee.";
+    const result=await admin.rpc("whatsapp_set_purchase_monthly_budget",{
+      p_shop_id:operator.shop_id,p_currency:monthlyBudgetMatch[1].toUpperCase(),
+      p_monthly_budget_limit:monthlyBudgetMatch[2]==="-"?null:Number(monthlyBudgetMatch[2]),p_sender_hash:senderHash,
+    });
+    if(result.error) return "Bajeti haikuhifadhiwa. Hakiki currency na kiasi.";
+    return "BAJETI YA MANUNUZI IMEHIFADHIWA ✓\nCurrency: "+result.data.currency+
+      "\nKikomo cha mwezi: "+(result.data.monthly_budget_limit==null?"hakuna kikomo":Number(result.data.monthly_budget_limit).toLocaleString("en-US")+" "+result.data.currency);
+  }
+
   if (/^MANUNUZI\s+SERA$/i.test(message)) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Sera za manunuzi zinapatikana kwa mmiliki au meneja pekee.";
     const result=await admin.rpc("whatsapp_purchase_approval_snapshot",{p_shop_id:operator.shop_id});
@@ -1408,8 +1421,10 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     const rows=Array.isArray(result.data?.policies)?result.data.policies:[];
     return ["SERA ZA IDHINI YA MANUNUZI",
       "Kiwango cha meneja kikiwa hakijawekwa ni 0; mmiliki ndiye huidhinisha.",
-      ...(rows.length?rows.map((r:any)=>r.currency+": meneja anaweza kuidhinisha hadi "+Number(r.manager_approval_limit).toLocaleString("en-US")+" "+r.currency):["Hakuna sera maalum iliyowekwa."]),
-      "Mmiliki hubadilisha: MANUNUZI KIWANGO | TZS | kiasi"
+      ...(rows.length?rows.map((r:any)=>r.currency+": meneja hadi "+Number(r.manager_approval_limit).toLocaleString("en-US")+" "+r.currency+" · bajeti ya mwezi: "+(r.monthly_budget_limit==null?"haijawekwa":Number(r.monthly_budget_limit).toLocaleString("en-US")+" "+r.currency)):["Hakuna sera maalum iliyowekwa."]),
+      ...(Array.isArray(result.data?.month_spend)?result.data.month_spend.map((r:any)=>"Matumizi yaliyoidhinishwa mwezi huu: "+Number(r.amount).toLocaleString("en-US")+" "+r.currency):[]),
+      "Mmiliki: MANUNUZI KIWANGO | TZS | kiasi",
+      "Mmiliki: MANUNUZI BAJETI | TZS | kiasi au - kuondoa kikomo"
     ].join("\n");
   }
 
@@ -1661,6 +1676,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "PO KATAA rejea | sababu — kataa ombi (mmiliki)",
       "MANUNUZI SERA — angalia viwango vya idhini",
       "MANUNUZI KIWANGO | TZS | kiasi — weka kikomo cha idhini ya meneja (mmiliki)",
+      "MANUNUZI BAJETI | TZS | kiasi/- — weka au ondoa bajeti ya mwezi (mmiliki)",
       "PO AHIDI rejea | YYYY-MM-DD — hifadhi tarehe ya ahadi ya supplier",
       "PO POKEA KAGUZI rejea | bidhaa | zilizofika | zilizoharibika | location | maelezo — kagua mzigo",
       "LOCATIONS — angalia maeneo ya stock",
