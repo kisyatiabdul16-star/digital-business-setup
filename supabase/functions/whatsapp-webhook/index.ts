@@ -1287,7 +1287,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       if((result.error.message||"").includes("Only draft")) return "Oda hii tayari imeshatumwa au imepokelewa. Angalia MANUNUZI.";
       return "Oda haijabadilishwa kuwa imetumwa. Hakiki rejea yake.";
     }
-    return "PURCHASE ORDER IMETHIBITISHWA KUWA IMETUMWA ✓\nRejea: "+result.data.reference+"\nSasa bidhaa zikifika tumia: PO POKEA "+result.data.reference+" | jina la bidhaa | kiasi | location. Tumia amri hii tu baada ya kuituma kweli kwa supplier.";
+    return "PURCHASE ORDER IMETHIBITISHWA KUWA IMETUMWA ✓\nRejea: "+result.data.reference+"\nWeka tarehe ya ahadi kwa PO AHIDI "+result.data.reference+" | YYYY-MM-DD. Bidhaa zikifika tumia PO POKEA KAGUZI "+result.data.reference+" | bidhaa | zilizofika | zilizoharibika | location | maelezo.";
   }
 
   if (/^LOCATIONS$/i.test(message)) {
