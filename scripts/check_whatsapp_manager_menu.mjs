@@ -25,11 +25,17 @@ const ids = [...source.matchAll(/id: "(KM_[A-Z_]+)"/g)].map((match) => match[1])
 assert.equal(ids.length, 10, "The manager list should contain exactly ten actions.");
 assert.equal(new Set(ids).size, ids.length, "Manager menu row IDs must be unique.");
 for (const required of [
-  "KM_SUMMARY", "KM_DELIVERY", "KM_ORDERS", "KM_ADD_PRODUCT",
-  "KM_STAFF", "KM_CONFIRM_ORDER", "KM_COMPLETE_ORDER",
-  "KM_CANCEL_ORDER", "KM_STOCK", "KM_CREDIT",
+  "KM_SUMMARY", "KM_PRODUCTS", "KM_ORDERS", "KM_STOCK", "KM_ADD_PRODUCT",
+  "KM_CHANGE_PRICE", "KM_DELIVERY", "KM_STAFF", "KM_PURCHASES", "KM_MORE",
 ]) {
   assert.ok(ids.includes(required), `Missing manager menu action: ${required}`);
 }
+
+// Order status commands are intentionally available inside the Orders service,
+// rather than consuming extra rows in WhatsApp's ten-row interactive menu.
+for (const action of ["KM_CONFIRM_ORDER", "KM_COMPLETE_ORDER", "KM_CANCEL_ORDER"]) {
+  assert.match(source, new RegExp(action + ":\\\\s*\\"Tuma:"));
+}
+assert.match(source, /whatsapp_manager_prepare_order_status/);
 
 console.log("WhatsApp manager menu contract checks passed.");
