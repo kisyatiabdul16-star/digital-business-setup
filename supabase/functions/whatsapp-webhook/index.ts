@@ -1408,6 +1408,37 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     ].join("\n");
   }
 
+  const transferCreateMatch=message.match(/^UGAVI\s+ANZA\s+(.{2,120}?)\s*\|\s*(.{2,120}?)\s*\|\s*(.{1,150}?)\s*\|\s*([0-9]{1,10})(?:\s*\|\s*(.{0,500}))?$/i);
+  if(transferCreateMatch) {
+    const result=await admin.rpc("whatsapp_create_stock_transfer",{
+      p_shop_id:operator.shop_id,p_source_location:transferCreateMatch[1].trim(),
+      p_destination_location:transferCreateMatch[2].trim(),p_product_name:transferCreateMatch[3].trim(),
+      p_quantity:Number(transferCreateMatch[4]),p_sender_hash:senderHash,
+      p_request_id:crypto.randomUUID(),p_note:(transferCreateMatch[5]||"").trim()||null,
+    });
+    if(result.error) return "Uhamisho haukuanzishwa: "+(result.error.message||"hakiki eneo, bidhaa na stock inayopatikana.").slice(0,250);
+    return "OMBI LA UHAMISHO LIMEUNDWA\nRejea: "+result.data.reference+"\nBidhaa: "+result.data.product+" · "+result.data.quantity+
+      "\nHali: REQUESTED\nMmiliki/meneja atumie UGAVI TUMA "+result.data.reference+" baada ya kukagua.";
+  }
+  const transferDispatchMatch=message.match(/^UGAVI\s+TUMA\s+(TR-[A-Z0-9]{8,12})$/i);
+  if(transferDispatchMatch) {
+    const result=await admin.rpc("whatsapp_dispatch_stock_transfer",{
+      p_shop_id:operator.shop_id,p_transfer_reference:transferDispatchMatch[1].toUpperCase(),p_sender_hash:senderHash,
+    });
+    if(result.error) return "Uhamisho haujatolewa: "+(result.error.message||"hakiki ruhusa na stock.").slice(0,250);
+    return "STOCK IMETOKA GHALA LA CHANZO\nRejea: "+result.data.reference+"\nHali: DISPATCHED\nTawi lengwa lithibitishe kwa UGAVI POKEA "+result.data.reference;
+  }
+  const transferReceiveMatch=message.match(/^UGAVI\s+POKEA\s+(TR-[A-Z0-9]{8,12})(?:\s*\|\s*(.{0,500}))?$/i);
+  if(transferReceiveMatch) {
+    const result=await admin.rpc("whatsapp_receive_stock_transfer",{
+      p_shop_id:operator.shop_id,p_transfer_reference:transferReceiveMatch[1].toUpperCase(),
+      p_sender_hash:senderHash,p_request_id:crypto.randomUUID(),p_note:(transferReceiveMatch[2]||"").trim()||null,
+    });
+    if(result.error) return "Upokeaji haujakamilika: "+(result.error.message||"hakiki ruhusa na hali ya uhamisho.").slice(0,250);
+    return "UPokeaji WA STOCK UMETHIBITISHWA\nRejea: "+result.data.reference+"\nBidhaa: "+result.data.product+
+      " · "+result.data.quantity+"\nHali: RECEIVED";
+  }
+
   if(/^OMBI\s+UGAVI$/i.test(message)) {
     const result=await admin.rpc("whatsapp_branch_stock_rebalance_snapshot",{
       p_shop_id:operator.shop_id,p_sender_hash:senderHash,
@@ -1826,6 +1857,9 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "OMBI TUMA ref — peleka ombi makao makuu",
       "OMBI ORODHA — maombi na mahitaji yaliyokusanywa",
       "OMBI UGAVI — mapendekezo ya kuhamisha stock ya ziada kati ya matawi kabla ya kununua",
+      "UGAVI ANZA chanzo | lengwa | bidhaa | kiasi | sababu — tengeneza uhamisho wa stock",
+      "UGAVI TUMA TR-REF — toa stock kutoka ghala la chanzo",
+      "UGAVI POKEA TR-REF | maelezo — thibitisha kupokea stock kwenye tawi lengwa",
       "OMBI IDHINISHA ref | maelezo — idhinisha ombi",
       "OMBI KATAA ref | sababu — kataa ombi",
       "OMBI GEUZA ref | supplier — geuza ombi lililoidhinishwa kuwa PO",
