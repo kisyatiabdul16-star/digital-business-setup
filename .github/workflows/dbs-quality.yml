@@ -80,3 +80,5 @@ jobs:
         run: node scripts/check_whatsapp_purchase_order_receiving.mjs
       - name: Check WhatsApp webhook claim leases
         run: node scripts/check_whatsapp_webhook_claim_leases.mjs
+      - name: Check WhatsApp operational health snapshot
+        run: node scripts/check_whatsapp_operational_health.mjs
