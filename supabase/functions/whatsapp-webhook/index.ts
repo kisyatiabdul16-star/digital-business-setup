@@ -326,6 +326,20 @@ async function sendShopLocationRequest(
   }
 }
 
+async function sendShopCustomerMenu(
+  phoneNumberId: string,
+  token: string,
+  recipient: string,
+  shopName: string,
+): Promise<void> {
+  await sendShopButtons(phoneNumberId, token, recipient,
+    "Karibu " + shopName + "! Chagua huduma unayotaka kutumia. Unaweza kuendelea na safari yako yote ya ununuzi hapa WhatsApp.", [
+      { id: "KHAN_CATALOG", title: "Nunua bidhaa" },
+      { id: "KHAN_TRACK_ORDERS", title: "Fuatilia oda" },
+      { id: "KHAN_MY_CREDIT", title: "Akaunti yangu" },
+    ]);
+}
+
 async function sendShopUnavailableMenu(
   phoneNumberId: string,
   token: string,
@@ -912,7 +926,12 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
     return;
   }
 
-  if (/^(KHAN_CATALOG|KHAN_CATALOG_RETRY|KATALOGI|CATALOG|BIDHAA|PRODUCTS|MENU|MENYU|HI|HELLO|HABARI)$/i.test(incoming)) {
+  if (/^(KHAN_SHOP_MENU|MENU|MENYU|HI|HELLO|HABARI)$/i.test(incoming)) {
+    await sendShopCustomerMenu(phoneNumberId, connection.token, String(message.from), connection.shop_name);
+    return;
+  }
+
+  if (/^(KHAN_CATALOG|KHAN_CATALOG_RETRY|KATALOGI|CATALOG|BIDHAA|PRODUCTS)$/i.test(incoming)) {
     if (connection.catalog_id && connection.catalog_status === "ready") {
       await sendShopCatalog(phoneNumberId, connection.token, String(message.from), connection.shop_name);
     } else {
