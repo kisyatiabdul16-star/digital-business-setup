@@ -2636,7 +2636,7 @@ Deno.serve(async (req: Request) => {
           KM_CONFIRM_ORDER:"Tuma: THIBITISHA ODA REJEA\nMfano: THIBITISHA ODA KD-12345",
           KM_COMPLETE_ORDER:"Tuma: KAMILISHA ODA REJEA\nMfano: KAMILISHA ODA KD-12345",
           KM_CANCEL_ORDER:"Tuma: GHAIRI ODA REJEA\nMfano: GHAIRI ODA KD-12345",
-          KM_CREDIT:"Deni na malipo ya wateja\n• Tuma DENI kuona madeni yaliyobaki.\n• DENI ONGEZA Jina | Simu | Rejea ya Oda | Kiasi huweka deni la oda isiyolipwa.\n• DENI LIPA Simu | Kiasi husajili fedha taslimu ulizopokea.\n• Malipo ya simu yanahitaji uthibitisho wa mtoa huduma.\n\nWhatsApp Manager\n• Muhtasari: angalia biashara na oda.\n• Bidhaa: tazama bidhaa zako.\n• Oda: angalia oda za karibuni.\n• Stock: tuma STOCK kuona kiasi kilichopo.\n• Weka stock: WEKA STOCK Jina | Kiasi.\n• Ongeza stock: ONGEZA STOCK Jina | Kiasi.\n• Punguza stock: PUNGUZA STOCK Jina | Kiasi.\n• Ongeza bidhaa: ONGEZA Jina | Bei.\n• Badili bei: BEI Jina | Bei mpya.\nMabadiliko yote nyeti yanahitaji uthibitisho wa mara moja unaoisha ndani ya dakika 5."
+
         };
         const managerCommands: Record<string,string> = {
           KM_SUMMARY:"MUHTASARI",
