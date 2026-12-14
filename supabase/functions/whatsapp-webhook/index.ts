@@ -332,12 +332,48 @@ async function sendShopCustomerMenu(
   recipient: string,
   shopName: string,
 ): Promise<void> {
-  await sendShopButtons(phoneNumberId, token, recipient,
-    "Karibu " + shopName + "! Chagua huduma unayotaka kutumia. Unaweza kuendelea na safari yako yote ya ununuzi hapa WhatsApp.", [
-      { id: "KHAN_CATALOG", title: "Nunua bidhaa" },
-      { id: "KHAN_TRACK_ORDERS", title: "Fuatilia oda" },
-      { id: "KHAN_MY_CREDIT", title: "Akaunti yangu" },
-    ]);
+  const response = await fetch(
+    "https://graph.facebook.com/" + graphVersion + "/" + phoneNumberId + "/messages",
+    {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: recipient,
+        type: "interactive",
+        interactive: {
+          type: "list",
+          body: {
+            text: "Karibu " + shopName + "! Hii ndiyo dashibodi yako ya huduma za mteja. Chagua huduma unayotaka kutumia hapa WhatsApp."
+          },
+          action: {
+            button: "Fungua huduma",
+            sections: [{
+              title: "Huduma za mteja",
+              rows: [
+                { id: "KHAN_CATALOG", title: "Nunua bidhaa", description: "Tazama bidhaa, picha na bei za duka." },
+                { id: "KHAN_TRACK_ORDERS", title: "Fuatilia oda", description: "Angalia hali ya oda na delivery zako." },
+                { id: "KHAN_MY_CREDIT", title: "Akaunti / deni", description: "Angalia salio na historia ya akaunti yako." },
+                { id: "POINTI", title: "Pointi zangu", description: "Angalia pointi ulizokusanya kwenye duka." },
+                { id: "TAARIFA ZANGU", title: "Taarifa za oda", description: "Angalia kama taarifa za oda zimewashwa." },
+                { id: "KHAN_SHOP_HELP", title: "Msaada wa duka", description: "Pata maelekezo na msaada wa huduma." }
+              ]
+            }]
+          }
+        }
+      }),
+      signal: AbortSignal.timeout(20000),
+    },
+  );
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    console.error("WhatsApp customer dashboard menu failed:", response.status, detail.slice(0, 400));
+    throw new Error("merchant_whatsapp_customer_menu_send_failed");
+  }
 }
 
 async function sendShopUnavailableMenu(
