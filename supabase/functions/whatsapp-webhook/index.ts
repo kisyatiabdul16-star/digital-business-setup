@@ -1428,7 +1428,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     if(result.error) return "Uhamisho haujatolewa: "+(result.error.message||"hakiki ruhusa na stock.").slice(0,250);
     return "STOCK IMETOKA GHALA LA CHANZO\nRejea: "+result.data.reference+"\nHali: DISPATCHED\nTawi lengwa lithibitishe kwa UGAVI POKEA "+result.data.reference;
   }
-  const transferReceiveMatch=message.match(/^UGAVI\\s+POKEA\\s+(TR-[A-Z0-9]{8,12})\\s*\\|\\s*([0-9]{1,10})\\s*\\|\\s*([0-9]{1,10})\\s*\\|\\s*([0-9]{1,10})(?:\\s*\\|\\s*(.{0,500}))?$/i);
+  const transferReceiveMatch=message.match(/^UGAVI\s+POKEA\s+(TR-[A-Z0-9]{8,12})\s*\|\s*([0-9]{1,10})\s*\|\s*([0-9]{1,10})\s*\|\s*([0-9]{1,10})(?:\s*\|\s*(.{0,500}))?$/i);
   if(transferReceiveMatch) {
     const good=Number(transferReceiveMatch[2]),damaged=Number(transferReceiveMatch[3]),lost=Number(transferReceiveMatch[4]);
     if(good+damaged+lost<=0) return "Lazima uweke angalau kiasi kimoja. Mfano: UGAVI POKEA TR-REF | 8 | 1 | 1 | maelezo";
@@ -1443,7 +1443,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "Zilizoharibika sasa: "+result.data.damaged_units_now+" · Jumla: "+result.data.damaged_units_total,
       "Zilizopotea sasa: "+result.data.lost_units_now+" · Jumla: "+result.data.lost_units_total,
       "Bado safarini: "+result.data.remaining_in_transit,"Hali: "+result.data.status.toUpperCase(),
-      "Nzuri zimeingia stock; zilizoharibika zimezuiwa; zilizopotea hazijaongezwa stock."].join("\\n");
+      "Nzuri zimeingia stock; zilizoharibika zimezuiwa; zilizopotea hazijaongezwa stock."].join("\n");
   }
 
   if(/^OMBI\s+UGAVI$/i.test(message)) {
