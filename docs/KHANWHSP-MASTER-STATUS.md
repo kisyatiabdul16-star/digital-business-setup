@@ -341,3 +341,18 @@ This audit verifies the deployed read-only reconciliation snapshots and empty te
 A controlled database transaction was executed against the existing test shop and rolled back after assertions. The inspected goods-receipt RPC accepted a five-unit receipt (three good, two damaged), returned on-hand 5 / blocked 2 / available 3, and the inventory reconciliation snapshot reported one balance, one movement and zero anomalies inside the transaction. The transaction was rolled back; a follow-up query confirmed zero QA suppliers, zero QA purchase orders, zero shop inventory balances and zero shop inventory movements remain. This validates the inspected-receipt and stock reconciliation path without leaving test data. Supplier claim acceptance/return/replacement and payment settlement still require their own isolated acceptance tests.
 
 A second rolled-back acceptance transaction replayed the exact same inspected-receipt `request_id`. The first call created the receipt; the replay returned `duplicate=true`; the reconciliation snapshot remained at one balance, one movement and zero anomalies. Follow-up checks confirmed the fixture was rolled back. This validates receipt idempotency for the same request key.
+
+
+### Controlled supplier claim lifecycle acceptance — 14 December 2026
+
+A single rolled-back transaction exercised the end-to-end supplier damage-claim path against the test shop:
+1. Created a temporary supplier and purchase order for five units.
+2. Received five units with two inspected as damaged.
+3. Opened a supplier claim for the two damaged units.
+4. Recorded the supplier accepting a replacement resolution.
+5. Returned the two damaged units; the return RPC reduced both on-hand and blocked stock.
+6. Received and inspected two good replacement units; the replacement RPC added them to inventory and settled the claim.
+
+Assertions passed: claim transitioned open → supplier_accepted → settled; returned quantity was 2; replacement good quantity was 2; final balance was on_hand 5 / blocked 0 / available 5; inventory snapshot reported three movements and zero anomalies. The transaction was rolled back. Follow-up checks confirmed zero QA supplier, purchase-order, claim, claim-event, return, replacement, inventory-balance or inventory-movement rows remain.
+
+This validates the database lifecycle for a replacement claim and the stock ledger path in a controlled transaction. It does not yet validate live supplier messaging, an actual supplier credit/refund transfer, or production operations with a real supplier.
