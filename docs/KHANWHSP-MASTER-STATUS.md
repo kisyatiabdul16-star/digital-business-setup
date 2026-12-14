@@ -144,3 +144,11 @@ Do not label KhanWHSP production-ready until a real merchant WABA is connected a
 - A rollback-only database scenario tested: exact COD cash receipt; one payment intent and one cash-collected event; duplicate request idempotency; manager-only permission; wrong amount rejection without payment mutation; seller and WhatsApp completion guards; and successful completion only after COD cash collection. Follow-up read confirmed all temporary orders/operators/intents/events were rolled back.
 - Added `scripts/check_whatsapp_cod_cash_collection.mjs` to DBS Quality Checks. CI run #651 exposed a mismatched assertion phrase in the new test (not an application failure); the assertion was corrected. CI run #652 passed, including the COD cash collection contract test.
 - This is a controlled merchant cash-receipt workflow, not an automated payment gateway. AzamPay credentials/callback acceptance and Mobile Money provider integration remain pending.
+
+
+## 2026-12-14 completed-unpaid exception visibility
+
+- Added and applied migration `20261214210000_include_completed_unpaid_in_exception_queue.sql` (live migration version `20261214063528`).
+- The read-only `public.whatsapp_order_exception_queue()` now includes `completed_order_unpaid` exceptions and recommends verifying actual cash receipt or provider confirmation before any manual reconciliation. It does not change order, payment, inventory or delivery state.
+- Current live queue reports exactly one completed-unpaid legacy/test order (TZS 25,000). It remains unpaid and unchanged; no evidence was available to safely mark it paid.
+- Added `scripts/check_whatsapp_completed_unpaid_exception.mjs` to DBS Quality Checks. The live exception queue was queried and returned the expected exception. CI run for the latest commit is pending.
