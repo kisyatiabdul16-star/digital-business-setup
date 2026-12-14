@@ -34,7 +34,7 @@ for (const required of [
 // Order status commands are intentionally available inside the Orders service,
 // rather than consuming extra rows in WhatsApp's ten-row interactive menu.
 for (const action of ["KM_CONFIRM_ORDER", "KM_COMPLETE_ORDER", "KM_CANCEL_ORDER"]) {
-  assert.match(source, new RegExp(action + ":\\\\s*\\"Tuma:"));
+  assert.ok(source.includes(action + ':"Tuma:'), `Missing order status command prompt: ${action}`);
 }
 assert.match(source, /whatsapp_manager_prepare_order_status/);
 
