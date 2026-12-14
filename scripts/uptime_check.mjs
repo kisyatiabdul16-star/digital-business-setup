@@ -53,7 +53,7 @@ for (const slug of ["whatsapp-platform", "whatsapp-catalog-sync"]) {
   const preflight = await fetch(`https://mrtfagryspzupulbutra.supabase.co/functions/v1/${slug}`, {
     method: "OPTIONS",
     headers: {
-      Origin: "https://kisyatiabd16-star.github.io",
+      Origin: "https://kisyatiabdul16-star.github.io",
       "Access-Control-Request-Method": "POST",
       "Access-Control-Request-Headers": "apikey,authorization,content-type"
     }
@@ -61,14 +61,14 @@ for (const slug of ["whatsapp-platform", "whatsapp-catalog-sync"]) {
   assert.equal(preflight.status, 200, `${slug} CORS preflight returned ${preflight.status}`);
   assert.equal(
     preflight.headers.get("access-control-allow-origin"),
-    "https://kisyatiabd16-star.github.io",
+    "https://kisyatiabdul16-star.github.io",
     `${slug} CORS origin does not match the production site.`
   );
 
   const unauthenticated = await fetch(`https://mrtfagryspzupulbutra.supabase.co/functions/v1/${slug}`, {
     method: "POST",
     headers: {
-      Origin: "https://kisyatiabd16-star.github.io",
+      Origin: "https://kisyatiabdul16-star.github.io",
       "Content-Type": "application/json"
     },
     body: JSON.stringify({ action: "status" })
