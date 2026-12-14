@@ -363,3 +363,17 @@ A further rolled-back supplier-claim guard test confirmed that replaying the sam
 ### Delivery acceptance status
 
 Delivery RPC definitions and transitions were reviewed. A courier lifecycle E2E attempt was not completed because the SQL execution role does not have direct INSERT privileges on the private courier profile table; no privilege grants were made and no production courier profile or order was altered. The courier registration RPC exists, but a safe end-to-end delivery test still requires an isolated order and a controlled courier registration/assignment flow. Do not treat delivery as newly acceptance-tested from this checkpoint.
+
+
+### Payment reconciliation controlled acceptance — 14 December 2026
+
+Read-only baseline for Khan Test Store: 0 payment intents, 0 payment events, 0 paid orders; the existing completed-but-unpaid historical order remains present and unchanged. The snapshot currently reports zero stale pending intents, verified-intent/order mismatches, refunded-intent/order mismatches, terminal-intent/paid mismatches, AzamPay-paid-without-verified-intent cases, rejected callbacks in 24h and verified payment events in 24h.
+
+A controlled transaction then inserted a synthetic manual-mobile-money intent against the existing historical order and exercised three deliberately inconsistent states. All three reconciliation assertions passed:
+- Pending intent older than 15 minutes → `stale_pending_intents_15m=1`.
+- Verified intent while the order remains unpaid → `verified_intent_order_not_paid=1`.
+- Failed intent while the order is marked paid → `terminal_intent_order_paid=1`.
+
+The transaction was rolled back. Follow-up verification found zero QA payment intents; the historical completed/unpaid order remains completed/unpaid; all payment reconciliation counters returned to zero. No real payment was initiated or marked paid by this test.
+
+Important scope: this proves the reconciliation detector catches these three database mismatch patterns. It does not prove live provider callback verification, real AzamPay settlement/refunds, or cash collection authorization E2E. AzamPay onboarding/credentials remain an external blocker.
