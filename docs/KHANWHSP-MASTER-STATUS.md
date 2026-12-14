@@ -167,3 +167,14 @@ Do not label KhanWHSP production-ready until a real merchant WABA is connected a
 
 
 - Delivery RPC privilege review: all nine courier/manager/customer delivery RPCs checked are SECURITY DEFINER with an empty search_path; EXECUTE is denied to anon and authenticated and granted only to service_role. This matches the intended Edge Function mediation model.
+
+
+## 2026-12-14 WhatsApp notification worker reliability correction
+
+- Audited the customer notification outbox schema, uniqueness constraints, dispatch indexes, claim/finish RPCs and worker implementation.
+- Confirmed event idempotency via unique `(source_table, source_event_id)`; claims use `FOR UPDATE SKIP LOCKED`; retries are bounded and use exponential backoff; sends require an active shop connection, approved template, unexpired token and explicit customer opt-in.
+- Found a crash window: if the worker stopped after marking a send as started but before recording Meta's response, the event could remain claimed indefinitely. Automatic retry would be unsafe because Meta may already have accepted the message.
+- Added and applied migration `20261214220000_whatsapp_notification_stale_send_reconciliation.sql`. The service-role-only reconciliation RPC closes sends whose external request had started and remained unresolved for at least 15 minutes, marking them failed with a manual-delivery-check reason. It deliberately does not resend them.
+- Updated and deployed `whatsapp-notification-worker` v4. The worker runs stale-send reconciliation before claiming new events and fails closed if reconciliation fails.
+- Verified the new RPC is SECURITY DEFINER with an empty search_path, EXECUTE denied to anon/authenticated and granted to service_role. Current reconciliation changed zero rows; the live notification outbox is empty and there are zero WhatsApp shop connections.
+- No notification cron was enabled and no outbound WhatsApp message was sent. Meta/WABA onboarding and live delivery acceptance remain pending.
