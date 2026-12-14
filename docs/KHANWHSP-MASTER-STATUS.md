@@ -206,3 +206,12 @@ Do not label KhanWHSP production-ready until a real merchant WABA is connected a
 - Found and corrected the same over-escaped whitespace pattern in the notification-status endpoint's Bearer-token parser; deployed `whatsapp-notification-status` v2.
 - Re-fetched both deployed source files from GitHub and confirmed no remaining over-escaped regex lines in either file. Local checks passed for Graph version `v27.0`, arbitrary-character chunk matching, `AKILI 30` command parsing and Bearer-token extraction.
 - These are source-level regression checks. A signed live Meta webhook request and authenticated live notification-status request still require Meta setup and live acceptance.
+
+
+## 2026-12-14 payment intent concurrency hardening
+
+- Payment checkout audit found that a client could create multiple simultaneous pending payment intents for one order using different request IDs. That could lead to multiple payment attempts for the same payable amount.
+- Added and applied Supabase migration `whatsapp_payment_intent_idempotency_and_single_active_guard`: a partial unique index now permits at most one pending/processing/verified payment intent per order. The payment-intent RPC also rejects reuse of an idempotency request ID with a different method or payer phone, and blocks a new active attempt until the previous attempt is terminal.
+- Rollback-only SQL test passed: a second active intent was rejected; after the first intent was marked failed, a new attempt was accepted. Follow-up counts confirmed zero test orders and zero test intents remained.
+- The payment-intent RPC remains SECURITY DEFINER with an empty search_path and EXECUTE denied to anon/authenticated; service_role only.
+- Current live project has zero payment intents, zero payment events and zero paid orders. There is no active WABA connection and no deployed AzamPay callback Edge Function, so no live provider payment acceptance is claimed.
