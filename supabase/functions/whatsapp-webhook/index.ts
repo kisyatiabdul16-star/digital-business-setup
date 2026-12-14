@@ -1084,7 +1084,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     ];
     if (errors.length) lines.push("Sababu kuu za hitilafu: " + errors.slice(0,3).map((item:any)=>String(item.code)+" ("+Number(item.count||0)+")").join(", "));
     lines.push("Kumbuka: ujumbe unaohitaji ukaguzi hautatumwa tena moja kwa moja.");
-    return lines.join("\\n");
+    return lines.join("\n");
   }
 
   if (/^MAKUNDI$/i.test(message)) {
@@ -1221,7 +1221,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     return "SUPPLIER AMEHIFADHIWA ✓\nJina: "+created.data.supplier_name+"\nSasa unaweza kuandaa draft ya manunuzi: PO ANZA supplier | bidhaa | kiasi | gharama ya kipande.";
   }
 
-  if (/^SUPPLIER\\s+RIPOTI$/i.test(message)) {
+  if (/^SUPPLIER\s+RIPOTI$/i.test(message)) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) {
       return "Ripoti ya utendaji wa suppliers inapatikana kwa mmiliki au meneja pekee.";
     }
@@ -1231,20 +1231,20 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     if (result.error) throw new Error("supplier_performance_snapshot_failed");
     const rows = Array.isArray(result.data?.suppliers) ? result.data.suppliers : [];
     if (!rows.length) {
-      return "RIPOTI YA SUPPLIERS\\nBado hakuna supplier au historia ya manunuzi ya kutosha. Sajili supplier kwa SUPPLIER ONGEZA jina | simu | maelezo.";
+      return "RIPOTI YA SUPPLIERS\nBado hakuna supplier au historia ya manunuzi ya kutosha. Sajili supplier kwa SUPPLIER ONGEZA jina | simu | maelezo.";
     }
     const formatDays = (value: unknown) => value == null ? "haijapatikana" : Number(value).toFixed(1) + " siku";
     return ["RIPOTI YA UTENDAJI WA SUPPLIERS",
       ...rows.slice(0, 10).map((row: any, index: number) =>
         (index + 1) + ". " + row.supplier +
-        "\\nPO: " + row.purchase_orders + " · zilizokamilika: " + row.completed_orders + " · wazi: " + row.open_orders +
-        "\\nBidhaa: " + row.received_units + "/" + row.ordered_units + " · fill rate: " + (row.fill_rate_percent == null ? "haijulikani" : row.fill_rate_percent + "%") +
-        "\\nMuda hadi kupokea kwanza: " + formatDays(row.average_first_receipt_days) +
-        "\\nMuda hadi kupokea zote: " + formatDays(row.average_completion_days) +
-        (row.outstanding_units > 0 ? "\\nZinazosubiri: " + row.outstanding_units + " vipande" : "")
+        "\nPO: " + row.purchase_orders + " · zilizokamilika: " + row.completed_orders + " · wazi: " + row.open_orders +
+        "\nBidhaa: " + row.received_units + "/" + row.ordered_units + " · fill rate: " + (row.fill_rate_percent == null ? "haijulikani" : row.fill_rate_percent + "%") +
+        "\nMuda hadi kupokea kwanza: " + formatDays(row.average_first_receipt_days) +
+        "\nMuda hadi kupokea zote: " + formatDays(row.average_completion_days) +
+        (row.outstanding_units > 0 ? "\nZinazosubiri: " + row.outstanding_units + " vipande" : "")
       ),
       "Kumbuka: takwimu hizi zinategemea tarehe za PO na upokeaji. Hazipimi ubora wa bidhaa au kuchelewa dhidi ya tarehe ya ahadi."
-    ].join("\\n\\n");
+    ].join("\n\n");
   }
 
   if (/^SUPPLIERS$/i.test(message)) {
@@ -1405,7 +1405,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       ...(noHistory.length ? noHistory.slice(0, 4).map((row: any) => row.product_name + " — weka kumbukumbu za mauzo kwanza.") : ["Hakuna."]),
       "",
       "Makadirio yanatumia oda zilizolipwa na kuthibitishwa ndani ya siku 30 pamoja na stock inayopatikana. Haya si oda ya kununua; hakiki supplier, muda wa usafirishaji na fedha kabla ya kuagiza."
-    ].join("\\n").slice(0, 3800);
+    ].join("\n").slice(0, 3800);
   }
 
   if (/^(INTEL|AKILI YA BIASHARA|BUSINESS INTELLIGENCE)$/i.test(message)) {
