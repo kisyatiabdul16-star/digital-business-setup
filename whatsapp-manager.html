@@ -27,6 +27,7 @@ button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#64748b}
 #metaQrCode img,#metaQrCode canvas{max-width:100%;height:auto!important}
 #metaQrShopName{font-size:22px;font-weight:900;margin:0 0 6px}
 .qr-caption{font-size:13px;color:var(--muted);max-width:360px;margin:8px auto}
+.notification-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:16px 0}.notification-metric{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfdfc}.notification-metric strong{display:block;font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums}.notification-metric span{font-size:12px;color:var(--muted)}.notification-event{padding:12px 0;border-top:1px solid var(--line);font-size:14px}.notification-event strong{display:block}.notification-event small{color:var(--muted)}
 @media print{
   @page{size:auto;margin:12mm}
   body *{visibility:hidden!important}
@@ -62,6 +63,18 @@ button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#64748b}
     <button id="disconnect" class="secondary" type="button">Tenganisha namba</button>
   </section>
   <p id="error" class="muted" role="alert"></p>
+</section>
+<section class="card" id="notificationMonitoring" style="margin-top:18px">
+  <span class="kicker">TAARIFA ZA UJUMBE</span>
+  <h2>Ufuatiliaji wa taarifa za oda</h2>
+  <p class="muted">Angalia ujumbe unaosubiri, uliotumwa, ulioshindwa na matukio yanayohitaji ukaguzi. Sehemu hii haisababishi ujumbe kutumwa tena.</p>
+  <div id="notificationStatus" class="status" role="status" aria-live="polite">Inapakia taarifa...</div>
+  <div id="notificationMetrics" class="notification-metrics"></div>
+  <h3>Hali ya maandalizi ya WhatsApp</h3>
+  <p id="notificationPrerequisites" class="muted"></p>
+  <h3>Matukio ya hivi karibuni</h3>
+  <div id="notificationEvents" aria-live="polite"></div>
+  <div class="actions"><button id="refreshNotificationSnapshot" class="secondary" type="button">Onyesha upya taarifa</button></div>
 </section></main>
 <section class="card" id="metaBusinessConnection" style="margin-top:18px">
   <span class="kicker">WHATSAPP BUSINESS PLATFORM</span>
@@ -197,6 +210,53 @@ async function invoke(action,extra={}){
   if(data&&data.error)throw new Error(data.error);
   return data;
 }
+async function loadNotificationSnapshot(){
+  const status=$("notificationStatus");
+  status.textContent="Inapakia taarifa za notification...";
+  const {data,error}=await db.functions.invoke("whatsapp-notification-status",{body:{}});
+  if(error||!data||data.error)throw new Error(data?.error||error?.message||"Imeshindikana kupakia taarifa.");
+  const snapshot=data.snapshot||{};
+  const totals=snapshot.totals||{};
+  const metrics=[
+    ["Zinazosubiri",totals.queued],
+    ["Zimetumwa (24h)",totals.sent_last_24h],
+    ["Zimeshindwa (24h)",totals.failed_last_24h],
+    ["Zimezuiwa kwa ruhusa",totals.suppressed_total],
+    ["Claims zilizokwama",totals.stale_claims],
+    ["Zinahitaji ukaguzi",totals.ambiguous_send_review]
+  ];
+  const grid=$("notificationMetrics");grid.replaceChildren();
+  for(const [label,value] of metrics){
+    const item=document.createElement("div");item.className="notification-metric";
+    const number=document.createElement("strong");number.textContent=String(Number(value||0));
+    const caption=document.createElement("span");caption.textContent=label;
+    item.append(number,caption);grid.append(item);
+  }
+  const connections=snapshot.template_connections||{};
+  $("notificationPrerequisites").textContent=
+    "WABA zenye template iliyoidhinishwa: "+Number(connections.active_with_approved_template||0)+
+    " · WABA hai zisizo na template iliyoidhinishwa: "+Number(connections.active_missing_approved_template||0)+
+    ".";
+  const events=$("notificationEvents");events.replaceChildren();
+  const rows=Array.isArray(snapshot.recent_events)?snapshot.recent_events:[];
+  if(!rows.length){
+    const empty=document.createElement("p");empty.className="muted";
+    empty.textContent="Bado hakuna matukio ya notification kwenye mfumo.";
+    events.append(empty);
+  }else{
+    for(const event of rows){
+      const item=document.createElement("div");item.className="notification-event";
+      const title=document.createElement("strong");
+      title.textContent=(event.order_reference||"Oda")+" · "+(event.event_type||"event")+" · "+(event.state||"hali haijulikani");
+      const detail=document.createElement("small");
+      detail.textContent="Majaribio: "+Number(event.attempt_count||0)+
+        (event.last_error_code?" · Sababu: "+event.last_error_code:"")+
+        " · "+(event.created_at?new Date(event.created_at).toLocaleString():"");
+      item.append(title,detail);events.append(item);
+    }
+  }
+  status.textContent="Taarifa zimepakiwa · "+new Date(snapshot.generated_at||Date.now()).toLocaleString();
+}
 async function metaInvoke(action,extra={}){
   const {data,error}=await db.functions.invoke("whatsapp-platform",{body:{action,...extra}});
   if(error)throw new Error(error.message||"Meta WhatsApp service is unavailable.");
@@ -245,6 +305,13 @@ $("disconnect").addEventListener("click",async()=>{
   try{await invoke("revoke");$("connectedPanel").hidden=true;await loadStatus();}
   catch(error){showError(error.message);}
   finally{$("disconnect").disabled=false;}
+});
+
+$("refreshNotificationSnapshot").addEventListener("click",async()=>{
+  $("refreshNotificationSnapshot").disabled=true;
+  try{await loadNotificationSnapshot();}
+  catch(error){$("notificationStatus").textContent=error.message;}
+  finally{$("refreshNotificationSnapshot").disabled=false;}
 });
 
 function loadMetaSdk(appId,version){
@@ -521,6 +588,7 @@ $("shareMetaCustomerLink").addEventListener("click",async()=>{
 
 (async()=>{
   await loadStatus().catch(error=>{showStatus("Imeshindikana kupakia akaunti.");showError(error.message);});
+  await loadNotificationSnapshot().catch(error=>{$("notificationStatus").textContent=error.message;});
   await refreshMetaConnection();
 })();
 </script>
