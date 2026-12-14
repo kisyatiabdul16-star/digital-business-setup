@@ -85,12 +85,13 @@ AS $function$
   'policies',COALESCE((SELECT jsonb_agg(jsonb_build_object('currency',currency,'manager_approval_limit',manager_approval_limit,
    'monthly_budget_limit',monthly_budget_limit) ORDER BY currency)
    FROM private.whatsapp_purchase_approval_policies WHERE shop_id=p_shop_id),'[]'::jsonb),
-  'month_spend',COALESCE((SELECT jsonb_agg(jsonb_build_object('currency',po.currency,'amount',sum(i.quantity_ordered*i.unit_cost)) ORDER BY po.currency)
-   FROM private.whatsapp_purchase_orders po JOIN private.whatsapp_purchase_order_items i
-    ON i.purchase_order_id=po.id AND i.shop_id=po.shop_id
-   WHERE po.shop_id=p_shop_id AND po.approval_status='approved' AND po.status<>'cancelled'
-    AND po.created_at>=date_trunc('month',now()) AND po.created_at<date_trunc('month',now())+interval '1 month'
-   GROUP BY po.currency),'[]'::jsonb),
+  'month_spend',COALESCE((SELECT jsonb_agg(jsonb_build_object('currency',m.currency,'amount',m.amount) ORDER BY m.currency)
+   FROM (SELECT po.currency,sum(i.quantity_ordered*i.unit_cost) amount
+    FROM private.whatsapp_purchase_orders po JOIN private.whatsapp_purchase_order_items i
+     ON i.purchase_order_id=po.id AND i.shop_id=po.shop_id
+    WHERE po.shop_id=p_shop_id AND po.approval_status='approved' AND po.status<>'cancelled'
+     AND po.created_at>=date_trunc('month',now()) AND po.created_at<date_trunc('month',now())+interval '1 month'
+    GROUP BY po.currency) m),'[]'::jsonb),
   'pending_count',(SELECT count(*) FROM private.whatsapp_purchase_orders WHERE shop_id=p_shop_id AND status='draft' AND approval_status='pending'),
   'pending',COALESCE((SELECT jsonb_agg(jsonb_build_object('reference',po.order_reference,'supplier',s.supplier_name,'amount',tot.amount,'currency',po.currency,
    'requested_at',po.approval_requested_at,'requester_role',(SELECT e.actor_role FROM private.whatsapp_purchase_approval_events e
