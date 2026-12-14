@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const fn = await readFile(new URL("../supabase/functions/whatsapp-notification-status/index.ts", import.meta.url), "utf8");
+const page = await readFile(new URL("../whatsapp-manager.html", import.meta.url), "utf8");
+assert.match(fn,/auth\.getUser\(bearer\)/);
+assert.match(fn,/eq\("owner_id", authData\.user\.id\)/);
+assert.match(fn,/whatsapp_notification_delivery_snapshot/);
+assert.match(fn,/APP_ORIGIN/);
+assert.match(fn,/Access-Control-Allow-Origin/);
+assert.doesNotMatch(fn,/SUPABASE_SERVICE_ROLE_KEY.{0,100}(console\.log|return)/s);
+assert.match(page,/notificationMonitoring/);
+assert.match(page,/whatsapp-notification-status/);
+assert.match(page,/ambiguous_send_review/);
+console.log("KhanWHSP notification monitoring dashboard checks passed.");
