@@ -69,7 +69,7 @@ function priceInMinorUnits(value: unknown): string {
 }
 
 function productUrl(slug: string, id: string) {
-  return "https://kisyatiabd16-star.github.io/digital-business-setup/store.html?shop=" +
+  return "https://kisyatiabdul16-star.github.io/digital-business-setup/store.html?shop=" +
     encodeURIComponent(slug) + "#product-" + encodeURIComponent(id);
 }
 
