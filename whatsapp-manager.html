@@ -10,6 +10,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
 <style>
+#languageToggle{background:#fff;color:var(--ink);border:1px solid var(--line)}
 :root{--ink:#142b3a;--green:#08765d;--muted:#64748b;--line:#e2e8f0;--bg:#f4f8f6}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,Arial,sans-serif}
 header{background:#fff;border-bottom:1px solid var(--line);padding:16px 22px}nav{max-width:920px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:15px}
@@ -39,7 +40,7 @@ button:disabled{opacity:.55;cursor:not-allowed}.secondary{background:#64748b}
 </style>
 </head>
 <body>
-<header><nav><strong>KhanWHSP · WhatsApp Manager</strong><span style="display:flex;gap:14px;flex-wrap:wrap"><a href="./platform-admin.html">Platform Admin</a><a href="./dashboard.html">Rudi Dashboard</a></span></nav></header>
+<header><nav><strong>KhanWHSP · WhatsApp Manager</strong><span style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button id="languageToggle" type="button" class="secondary" aria-label="Change language" style="padding:9px 12px">English</button><a href="./platform-admin.html">Platform Admin</a><a href="./dashboard.html">Rudi Dashboard</a></span></nav></header>
 <main><section class="card">
   <span class="kicker">WHATSAPP STORE MANAGER</span>
   <h1>Simamia duka lako kupitia WhatsApp</h1>
@@ -159,6 +160,188 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
 });
 const $=id=>document.getElementById(id);
+
+const LANGUAGE_COPY={
+ "Platform Admin":"Msimamizi wa Jukwaa","Rudi Dashboard":"Back to Dashboard",
+ "WHATSAPP STORE MANAGER":"MSIMAMIZI WA DUKA WHATSAPP",
+ "Simamia duka lako kupitia WhatsApp":"Manage your shop through WhatsApp",
+ "Unganisha namba yako ya WhatsApp kama mmiliki aliyeidhinishwa. Baada ya kuunganishwa, utaweza kuuliza taarifa za duka na kuanzisha mabadiliko kwa mazungumzo.":"Connect your WhatsApp number as an authorised owner. Once connected, you can request shop information and initiate changes through chat.",
+ "Inakagua akaunti yako...":"Checking your account...",
+ "Hatua ya kuunganisha WhatsApp bado haijakamilika":"WhatsApp connection setup is not complete yet",
+ "Msimbo wa kuunganisha unaweza kutengenezwa, lakini namba rasmi ya Khan Digital Assistant na uthibitisho wa Meta lazima viwezeshwe kabla msimbo haujatumiwa kwenye WhatsApp.":"A linking code can be generated, but the official Khan Digital Assistant number and Meta verification must be enabled before the code can be used on WhatsApp.",
+ "Unganisha namba yako":"Connect your number",
+ "Msimbo wa muda unaisha ndani ya dakika 10. Usimshirikishe mtu mwingine. Baada ya kuutengeneza, tuma ujumbe UNGANISHA msimbo kwa namba rasmi ya Khan Digital Assistant.":"The temporary code expires in 10 minutes. Do not share it. After generating it, send UNGANISHA followed by the code to the official Khan Digital Assistant number.",
+ "Tengeneza msimbo wa kuunganisha":"Generate connection code","Nakili msimbo":"Copy code",
+ "Namba imeunganishwa":"Number connected",
+ "Namba ya WhatsApp iliyounganishwa imeruhusiwa kusimamia duka hili. Kama simu imepotea au unataka kuondoa ruhusa, tenga namba hapa.":"The connected WhatsApp number is authorised to manage this shop. If the phone is lost or you want to revoke access, disconnect the number here.",
+ "Tenganisha namba":"Disconnect number",
+ "TAARIFA ZA UJUMBE":"MESSAGE NOTIFICATIONS",
+ "Ufuatiliaji wa taarifa za oda":"Order notification monitoring",
+ "Angalia ujumbe unaosubiri, uliotumwa, ulioshindwa na matukio yanayohitaji ukaguzi. Sehemu hii haisababishi ujumbe kutumwa tena.":"Review queued, sent and failed messages, and events that need attention. This page does not resend messages.",
+ "Inapakia taarifa...":"Loading information...",
+ "Hali ya maandalizi ya WhatsApp":"WhatsApp readiness",
+ "Matukio ya hivi karibuni":"Recent events",
+ "Onyesha upya taarifa":"Refresh information",
+ "WHATSAPP BUSINESS PLATFORM":"WHATSAPP BUSINESS PLATFORM",
+ "Unganisha namba ya biashara ya duka":"Connect your shop's business number",
+ "Hii ndiyo namba ambayo wateja wataitumia kuwasiliana na duka lako, kuona katalogi ya WhatsApp na kutuma oda. Haibadilishi namba yako binafsi unayotumia kuwasiliana na Khan Digital Assistant.":"This is the number customers will use to contact your shop, view its WhatsApp catalogue and place orders. It does not replace your personal number used to contact Khan Digital Assistant.",
+ "Inakagua usanidi wa Meta...":"Checking Meta configuration...",
+ "Kabla ya kujaribu kuunganisha":"Before connecting",
+ "Meta App:":"Meta App:","tengeneze/teua app ya aina Business na ongeza bidhaa ya WhatsApp.":"create or select a Business app and add the WhatsApp product.",
+ "Facebook Login for Business:":"Facebook Login for Business:",
+ "tengeneza configuration ya WhatsApp Embedded Signup v5 na nakili Configuration ID.":"create a WhatsApp Embedded Signup v5 configuration and copy its Configuration ID.",
+ "Website domain:":"Website domain:","ruhusu kisyatiabd16-star.github.io kwenye JavaScript SDK allowed domains; tumia HTTPS.":"allow kisyatiabd16-star.github.io in JavaScript SDK allowed domains; use HTTPS.",
+ "Seva salama:":"Secure server:","weka App ID, App Secret na Configuration ID kwenye Supabase Edge Function Secrets pekee.":"store the App ID, App Secret and Configuration ID only in Supabase Edge Function Secrets.",
+ "Uidhinishaji:":"Authorisation:",
+ "ukiwa App Mode = Development, akaunti ya kujaribu lazima iwe app role/tester au iwe na ruhusa inayofaa. Kwa wateja halisi, kamilisha Tech Provider onboarding, App Review na Advanced Access.":"when App Mode = Development, the test account must have an app role/tester or appropriate permission. For real customers, complete Tech Provider onboarding, App Review and Advanced Access.",
+ "Meta Developer Apps":"Meta Developer Apps","Meta Business Settings":"Meta Business Settings","WhatsApp Manager":"WhatsApp Manager",
+ "Usiweke App Secret, access token, PIN au OTP kwenye ukurasa huu, GitHub, au mazungumzo. Meta ndiyo inayopaswa kukuonyesha na kuthibitisha namba yako.":"Never enter an App Secret, access token, PIN or OTP on this page, GitHub or in chat. Meta should display and verify your number.",
+ "Unganisha WhatsApp Business kupitia Meta":"Connect WhatsApp Business through Meta",
+ "Meta itakuomba uingie kwenye Business Portfolio, uchague au utengeneze WhatsApp Business Account na uthibitishe namba yako.":"Meta will ask you to sign in to your Business Portfolio, select or create a WhatsApp Business Account, and verify your number.",
+ "Namba ya biashara imeunganishwa":"Business number connected",
+ "Kiungo cha WhatsApp cha duka":"Shop WhatsApp link",
+ "Shiriki kiungo hiki kwa wateja. Kikifunguliwa, WhatsApp itatayarisha ujumbe wa kuomba katalogi; mteja atabonyeza Tuma ili kuanza mazungumzo na duka.":"Share this link with customers. When opened, WhatsApp prepares a catalogue request; the customer taps Send to start a conversation with the shop.",
+ "Fungua WhatsApp ya duka":"Open shop WhatsApp",
+ "Kiungo cha kushiriki":"Shareable link","Nakili kiungo":"Copy link","Shiriki kiungo":"Share link",
+ "UNGANISHA NA DUKA":"CONNECT TO THE SHOP","Duka lako":"Your shop",
+ "QR code ya kufungua WhatsApp ya duka":"QR code to open the shop's WhatsApp",
+ "Scan QR hii kwa kamera ya simu. WhatsApp itafunguka na ujumbe wa kuomba katalogi ukiwa tayari. Bonyeza Tuma kuanza mazungumzo.":"Scan this QR with your phone camera. WhatsApp opens with a catalogue request ready. Tap Send to start the conversation.",
+ "Pakua QR (PNG)":"Download QR (PNG)","Chapisha QR":"Print QR",
+ "Chagua katalogi ya duka":"Choose the shop catalogue","Unganisha katalogi hii na duka":"Connect this catalogue to the shop",
+ "Kama huoni katalogi, tengeneza Commerce Catalog ndani ya Meta Commerce Manager kisha urudi hapa.":"If you cannot see a catalogue, create a Commerce Catalog in Meta Commerce Manager and return here.",
+ "Fungua Meta Commerce Manager":"Open Meta Commerce Manager",
+ "Au weka Catalog ID uliyotengeneza":"Or enter the Catalog ID you created",
+ "Unganisha Catalog ID":"Connect Catalog ID","Sawazisha bidhaa sasa":"Sync products now",
+ "Pakia upya hali":"Refresh status","Tenganisha WhatsApp Business":"Disconnect WhatsApp Business",
+ "Sera ya Faragha":"Privacy Policy",
+ "Kwanza sanidi duka lako kwenye Dashboard.":"Set up your shop in the Dashboard first.",
+ "Kwanza sanidi duka lako kwenye Dashboard.":"Set up your shop in the Dashboard first.",
+ "Namba yako ya msimamizi imeunganishwa":"Your manager number is connected",
+ "Imesanidiwa.":"Configured.",
+ "Namba ya Khan Digital Assistant bado haijawezeshwa na Meta. Msimbo hautafanya kazi mpaka hatua hiyo ikamilike.":"The Khan Digital Assistant number has not yet been enabled by Meta. The code will not work until that step is complete.",
+ "Subiri usanidi wa WhatsApp Assistant":"Wait for WhatsApp Assistant setup",
+ "Imenakiliwa":"Copied",
+ "Unataka kweli kutenganisha namba yako ya msimamizi?":"Are you sure you want to disconnect your manager number?",
+ "Bado hakuna matukio ya notification kwenye mfumo.":"There are no notification events in the system yet.",
+ "Kiungo kiko tayari. Wateja watafungua mazungumzo ya WhatsApp na kuomba katalogi.":"The link is ready. Customers can open a WhatsApp chat and request the catalogue.",
+ "Kiungo kinafungua mazungumzo ya WhatsApp. Kamilisha kuunganisha katalogi ili wateja waone bidhaa moja kwa moja.":"The link opens a WhatsApp chat. Finish connecting the catalogue so customers can view products directly.",
+ "QR haijapakia. Hakikisha intaneti ipo kisha pakia ukurasa upya.":"The QR code did not load. Check your internet connection and refresh the page.",
+ "QR iko tayari. Unaweza kuipakua au kuichapisha.":"The QR code is ready to download or print.",
+ "Imeshindikana kutengeneza QR. Jaribu kupakia ukurasa upya.":"Could not generate the QR code. Try refreshing the page.",
+ "Huduma ya WhatsApp haipatikani.":"WhatsApp service is unavailable.",
+ "Inapakia taarifa za notification...":"Loading notification information...",
+ "Imeshindikana kupakia taarifa.":"Could not load information.",
+ "Zinazosubiri":"Queued","Zimetumwa (24h)":"Sent (24h)","Zimeshindwa (24h)":"Failed (24h)",
+ "Zimezuiwa kwa ruhusa":"Suppressed by preference","Claims zilizokwama":"Stale claims","Zinahitaji ukaguzi":"Needs review",
+ "WABA zenye template iliyoidhinishwa: ":"WABAs with an approved template: ",
+ " · WABA hai zisizo na template iliyoidhinishwa: ":" · Active WABAs without an approved template: ",
+ "Bado hakuna matukio ya notification kwenye mfumo.":"There are no notification events in the system yet.",
+ "Majaribio: ":"Attempts: "," · Sababu: ":" · Reason: ",
+ "Taarifa zimepakiwa · ":"Information loaded · ",
+ "Namba ya Khan Digital Assistant: ":"Khan Digital Assistant number: ",
+ "Unaisha: ":"Expires: ","Unataka kweli kutenganisha namba yako ya msimamizi?":"Are you sure you want to disconnect your manager number?",
+ "Umeacha hatua ya Meta kwenye: ":"You left the Meta step at: ",
+ "Unaweza kujaribu tena.":"You can try again.",
+ "Meta imeripoti hitilafu ya onboarding: ":"Meta reported an onboarding error: ",
+ "Meta haikurudishia WhatsApp Business Account ID au Phone Number ID. Anza tena Embedded Signup.":"Meta did not return a WhatsApp Business Account ID or Phone Number ID. Restart Embedded Signup.",
+ "Meta imekamilisha hatua ya namba. Khan Digital inahakiki ruhusa na kuunganisha akaunti...":"Meta completed the number step. Khan Digital is verifying permissions and connecting the account...",
+ "Muunganisho umekamilika. Katalogi: ":"Connection completed. Catalogue: ",
+ "Namba imeunganishwa. Tengeneza Commerce Catalog ndani ya Meta Commerce Manager kisha uiunganishe hapa.":"Number connected. Create a Commerce Catalog in Meta Commerce Manager and connect it here.",
+ "Namba imeunganishwa. Chagua katalogi sahihi ya duka lako.":"Number connected. Choose the correct catalogue for your shop.",
+ "Namba imeunganishwa, lakini ruhusa ya catalog_management bado haijatolewa kwa app. Katalogi haiwezi kusawazishwa mpaka Meta App Review ikubali ruhusa hiyo.":"Number connected, but the app has not been granted catalog_management permission. The catalogue cannot sync until Meta App Review approves that permission.",
+ "Namba ya WhatsApp Business imeunganishwa.":"WhatsApp Business number connected.",
+ "Muunganisho wa Meta umeshindikana.":"Meta connection failed.",
+ "Meta App ID, App Secret au Embedded Signup Config ID haijawekwa kwenye Supabase Edge Function Secrets.":"Meta App ID, App Secret or Embedded Signup Config ID is not configured in Supabase Edge Function Secrets.",
+ "Fungua dirisha la Meta na ufuate hatua za kuunganisha namba ya biashara yako.":"Open the Meta window and follow the steps to connect your business number.",
+ "Meta haikurudisha authorization code. Hakiki Facebook Login for Business configuration kisha ujaribu tena.":"Meta did not return an authorization code. Check the Facebook Login for Business configuration and try again.",
+ "Imeshindikana kufungua Meta Embedded Signup.":"Could not open Meta Embedded Signup.",
+ "Kwanza tengeneza duka lako.":"Create your shop first.",
+ "Meta app haina ruhusa ya catalog_management. Omba Advanced Access kupitia Meta App Review.":"The Meta app lacks catalog_management permission. Request Advanced Access through Meta App Review.",
+ "Meta Embedded Signup v5 iko tayari kwa kuunganisha namba ya biashara.":"Meta Embedded Signup v5 is ready to connect a business number.",
+ "Usanidi wa Meta haujakamilika. Bado hazijawekwa: ":"Meta setup is incomplete. Missing: ",
+ "hakiki Supabase Secrets":"check Supabase Secrets",
+ "Hali ya usanidi wa seva: ":"Server setup status: ",
+ "Taarifa hazijakamilika":"Information is incomplete",
+ "Hizi ni majina ya mipangilio tu; thamani za siri hazionyeshwi.":"These are setting names only; secret values are never displayed.",
+ "Imeshindikana kupakia hali ya Meta WhatsApp.":"Could not load Meta WhatsApp status.",
+ "Hakuna katalogi ya kuchagua.":"There is no catalogue to select.",
+ "Katalogi imeunganishwa. ":"Catalogue connected. ",
+ "Weka Catalog ID sahihi.":"Enter a valid Catalog ID.",
+ "Inasawazisha bidhaa kutoka Khan Digital kwenda Meta...":"Syncing products from Khan Digital to Meta...",
+ "Bidhaa zilizochakatwa: ":"Products processed: "," · Zilizosawazishwa: ":" · Synced: "," · Zenye hitilafu: ":" · Failed: ",
+ "Unataka kutenganisha namba ya WhatsApp Business ya duka hili? Katalogi haitasawazishwa tena.":"Disconnect this shop's WhatsApp Business number? The catalogue will no longer sync.",
+ "Namba ya biashara imetenganishwa.":"Business number disconnected.",
+ "QR haijawa tayari kupakuliwa.":"The QR code is not ready to download.",
+ "QR imeandaliwa kupakuliwa kama picha ya PNG.":"The QR code is ready to download as a PNG image.",
+ "QR haijawa tayari kuchapishwa.":"The QR code is not ready to print.",
+ "Kiungo kimenakiliwa. Sasa unaweza kukituma kwa wateja.":"Link copied. You can now send it to customers.",
+ "Nakili kiungo kilicho kwenye kisanduku hapo juu.":"Copy the link in the box above.",
+ "Duka la Khan Digital":"Khan Digital shop",
+ "Fungua mazungumzo ya WhatsApp na duka hili.":"Open a WhatsApp conversation with this shop.",
+ "Kiungo kimefunguliwa kwenye menyu ya kushiriki.":"The link was opened in the share menu.",
+ "Unaweza kukishiriki kwenye WhatsApp au mitandao mingine.":"You can share it on WhatsApp or other networks.",
+ "Imeshindikana kushiriki kiungo. Nakili kiungo kilicho kwenye kisanduku hapo juu.":"Could not share the link. Copy the link in the box above.",
+ "Duka: ":"Shop: "," · WhatsApp Business imeunganishwa.":" · WhatsApp Business is connected.",
+ "Namba ya biashara: ":"Business number: "," · Katalogi: ":" · Catalogue: ",
+ " · WhatsApp Business App inaendelea kufanya kazi kwenye namba hii.":" · WhatsApp Business App is still active on this number.",
+ " · Tokeni inaisha: ":" · Token expires: ",
+ " · Katalogi imeunganishwa na duka.":" · Catalogue connected to the shop."
+};
+const originalText=new WeakMap();
+const trackedText=new Set();
+const attrCopy={"Catalog ID":"Catalog ID","Chagua katalogi ya biashara":"Choose business catalogue"};
+let currentLanguage=localStorage.getItem("dbs-language")||"sw";
+if(currentLanguage!=="sw"&&currentLanguage!=="en")currentLanguage="sw";
+function translateValue(raw){
+ const trimmed=raw.trim();
+ let value=LANGUAGE_COPY[trimmed]||trimmed;
+ if(currentLanguage==="en"&&!LANGUAGE_COPY[trimmed]){
+   const prefixes=Object.keys(LANGUAGE_COPY).filter(k=>k.endsWith(" ")&&trimmed.startsWith(k)).sort((a,b)=>b.length-a.length);
+   if(prefixes.length)value=LANGUAGE_COPY[prefixes[0]]+trimmed.slice(prefixes[0].length);
+ }
+ if(currentLanguage==="sw")value=trimmed;
+ return raw.replace(trimmed,value);
+}
+function trackText(node){
+ if(!originalText.has(node)){originalText.set(node,node.nodeValue);trackedText.add(node);}
+ const raw=originalText.get(node);
+ const translated=translateValue(raw);
+ if(node.nodeValue!==translated)node.nodeValue=translated;
+}
+function applyManagerLanguage(){
+ document.documentElement.lang=currentLanguage;
+ document.title=currentLanguage==="en"?"WhatsApp Manager | Khan Digital":"WhatsApp Manager | Khan Digital";
+ trackedText.forEach(node=>{if(node.isConnected)trackText(node);});
+ document.querySelectorAll("body *").forEach(el=>{
+   for(const node of el.childNodes)if(node.nodeType===Node.TEXT_NODE&&node.nodeValue.trim())trackText(node);
+   for(const attr of ["placeholder","aria-label","title"]){
+     const original=el.getAttribute("data-original-"+attr);
+     if(original!==null)el.setAttribute(attr,currentLanguage==="en"?(attrCopy[original]||original):original);
+     else if(el.hasAttribute(attr))el.setAttribute("data-original-"+attr,el.getAttribute(attr));
+   }
+ });
+ $("languageToggle").textContent=currentLanguage==="sw"?"English":"Kiswahili";
+}
+$("languageToggle").addEventListener("click",()=>{
+ currentLanguage=currentLanguage==="sw"?"en":"sw";
+ localStorage.setItem("dbs-language",currentLanguage);
+ applyManagerLanguage();
+});
+const managerObserver=new MutationObserver(records=>{
+ for(const record of records){
+  if(record.type==="characterData"&&record.target.nodeValue.trim())trackText(record.target);
+  for(const node of record.addedNodes||[]){
+   if(node.nodeType===Node.TEXT_NODE&&node.nodeValue.trim())trackText(node);
+   else if(node.nodeType===Node.ELEMENT_NODE){
+    const walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT);
+    let child;while((child=walker.nextNode()))if(child.nodeValue.trim())trackText(child);
+   }
+  }
+ }
+});
+managerObserver.observe(document.body,{subtree:true,childList:true,characterData:true});
+applyManagerLanguage();
+
 let assistantReady=false;
 let metaConfig=null;
 let metaSignupSession=null;
