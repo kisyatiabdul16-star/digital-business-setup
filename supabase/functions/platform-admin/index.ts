@@ -170,22 +170,22 @@ Deno.serve(async (req: Request) => {
   }
 
   if (body.action === "overview") {
-    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-    const [shops, activeShops, products, orders, recentOrders, paidOrders, paymentIntents] = await Promise.all([
-      server.from("shops").select("id", { count: "exact", head: true }),
-      server.from("shops").select("id", { count: "exact", head: true }).eq("status", "active"),
-      server.from("products").select("id", { count: "exact", head: true }),
-      server.from("orders").select("id", { count: "exact", head: true }),
-      server.from("orders").select("id", { count: "exact", head: true }).gte("created_at", since),
-      server.from("orders").select("id", { count: "exact", head: true }).eq("payment_status", "paid"),
-      Promise.resolve({ count: 0, error: null }),
-    ]);
-    const queryErrors = [shops, activeShops, products, orders, recentOrders, paidOrders, paymentIntents].filter(x => x.error);
-    if (queryErrors.length) {
-      console.error("Platform overview query failed:", queryErrors.map(x => x.error?.message));
+    const { data: snapshot, error: overviewError } = await server.rpc("platform_admin_overview_snapshot");
+    if (overviewError || !snapshot || typeof snapshot !== "object") {
+      console.error("Platform overview snapshot failed:", overviewError?.message || "empty snapshot");
       return reply({ error: "Platform overview is temporarily unavailable." }, 503);
     }
-    const metrics = { shopsTotal: shops.count ?? 0, shopsActive: activeShops.count ?? 0, productsTotal: products.count ?? 0, ordersTotal: orders.count ?? 0, ordersLast30Days: recentOrders.count ?? 0, ordersMarkedPaid: paidOrders.count ?? 0, paymentIntentsTotal: paymentIntents.count ?? 0, generatedAt: new Date().toISOString(), windowDays: 30 };
+    const metrics = {
+      shopsTotal: Number(snapshot.shops_total || 0),
+      shopsActive: Number(snapshot.shops_active || 0),
+      productsTotal: Number(snapshot.products_total || 0),
+      ordersTotal: Number(snapshot.orders_total || 0),
+      ordersLast30Days: Number(snapshot.orders_last_30_days || 0),
+      ordersMarkedPaid: Number(snapshot.orders_marked_paid || 0),
+      paymentIntentsTotal: null,
+      generatedAt: snapshot.generated_at || new Date().toISOString(),
+      windowDays: Number(snapshot.window_days || 30),
+    };
     const overviewAudit = await writeAudit({ actor_user_id: userId, actor_role: adminRecord.role, action: "platform_admin.overview", outcome: "success", request_id: requestId, source: "dashboard", metadata: { metrics: "aggregate_counts", window_days: 30 } });
     if (overviewAudit.error) {
       console.error("Platform overview audit failed:", overviewAudit.error.message);
