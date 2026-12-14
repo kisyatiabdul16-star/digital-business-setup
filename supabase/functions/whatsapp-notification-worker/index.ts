@@ -1,0 +1,114 @@
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
+
+const encoder = new TextEncoder();
+function json(body: unknown, status=200) {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+}
+function hex(bytes: Uint8Array) {
+  return Array.from(bytes, b => b.toString(16).padStart(2,"0")).join("");
+}
+async function hmac(secret: string, value: string) {
+  const key = await crypto.subtle.importKey("raw",encoder.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  return hex(new Uint8Array(await crypto.subtle.sign("HMAC",key,encoder.encode(value))));
+}
+function equal(a: string,b: string) {
+  if (a.length!==b.length) return false;
+  let mismatch=0; for(let i=0;i<a.length;i++) mismatch|=a.charCodeAt(i)^b.charCodeAt(i);
+  return mismatch===0;
+}
+function statusLabel(value: string) {
+  const labels: Record<string,string> = {
+    pending:"imepokelewa",confirmed:"imethibitishwa",preparing:"kinaandaliwa",
+    ready:"kiko tayari",assigned:"kimepangiwa msafirishaji",picked_up:"kimechukuliwa",
+    in_transit:"kiko njiani",delivered:"kimefikishwa",failed:"delivery imekwama",
+    returned:"kimerudishwa",cancelled:"kimeghairiwa",completed:"imekamilika",
+  };
+  return labels[value] || value.replace(/_/g," ");
+}
+
+const supabaseUrl=Deno.env.get("SUPABASE_URL") || "";
+const serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+const senderHashSecret=Deno.env.get("WHATSAPP_SENDER_HASH_SECRET") || "";
+const workerSecret=Deno.env.get("WHATSAPP_NOTIFICATION_WORKER_SECRET") || "";
+const graphVersion=Deno.env.get("META_GRAPH_API_VERSION") || "v27.0";
+const admin=supabaseUrl && serviceKey ? createClient(supabaseUrl,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}}) : null;
+
+Deno.serve(async (req: Request) => {
+  if(req.method!=="POST") return json({error:"method_not_allowed"},405);
+  if(!workerSecret || !senderHashSecret || !admin || !/^v[0-9]+\.[0-9]+$/.test(graphVersion)) {
+    return json({error:"notification_worker_not_configured"},503);
+  }
+  const supplied=req.headers.get("x-whatsapp-worker-secret") || "";
+  if(!equal(supplied,workerSecret)) return json({error:"unauthorized"},401);
+
+  const body=await req.json().catch(()=>({}));
+  const batchSize=Number.isInteger(body?.limit) ? Math.max(1,Math.min(50,body.limit)) : 20;
+  const claimed=await admin.rpc("whatsapp_claim_customer_notification_events",{p_limit:batchSize});
+  if(claimed.error) {
+    console.error("notification_claim_failed",claimed.error.message);
+    return json({error:"claim_failed"},500);
+  }
+  const rows=Array.isArray(claimed.data) ? claimed.data : [];
+  const totals={claimed:rows.length,sent:0,suppressed:0,retried:0,failed:0};
+
+  for(const row of rows) {
+    const finish=async(outcome:string,errorCode?:string) => {
+      const result=await admin.rpc("whatsapp_finish_customer_notification_event",{
+        p_event_id:row.event_id,p_claim_token:row.claim_token,p_outcome:outcome,p_error_code:errorCode || null,
+      });
+      if(result.error) console.error("notification_finish_failed",result.error.message);
+    };
+    try {
+      if(!row.customer_phone || !row.phone_number_id || !row.template_name || !row.template_language) {
+        await finish("failed","missing_delivery_context"); totals.failed++; continue;
+      }
+      const senderHash=await hmac(senderHashSecret,String(row.customer_phone));
+      const preference=await admin.rpc("whatsapp_get_customer_order_notification_preferences",{
+        p_shop_id:row.shop_id,p_sender_hash:senderHash,
+      });
+      if(preference.error) throw new Error("preference_lookup_failed");
+      if(preference.data?.order_updates_enabled!==true) {
+        await finish("suppressed","customer_not_opted_in"); totals.suppressed++; continue;
+      }
+
+      const connection=await admin.rpc("whatsapp_get_meta_webhook_connection",{p_phone_number_id:row.phone_number_id});
+      if(connection.error || !connection.data?.token) throw new Error("active_connection_unavailable");
+      const token=String(connection.data.token);
+      const response=await fetch("https://graph.facebook.com/"+graphVersion+"/"+row.phone_number_id+"/messages",{
+        method:"POST",
+        headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},
+        body:JSON.stringify({
+          messaging_product:"whatsapp",
+          recipient_type:"individual",
+          to:String(row.customer_phone),
+          type:"template",
+          template:{
+            name:String(row.template_name),
+            language:{code:String(row.template_language)},
+            components:[{type:"body",parameters:[
+              {type:"text",text:String(row.order_reference).slice(0,80)},
+              {type:"text",text:statusLabel(String(row.new_status)).slice(0,80)},
+            ]}],
+          },
+        }),
+      });
+      if(!response.ok) {
+        const detail=await response.text().catch(()=> "");
+        console.error("meta_template_send_failed",response.status,detail.slice(0,300));
+        if(response.status===429 || response.status>=500) {
+          await finish("retry","meta_transient_"+response.status); totals.retried++;
+        } else {
+          await finish("failed","meta_rejected_"+response.status); totals.failed++;
+        }
+        continue;
+      }
+      await finish("sent");
+      totals.sent++;
+    } catch(error) {
+      const message=error instanceof Error ? error.message : "unknown_error";
+      await finish("retry",message.replace(/[^a-zA-Z0-9_-]/g,"_").slice(0,80));
+      totals.retried++;
+    }
+  }
+  return json({success:true,...totals});
+});
