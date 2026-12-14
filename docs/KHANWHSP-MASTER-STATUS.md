@@ -387,3 +387,29 @@ A controlled provider-result RPC acceptance test was also run in a rolled-back t
 - Rollback verification confirmed zero QA intents, restored the historical order to completed/unpaid, and returned every reconciliation counter to zero.
 
 Privilege inspection confirmed `whatsapp_record_order_payment_result` and `whatsapp_record_order_cash_collection` are executable by `service_role`, not by `anon` or `authenticated`. This is an internal RPC contract test only: it does not simulate a signed provider webhook or prove live AzamPay connectivity. No AzamPay webhook Edge Function is currently deployed in the project's Edge Function inventory; provider onboarding/credentials and a verified callback endpoint remain launch blockers.
+
+
+### COD cash collection + delivery lifecycle controlled acceptance — 14 December 2026
+
+A combined rollback-only acceptance transaction used a synthetic active manager operator and courier profile against the controlled test order:
+- COD: exact order amount was accepted only after manager context resolved to an active owner; the order changed to paid and a verified cash-on-delivery intent/event was recorded.
+- COD replay: a second collection attempt against the already-paid COD order returned duplicate=true; exactly one cash_collected payment event existed.
+- Courier: registration → assignment fixture → courier acceptance → picked_up → in_transit → delivered passed.
+- Pickup replay with the original request_id returned duplicate=true; no extra fulfillment event was created.
+- Final delivery status was delivered and delivered_at was populated; expected four fulfillment events were present (acceptance plus three status transitions).
+
+The entire test transaction was rolled back. Follow-up checks confirmed no QA manager operator, courier profile, fulfillment, or COD payment intent remained. The historical order was restored to completed/unpaid. This validates the database RPC workflows under controlled transaction conditions; it does not prove a live WhatsApp manager/courier conversation, real cash handover, courier location tracking, or external delivery partner integration.
+
+### Security and performance audit — 14 December 2026
+
+Fresh Supabase advisor review:
+- Health advisor: no findings.
+- Security advisor: 56 INFO notices for RLS-enabled private tables without policies. These are private-schema tables; direct checks confirmed anon and authenticated have no USAGE on schema `private` and no SELECT on sensitive payment/operator tables.
+- One WARN: `seller_update_order_status(uuid,text)` is SECURITY DEFINER and executable by authenticated. Source review confirmed it requires `auth.uid()`, restricts updates to the owning shop, locks the order row, validates allowed transitions, and blocks completion unless payment_status is paid. It remains exposed intentionally for the authenticated seller workflow; monitor and retain this authorization logic.
+- One WARN: Supabase Auth leaked-password protection is disabled. This is an Auth project setting and was not changed by this database audit; it must be enabled in Auth settings before launch.
+- Performance advisor: 61 INFO unused-index notices. No indexes were dropped: current test data is too small to infer production workload, and several indexes support expected future query patterns.
+- No load/stress test was run. Production capacity and p95 latency remain unverified; run a staged load test after live integrations and representative data are available.
+
+### Financial modules scope checkpoint
+
+Schema inventory found no expense, payroll, tax-accounting, or general journal tables in the current project. The only refund table is `private.order_payment_refunds`; there is no confirmed end-to-end partial-refund provider flow. These modules are therefore NOT marked complete. Before adding production accounting behavior, define the chart of accounts, expense approval roles, employee/payroll fields and statutory deduction rules, tax jurisdiction/rates/effective dates, and refund authorization/provider settlement contract. Do not invent tax rates, payroll deductions, or mark a refund paid without provider confirmation.
