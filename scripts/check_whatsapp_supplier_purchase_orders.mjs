@@ -15,5 +15,6 @@ assert.match(webhook,/SUPPLIER\\s\+ONGEZA/);
 assert.match(webhook,/PO\\s\+ANZA/);
 assert.match(webhook,/whatsapp_create_purchase_order_by_name/);
 assert.match(webhook,/whatsapp_purchase_order_snapshot/);
-assert.match(webhook,/Hii bado si oda iliyotumwa kwa supplier na haijabadilisha stock/);
+assert.match(webhook,/IDHINI INASUBIRI/);
+assert.match(webhook,/PO IDHINI/);
 console.log("KhanWHSP supplier and purchase-order checks passed.");
