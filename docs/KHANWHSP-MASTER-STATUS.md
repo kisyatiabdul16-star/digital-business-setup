@@ -238,3 +238,10 @@ Do not label KhanWHSP production-ready until a real merchant WABA is connected a
 - No admin was seeded or activated. Owner identity binding must use a verified authenticated user and a verified WhatsApp sender identity; do not authorize by client-supplied phone number, user metadata, or an unverified message.
 - This is the database security foundation only. The Super Admin dashboard/API, WhatsApp admin command router, step-up confirmation flow, and end-to-end authorization tests are not yet implemented. No claim of WhatsApp admin operation or production readiness is made.
 - Supabase security advisor reports the expected informational `rls_enabled_no_policy` finding for private tables; the new tables intentionally have no client-facing policies or grants. Continue to keep them server-only.
+## 2026-12-14 platform-admin endpoint deployed
+
+- Deployed Supabase Edge Function `platform-admin` v1 (ACTIVE). The function performs server-side Supabase Auth token verification, checks the private platform-admin allowlist and active approval state, and records successful/denied dashboard status checks in the append-only admin audit table.
+- Function is deployed with gateway JWT verification disabled only because it performs its own explicit bearer-token verification using `auth.getUser(token)`; unauthenticated requests are rejected in the handler.
+- Added least-privilege grants: service_role SELECT on `private.platform_admins` and INSERT on `private.platform_admin_audit`; anon/authenticated retain no table grants.
+- The only exposed action is read-only `status`; no write/financial/account-management capabilities are enabled. No platform admin identity exists yet, so all normal users remain denied.
+- Source is tracked at `supabase/functions/platform-admin/index.ts`. Live integration tests with an authenticated approved admin account remain pending because no admin identity has been verified/provisioned.
