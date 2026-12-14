@@ -19,5 +19,5 @@ assert.match(docs,/does not score promised-date reliability/i);
 assert.match(docs,/does not infer product quality/i);
 assert.ok(webhook.includes("if (/^SUPPLIER\\s+RIPOTI$/i.test(message))"));
 assert.match(webhook,/whatsapp_supplier_performance_snapshot/);
-assert.ok(webhook.includes("if (/^SUPPLIER\\s+RIPOTI$/i.test(message))"));
+assert.match(webhook,/SUPPLIER RIPOTI — pima historia ya manunuzi/);
 console.log("KhanWHSP supplier performance snapshot checks passed.");
