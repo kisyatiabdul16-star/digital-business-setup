@@ -1343,6 +1343,89 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "Hii bado si oda iliyotumwa kwa supplier na haijabadilisha stock."].join("\n");
   }
 
+  const approvalRequestMatch=message.match(/^PO\s+IDHINI\s+([A-Z0-9-]{3,40})\s*\|\s*(.{3,500})$/i);
+  if(approvalRequestMatch) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kuomba idhini ya manunuzi kunaruhusiwa kwa mmiliki au meneja pekee.";
+    const result=await admin.rpc("whatsapp_request_purchase_approval",{
+      p_shop_id:operator.shop_id,p_order_reference:approvalRequestMatch[1].toUpperCase(),
+      p_sender_hash:senderHash,p_note:approvalRequestMatch[2].trim(),
+    });
+    if(result.error) {
+      const detail=result.error.message||"";
+      if(detail.includes("Only draft")) return "PO hii haiwezi kuombewa idhini kwa sababu tayari imetumwa au haipo draft.";
+      return "Ombi la idhini halikuhifadhiwa. Hakiki PO na hali yake.";
+    }
+    return "OMBI LA IDHINI YA MANUNUZI ✓\nPO: "+result.data.reference+"\nThamani: "+Number(result.data.amount).toLocaleString("en-US")+" "+result.data.currency+
+      "\nHali: "+result.data.status.toUpperCase()+"\nSubiri idhini kabla ya kutumia PO TUMA.";
+  }
+
+  const approvalDecisionMatch=message.match(/^PO\s+KUBALI\s+([A-Z0-9-]{3,40})\s*\|\s*(.{3,500})$/i);
+  if(approvalDecisionMatch) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Idhini ya manunuzi inapatikana kwa mmiliki au meneja pekee.";
+    const result=await admin.rpc("whatsapp_approve_purchase_order",{
+      p_shop_id:operator.shop_id,p_order_reference:approvalDecisionMatch[1].toUpperCase(),
+      p_sender_hash:senderHash,p_note:approvalDecisionMatch[2].trim(),
+    });
+    if(result.error) {
+      const detail=result.error.message||"";
+      if(detail.includes("manager approval limit")) return "Thamani ya PO imezidi kiwango cha meneja. Mmiliki ndiye anayepaswa kuidhinisha.";
+      if(detail.includes("Requester cannot approve")) return "Huwezi kuidhinisha ombi lako mwenyewe. Meneja mwingine au mmiliki ahakiki.";
+      if(detail.includes("Owner-requested")) return "Ombi lililotolewa na mmiliki lazima liidhinishwe na mmiliki.";
+      return "Idhini haikukamilika. Hakiki ombi na ruhusa zako.";
+    }
+    return "PURCHASE ORDER IMEIDHINISHWA ✓\nRejea: "+result.data.reference+"\nThamani: "+Number(result.data.amount).toLocaleString("en-US")+" "+result.data.currency+
+      "\nAliyeidhinisha: "+String(operator.operator_role).toUpperCase()+"\nSasa PO inaweza kutumwa kwa supplier kwa PO TUMA "+result.data.reference+".";
+  }
+
+  const approvalRejectMatch=message.match(/^PO\s+KATAA\s+([A-Z0-9-]{3,40})\s*\|\s*(.{3,500})$/i);
+  if(approvalRejectMatch) {
+    if (String(operator.operator_role || "").toLowerCase()!=="owner") return "Kukataa manunuzi kunaruhusiwa kwa mmiliki pekee.";
+    const result=await admin.rpc("whatsapp_reject_purchase_order",{
+      p_shop_id:operator.shop_id,p_order_reference:approvalRejectMatch[1].toUpperCase(),
+      p_sender_hash:senderHash,p_note:approvalRejectMatch[2].trim(),
+    });
+    if(result.error) return "PO haikukataliwa. Hakiki kuwa ombi linasubiri idhini na sababu imeandikwa.";
+    return "OMBI LA MANUNUZI LIMEKATALIWA ✓\nPO: "+result.data.reference+"\nSababu: "+approvalRejectMatch[2].trim()+"\nPO haitatumwa kwa supplier.";
+  }
+
+  if (/^MANUNUZI\s+IDHINI$/i.test(message)) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Orodha ya idhini inapatikana kwa mmiliki au meneja pekee.";
+    const result=await admin.rpc("whatsapp_purchase_approval_snapshot",{p_shop_id:operator.shop_id});
+    if(result.error) throw new Error("purchase_approval_snapshot_failed");
+    const rows=Array.isArray(result.data?.pending)?result.data.pending:[];
+    if(!rows.length) return "HAKUNA OMBI LA IDHINI LINALOSUBIRI.\nTumia MANUNUZI SERA kuona viwango vya idhini.";
+    return ["MAOMBI YA IDHINI YA MANUNUZI",
+      ...rows.slice(0,12).map((r:any)=>r.reference+" · "+r.supplier+"\n"+Number(r.amount).toLocaleString("en-US")+" "+r.currency+
+        " · aliomba: "+String(r.requester_role||"").toUpperCase()+"\nTarehe: "+(r.requested_at||"haijulikani")),
+      "Idhinisha: PO KUBALI PO-REF | sababu\nKataa (mmiliki): PO KATAA PO-REF | sababu"
+    ].join("\n\n");
+  }
+
+  if (/^MANUNUZI\s+SERA$/i.test(message)) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Sera za manunuzi zinapatikana kwa mmiliki au meneja pekee.";
+    const result=await admin.rpc("whatsapp_purchase_approval_snapshot",{p_shop_id:operator.shop_id});
+    if(result.error) throw new Error("purchase_approval_policy_snapshot_failed");
+    const rows=Array.isArray(result.data?.policies)?result.data.policies:[];
+    return ["SERA ZA IDHINI YA MANUNUZI",
+      "Kiwango cha meneja kikiwa hakijawekwa ni 0; mmiliki ndiye huidhinisha.",
+      ...(rows.length?rows.map((r:any)=>r.currency+": meneja anaweza kuidhinisha hadi "+Number(r.manager_approval_limit).toLocaleString("en-US")+" "+r.currency):["Hakuna sera maalum iliyowekwa."]),
+      "Mmiliki hubadilisha: MANUNUZI KIWANGO | TZS | kiasi"
+    ].join("\n");
+  }
+
+  const policyMatch=message.match(/^MANUNUZI\s+KIWANGO\s*\|\s*([A-Z]{3})\s*\|\s*([0-9]{1,14}(?:\.[0-9]{1,2})?)$/i);
+  if(policyMatch) {
+    if (String(operator.operator_role || "").toLowerCase()!=="owner") return "Kubadilisha kiwango cha idhini kunaruhusiwa kwa mmiliki pekee.";
+    const result=await admin.rpc("whatsapp_set_purchase_approval_policy",{
+      p_shop_id:operator.shop_id,p_currency:policyMatch[1].toUpperCase(),
+      p_manager_approval_limit:Number(policyMatch[2]),p_sender_hash:senderHash,
+    });
+    if(result.error) return "Sera haikuhifadhiwa. Hakiki currency na kiasi.";
+    return "SERA YA MANUNUZI IMEHIFADHIWA ✓\nCurrency: "+result.data.currency+
+      "\nMeneja anaweza kuidhinisha hadi "+Number(result.data.manager_approval_limit).toLocaleString("en-US")+" "+result.data.currency+
+      "\nZaidi ya hapo: mmiliki lazima aidhinishe.";
+  }
+
   if (/^PO\s+TUMA\s+([A-Z0-9-]{3,40})$/i.test(message)) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kutuma purchase order kunaruhusiwa kwa mmiliki au meneja pekee.";
     const ref=message.match(/^PO\s+TUMA\s+([A-Z0-9-]{3,40})$/i)![1];
@@ -1572,6 +1655,12 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "PO ANZA supplier | bidhaa | kiasi | gharama ya kipande — tengeneza draft",
       "MANUNUZI — angalia purchase orders",
       "PO TUMA rejea — thibitisha kuwa umetuma oda kwa supplier",
+      "PO IDHINI rejea | maelezo — omba idhini ya manunuzi kabla ya kutuma",
+      "MANUNUZI IDHINI — orodha ya maombi yanayosubiri",
+      "PO KUBALI rejea | sababu — idhinisha (kwa kiwango cha meneja au mmiliki)",
+      "PO KATAA rejea | sababu — kataa ombi (mmiliki)",
+      "MANUNUZI SERA — angalia viwango vya idhini",
+      "MANUNUZI KIWANGO | TZS | kiasi — weka kikomo cha idhini ya meneja (mmiliki)",
       "PO AHIDI rejea | YYYY-MM-DD — hifadhi tarehe ya ahadi ya supplier",
       "PO POKEA KAGUZI rejea | bidhaa | zilizofika | zilizoharibika | location | maelezo — kagua mzigo",
       "LOCATIONS — angalia maeneo ya stock",
