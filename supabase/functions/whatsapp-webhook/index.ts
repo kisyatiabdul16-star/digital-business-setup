@@ -1221,6 +1221,32 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     return "SUPPLIER AMEHIFADHIWA ✓\nJina: "+created.data.supplier_name+"\nSasa unaweza kuandaa draft ya manunuzi: PO ANZA supplier | bidhaa | kiasi | gharama ya kipande.";
   }
 
+  if (/^SUPPLIER\\s+RIPOTI$/i.test(message)) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) {
+      return "Ripoti ya utendaji wa suppliers inapatikana kwa mmiliki au meneja pekee.";
+    }
+    const result = await admin.rpc("whatsapp_supplier_performance_snapshot", {
+      p_shop_id: operator.shop_id,
+    });
+    if (result.error) throw new Error("supplier_performance_snapshot_failed");
+    const rows = Array.isArray(result.data?.suppliers) ? result.data.suppliers : [];
+    if (!rows.length) {
+      return "RIPOTI YA SUPPLIERS\\nBado hakuna supplier au historia ya manunuzi ya kutosha. Sajili supplier kwa SUPPLIER ONGEZA jina | simu | maelezo.";
+    }
+    const formatDays = (value: unknown) => value == null ? "haijapatikana" : Number(value).toFixed(1) + " siku";
+    return ["RIPOTI YA UTENDAJI WA SUPPLIERS",
+      ...rows.slice(0, 10).map((row: any, index: number) =>
+        (index + 1) + ". " + row.supplier +
+        "\\nPO: " + row.purchase_orders + " · zilizokamilika: " + row.completed_orders + " · wazi: " + row.open_orders +
+        "\\nBidhaa: " + row.received_units + "/" + row.ordered_units + " · fill rate: " + (row.fill_rate_percent == null ? "haijulikani" : row.fill_rate_percent + "%") +
+        "\\nMuda hadi kupokea kwanza: " + formatDays(row.average_first_receipt_days) +
+        "\\nMuda hadi kupokea zote: " + formatDays(row.average_completion_days) +
+        (row.outstanding_units > 0 ? "\\nZinazosubiri: " + row.outstanding_units + " vipande" : "")
+      ),
+      "Kumbuka: takwimu hizi zinategemea tarehe za PO na upokeaji. Hazipimi ubora wa bidhaa au kuchelewa dhidi ya tarehe ya ahadi."
+    ].join("\\n\\n");
+  }
+
   if (/^SUPPLIERS$/i.test(message)) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Orodha ya suppliers inapatikana kwa mmiliki au meneja pekee.";
     const snapshot=await admin.rpc("whatsapp_purchase_order_snapshot",{p_shop_id:operator.shop_id});
@@ -1310,6 +1336,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "REORDER — makadirio ya stock ya kuagiza tena",
       "SUPPLIER ONGEZA jina | simu | maelezo — sajili supplier",
       "SUPPLIERS — orodha ya suppliers",
+      "SUPPLIER RIPOTI — pima historia ya manunuzi, muda wa kupokea na kiwango cha kupokea",
       "PO ANZA supplier | bidhaa | kiasi | gharama ya kipande — tengeneza draft",
       "MANUNUZI — angalia purchase orders",
       "PO TUMA rejea — thibitisha kuwa umetuma oda kwa supplier",
