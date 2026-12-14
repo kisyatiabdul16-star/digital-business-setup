@@ -1,0 +1,14 @@
+create index if not exists finance_expenses_actor_user_idx on private.finance_expenses(actor_user_id);
+create index if not exists finance_expenses_category_idx on private.finance_expenses(category_id);
+create index if not exists finance_expenses_journal_entry_idx on private.finance_expenses(journal_entry_id);
+create index if not exists finance_journal_entries_actor_user_idx on private.finance_journal_entries(actor_user_id);
+create index if not exists finance_journal_lines_account_idx on private.finance_journal_lines(account_id);
+create index if not exists finance_journal_lines_shop_idx on private.finance_journal_lines(shop_id);
+create index if not exists finance_payroll_items_employee_idx on private.finance_payroll_items(employee_id);
+create index if not exists finance_payroll_items_shop_idx on private.finance_payroll_items(shop_id);
+create index if not exists finance_payroll_runs_actor_user_idx on private.finance_payroll_runs(actor_user_id);
+create index if not exists finance_refund_requests_approved_by_idx on private.finance_refund_requests(approved_by);
+create index if not exists finance_refund_requests_payment_intent_idx on private.finance_refund_requests(payment_intent_id);
+create index if not exists finance_refund_requests_requested_by_idx on private.finance_refund_requests(requested_by);
+create index if not exists finance_tax_profiles_reviewed_by_idx on private.finance_tax_profiles(reviewed_by);
+create index if not exists finance_tax_profiles_shop_idx on private.finance_tax_profiles(shop_id);
