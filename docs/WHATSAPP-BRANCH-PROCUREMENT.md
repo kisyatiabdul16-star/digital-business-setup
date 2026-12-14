@@ -36,3 +36,14 @@ Owners and managers can see all branches. Staff can only create and inspect requ
 Owners and managers can send `OMBI UGAVI` to inspect a read-only recommendation for moving existing stock from locations with a surplus to locations with an approved, submitted demand. The calculation uses available stock (on-hand less reserved and blocked units), groups by product across active locations, and allocates source surplus to destination shortages without recommending more units than either side can supply or receive.
 
 The response also reports the remaining purchase gap after possible internal transfers. This is a planning recommendation only: it does not create a stock transfer, reserve inventory, change balances, or create a supplier purchase order. Staff cannot access the cross-branch view. Any actual movement must use the existing inventory transfer lifecycle and its dispatch/receipt controls.
+
+
+## Inter-branch stock transfer lifecycle
+
+The stock balancing recommendation is read-only. An owner or manager can create a controlled transfer request with:
+
+`UGAVI ANZA source location | destination location | product | quantity | note`
+
+The request returns a `TR-...` reference. After checking it, an owner or manager dispatches it with `UGAVI TUMA TR-...`. Dispatch re-locks and rechecks source available stock, deducts source on-hand units, and writes an append-only `transfer_out` inventory movement. The destination confirms receipt with `UGAVI POKEA TR-... | note`; staff can receive only when assigned to that destination location. Receipt adds destination on-hand units and an append-only `transfer_in` movement.
+
+Transfer state is requested → dispatched → received. Request creation is idempotent by request ID; dispatch and receipt are state-guarded and duplicate-safe. The event log is append-only. This workflow moves stock only after dispatch/receipt actions; a recommendation never changes inventory by itself. It does not yet handle partial receipt, damage/loss, courier tracking, or automatic transport assignment.
