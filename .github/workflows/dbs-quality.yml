@@ -80,6 +80,8 @@ jobs:
         run: node scripts/check_whatsapp_supplier_purchase_orders.mjs
       - name: Check WhatsApp purchase order goods receiving
         run: node scripts/check_whatsapp_purchase_order_receiving.mjs
+      - name: Check WhatsApp supplier performance intelligence
+        run: node scripts/check_whatsapp_supplier_performance.mjs
       - name: Check WhatsApp webhook claim leases
         run: node scripts/check_whatsapp_webhook_claim_leases.mjs
       - name: Check WhatsApp webhook recovery snapshot
