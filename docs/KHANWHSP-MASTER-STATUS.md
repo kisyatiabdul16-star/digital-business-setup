@@ -110,3 +110,4 @@ Do not label KhanWHSP production-ready until a real merchant WABA is connected a
 - Added migration `20261214162000_whatsapp_fk_performance_indexes.sql` to the repository and applied it to the active Supabase project.
 - Verified all nine expected indexes exist with the intended single-column or composite key definitions.
 - Re-ran the performance advisor: the `unindexed_foreign_keys` finding is cleared. Remaining findings are informational unused-index notices; many are expected before live production traffic exists. Do not drop indexes based solely on pre-launch usage counters.
+- Migration version `20261214061933` is recorded in the live database. GitHub DBS Quality Checks run #639 passed for migration commit `e874fe40c606e6b473271adbdae6aa35834b94b0`.
