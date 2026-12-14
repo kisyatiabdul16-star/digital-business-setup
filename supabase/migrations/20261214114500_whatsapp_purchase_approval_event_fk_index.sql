@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS whatsapp_purchase_approval_events_purchase_order_fk_idx ON private.whatsapp_purchase_approval_events(purchase_order_id);
