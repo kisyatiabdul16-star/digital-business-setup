@@ -29,7 +29,7 @@ The Supabase organization is currently on the Free plan. Supabase's default SMTP
 
 ### 2. Enable Auth CAPTCHA and wire its public site key into the frontend
 
-1. Create a Cloudflare Turnstile widget for `kisyatiabd16-star.github.io` (or the final custom domain).
+1. Create a Cloudflare Turnstile widget for `kisyatiabdul16-star.github.io` (or the final custom domain).
 2. Save its secret key in [Supabase Auth Bot and Abuse Protection](https://supabase.com/dashboard/project/mrtfagryspzupulbutra/auth/protection).
 3. Provide the public site key so the frontend can render the widget and send its token to Supabase on sign-up, sign-in and password-recovery requests.
 4. Verify that requests without a valid CAPTCHA token are rejected.
