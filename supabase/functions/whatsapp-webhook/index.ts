@@ -526,8 +526,16 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
       p_shop_id: connection.shop_id, p_sender_hash: senderHash, p_enabled: false,
     });
     if (preference.error) throw new Error("customer_notification_opt_out_failed");
+
+    // A general STOP is a global opt-out for this shop: disable both service
+    // notifications and marketing consent. Rejoining marketing stays explicit.
+    const marketing = await admin.rpc("whatsapp_set_marketing_consent", {
+      p_shop_id: connection.shop_id, p_sender_hash: senderHash, p_enabled: false,
+    });
+    if (marketing.error) throw new Error("marketing_consent_opt_out_failed");
+
     await sendShopText(phoneNumberId, connection.token, String(message.from),
-      "Sawa. Umezima taarifa za mabadiliko ya oda za duka hili. Bado unaweza kuagiza na kufuatilia oda zako. Tuma ANZA ukiamua kuzipokea tena.");
+      "Sawa. Umezima taarifa za oda na matangazo ya duka hili. Bado unaweza kuagiza na kufuatilia oda zako. Tuma ANZA kwa taarifa za oda, au ANZA MATANGAZO ukiamua kujiunga tena na matangazo.");
     return;
   }
 
