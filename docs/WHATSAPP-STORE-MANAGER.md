@@ -389,7 +389,7 @@ Customers can manage their per-shop preference inside the shop's WhatsApp chat:
 
 The preference is scoped to the exact shop and the HMAC-hashed WhatsApp sender identity; raw phone numbers are not stored in this preference table. New customers are opted out by default. Opting out does not block customer-initiated orders, catalogue browsing, or replies to messages they initiate. The command confirmation is an immediate reply to the inbound message.
 
-This is preference capture only. The notification outbox is not yet connected to a sender/worker. Even after opt-in, no proactive message may be sent until the service-window or approved-template rules, customer consent record, WABA connection and Meta setup are checked at send time.
+This preference is consumed by the private notification delivery worker. Even after opt-in, the worker sends only when the active WABA, exact approved template and server-side configuration are valid; it suppresses customers without opt-in. The worker is deployed but not scheduled, and live sending remains blocked until Meta onboarding and template approval are complete.
 
 
 ## Notification delivery engine (approved-template only)
@@ -403,3 +403,18 @@ A private delivery worker is available at `supabase/functions/whatsapp-notificat
 - Completion is fenced by the claim token so a stale worker cannot overwrite a newer claim. A send-start marker prevents automatic re-claim after an ambiguous Meta/network outcome, avoiding blind duplicate sends; ambiguous cases require manual review. Only a definitive HTTP 429 is automatically retried after clearing the send marker.
 
 The worker deliberately does not send free-form messages outside the customer-service window. It is not scheduled and remains unavailable until the server secrets `WHATSAPP_NOTIFICATION_WORKER_SECRET` and `WHATSAPP_SENDER_HASH_SECRET` are configured, the Supabase service credential is present, a WABA is active, and an approved two-placeholder template is configured. Do not set the approval timestamp until Meta confirms the exact template is APPROVED. No live delivery is claimed before those prerequisites are met.
+
+
+## Notification delivery monitoring and manual recovery
+
+Operators can inspect the private outbox through the service-role-only, read-only RPC:
+
+```sql
+select public.whatsapp_notification_delivery_snapshot(null);
+```
+
+Pass a shop UUID to scope the snapshot to one shop. It reports queued/in-flight/stale claims, ambiguous send outcomes requiring manual review, retries due, sent/failed/suppressed totals, active connections with an approved order-update template, the top recent error codes, and up to 25 recent event references. It intentionally excludes customer/courier phone numbers, sender hashes and access tokens.
+
+This endpoint never changes event state and never retries a message. A row with `send_started_at` set but no `sent_at` is an ambiguous outcome: check the WhatsApp Manager message logs and provider evidence before deciding what happened. Do not clear the marker or resend automatically; Meta may already have accepted the original message. Stale claims with no send-start marker are distinguishable and may be safely reclaimed by the existing fenced worker when its prerequisites are satisfied.
+
+The snapshot is operational-only; it is not yet exposed in the browser manager. A zero count means no matching events exist in the current database; it does not prove a live WhatsApp delivery test. Never call this service-role RPC directly from browser code or expose the service-role key.
