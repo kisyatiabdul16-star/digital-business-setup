@@ -117,7 +117,7 @@ BEGIN
     ON CONFLICT(location_id,product_id) DO NOTHING;
 
   UPDATE private.inventory_balances
-    SET on_hand=on_hand+v_good,blocked=blocked+p_quantity_damaged,updated_at=now()
+    SET on_hand=on_hand+p_quantity_received,blocked=blocked+p_quantity_damaged,updated_at=now()
     WHERE shop_id=p_shop_id AND location_id=v_location_id AND product_id=v_item.product_id
     RETURNING on_hand INTO v_on_hand;
   IF NOT FOUND THEN RAISE EXCEPTION 'Inventory balance could not be updated'; END IF;
@@ -137,7 +137,7 @@ BEGIN
     delta_on_hand,delta_blocked,reference_type,reference_id,request_id,actor_user_id,note
   ) VALUES(
     p_shop_id,v_location_id,v_item.product_id,'receive_inspected',p_quantity_received,
-    v_good,p_quantity_damaged,'purchase_order',v_po.id,p_request_id,p_actor_user_id,
+    p_quantity_received,p_quantity_damaged,'purchase_order',v_po.id,p_request_id,p_actor_user_id,
     'Inspected receipt against PO '||v_po.order_reference||'; receipt '||v_receipt_id::text||
     '; good='||v_good::text||'; damaged='||p_quantity_damaged::text
   );
