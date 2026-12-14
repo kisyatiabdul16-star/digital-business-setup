@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const migration = await readFile(new URL("../supabase/migrations/20261214050000_whatsapp_notification_delivery_snapshot.sql", import.meta.url), "utf8");
+assert.match(migration,/CREATE OR REPLACE FUNCTION public\.whatsapp_notification_delivery_snapshot\(p_shop_id uuid DEFAULT NULL\)/);
+assert.match(migration,/SECURITY DEFINER\s+SET search_path = ''/);
+assert.match(migration,/REVOKE ALL ON FUNCTION public\.whatsapp_notification_delivery_snapshot\(uuid\) FROM PUBLIC, anon, authenticated/);
+assert.match(migration,/GRANT EXECUTE ON FUNCTION public\.whatsapp_notification_delivery_snapshot\(uuid\) TO service_role/);
+assert.match(migration,/ambiguous_send_review/);
+assert.match(migration,/send_started_at IS NOT NULL AND q\.sent_at IS NULL/);
+assert.match(migration,/stale_claims/);
+assert.match(migration,/failure_codes/);
+assert.match(migration,/recent_events/);
+assert.match(migration,/LIMIT 25/);
+assert.match(migration,/LIMIT 10/);
+assert.doesNotMatch(migration,/UPDATE private\.whatsapp_customer_notification_outbox/i);
+assert.doesNotMatch(migration,/customer_phone|sender_hash|access_token/i);
+console.log("KhanWHSP notification monitoring snapshot checks passed.");
