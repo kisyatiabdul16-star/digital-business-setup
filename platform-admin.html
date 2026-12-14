@@ -41,7 +41,7 @@ a{color:var(--green);font-weight:700;text-decoration:none}main{max-width:1000px;
 </div>
 <h2 style="margin-top:24px">Hali ya uwezo</h2>
 <p id="capabilities" class="muted">Inapakia uwezo ulioruhusiwa...</p>
-<h2 style="margin-top:24px">Muhtasari wa jukwaa</h2><p class="muted">Takwimu hizi ni hesabu za jumla kutoka database. Oda za siku 30 zilizopita hutumia tarehe ya kuundwa; oda zilizolipwa ni zile zenye payment_status = paid.</p><div class="metric-grid"><div class="metric"><strong id="mShops">—</strong><span>Biashara zote</span></div><div class="metric"><strong id="mActiveShops">—</strong><span>Biashara active</span></div><div class="metric"><strong id="mProducts">—</strong><span>Bidhaa zote</span></div><div class="metric"><strong id="mOrders">—</strong><span>Oda zote</span></div><div class="metric"><strong id="mRecentOrders">—</strong><span>Oda siku 30</span></div><div class="metric"><strong id="mPaidOrders">—</strong><span>Oda zilizowekwa paid</span></div><div class="metric"><strong id="mPaymentIntents">—</strong><span>Payment intents</span></div></div><p id="metricsUpdated" class="muted"></p><h2 style="margin-top:24px">Historia ya ukaguzi</h2><p class="muted">Matukio 25 ya hivi karibuni. Vitambulisho binafsi na metadata za ndani hazionyeshwi.</p><div id="auditEvents" class="status" aria-live="polite">Inapakia historia ya ukaguzi...</div><div class="status">Console hii ni ya kusoma tu. Hakuna vitendo vya kubadilisha biashara, malipo, watumiaji au ruhusa vilivyoamilishwa hapa.</div>
+<h2 style="margin-top:24px">Muhtasari wa jukwaa</h2><p class="muted">Takwimu hizi ni hesabu za jumla kutoka database. Oda za siku 30 zilizopita hutumia tarehe ya kuundwa; oda zilizolipwa ni zile zenye payment_status = paid.</p><div class="metric-grid"><div class="metric"><strong id="mShops">—</strong><span>Biashara zote</span></div><div class="metric"><strong id="mActiveShops">—</strong><span>Biashara active</span></div><div class="metric"><strong id="mProducts">—</strong><span>Bidhaa zote</span></div><div class="metric"><strong id="mOrders">—</strong><span>Oda zote</span></div><div class="metric"><strong id="mRecentOrders">—</strong><span>Oda siku 30</span></div><div class="metric"><strong id="mPaidOrders">—</strong><span>Oda zilizowekwa paid</span></div><div class="metric"><strong id="mPaymentIntents">—</strong><span>Payment intents</span></div></div><p id="metricsUpdated" class="muted"></p><h2 style="margin-top:24px">Historia ya ukaguzi</h2><p class="muted">Matukio 25 ya hivi karibuni. Vitambulisho binafsi na metadata za ndani hazionyeshwi.</p><div id="auditEvents" class="status" aria-live="polite">Inapakia historia ya ukaguzi...</div><h2 style="margin-top:24px">Afya ya mfumo</h2><p class="muted">Hali ya kiutendaji inasomwa kutoka snapshot ya database. Hakuna oda, stock, malipo au webhook inayobadilishwa na ukaguzi huu.</p><div id="healthSummary" class="status" aria-live="polite">Inapakia ukaguzi wa afya...</div><div class="status">Console hii ni ya kusoma tu. Hakuna vitendo vya kubadilisha biashara, malipo, watumiaji au ruhusa vilivyoamilishwa hapa.</div>
 </section>
 <section id="deniedPanel" class="panel" style="margin-top:16px" hidden>
 <h2>Ufikiaji haujaidhinishwa</h2>
@@ -126,7 +126,39 @@ async function checkAccess(){
   }catch(auditError){
    auditBox.textContent="Historia ya ukaguzi haipatikani kwa sasa. Muhtasari wa jumla umeendelea kupatikana.";
   }
-  status("Uthibitisho wa seva umefanikiwa. Muhtasari na historia ya ukaguzi vimekaguliwa; console iko kwenye hali ya kusoma tu.");
+  const healthBox=$("healthSummary");
+  healthBox.textContent="Inapakia ukaguzi wa afya...";
+  try{
+   const {data:healthData,error:healthError}=await db.functions.invoke("platform-admin",{body:{action:"health"}});
+   if(healthError)throw healthError;
+   if(!healthData||healthData.authorized!==true||!healthData.health)throw new Error("Health snapshot haijathibitishwa.");
+   const h=healthData.health;
+   const grid=document.createElement("div");grid.className="metric-grid";
+   const addMetric=(label,value,detail="")=>{
+    const card=document.createElement("div");card.className="metric";
+    const strong=document.createElement("strong");strong.textContent=String(value);
+    const caption=document.createElement("span");caption.textContent=label+(detail?" · "+detail:"");
+    card.append(strong,caption);grid.append(card);
+   };
+   addMetric("Webhook zilizofeli",h.webhooks.failed);
+   addMetric("Webhook zilizokwama",h.webhooks.stale);
+   addMetric("WhatsApp connections hai",h.whatsapp.activeConnections,h.whatsapp.liveReady?"tayari kwa masharti":"haijaunganishwa kikamilifu");
+   addMetric("Notifications zilizofeli",h.notifications.failed);
+   addMetric("Notifications zinahitaji ukaguzi",h.notifications.manualReview);
+   addMetric("Madai ya worker yaliyokwama",h.notifications.staleClaims);
+   addMetric("Inventory balance rows",h.inventory.balanceRows);
+   addMetric("Inventory movements",h.inventory.movementRows);
+   addMetric("Scheduler",h.scheduler.ready?"Tayari":"Haijawa tayari",h.scheduler.notificationScheduleActive?"ratiba imewashwa":"ratiba haijawashwa");
+   addMetric("pg_net",h.scheduler.pgNetEnabled?"Imewashwa":"Haijawashwa");
+   addMetric("Worker secret",h.scheduler.workerSecretConfigured?"Imewekwa":"Haijawekwa");
+   addMetric("Project URL",h.scheduler.projectUrlConfigured?"Imewekwa":"Haijawekwa");
+   const generated=document.createElement("p");generated.className="audit-meta";
+   generated.textContent="Snapshot: "+(h.generatedAt?new Date(h.generatedAt).toLocaleString("sw-TZ"):"muda haujulikani");
+   healthBox.replaceChildren(grid,generated);
+  }catch(healthError){
+   healthBox.textContent="Hali ya mfumo haipatikani kwa sasa. Ukaguzi huu haujabadilisha data.";
+  }
+  status("Uthibitisho wa seva umefanikiwa. Muhtasari, audit na afya ya mfumo vimepakiwa kwa ruhusa; console iko kwenye hali ya kusoma tu.");
  }catch(error){status("Hitilafu ya uthibitishaji: "+(error.message||"Jaribu tena baadaye."));}
  finally{checking=false;$("refresh").disabled=false;}
 }
