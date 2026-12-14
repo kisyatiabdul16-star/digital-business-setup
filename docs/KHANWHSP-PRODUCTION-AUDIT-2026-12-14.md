@@ -60,3 +60,16 @@ The connected project and database were queried again after the initial report:
 The core implementation and privilege boundaries are stronger than the live-integration status alone suggests. Build completeness for database, order, inventory, and delivery components can therefore be scored highly based on code and rollback-test evidence. However, live verification is still unproven because the project has no connected WABA, no real payment or notification events, and no full customer-to-merchant WhatsApp acceptance run. Do not equate empty runtime tables with broken code; they show that production-like external traffic has not yet exercised these paths.
 
 No production data was changed during this follow-up audit.
+
+
+## Corrective fix — WhatsApp catalogue sync origin
+
+A source audit found that the deployed `whatsapp-catalog-sync` Edge Function had an incorrect GitHub Pages origin string (`kisyatiabd16-star.github.io`), which did not match the actual application origin (`kisyatiabdul16-star.github.io`). This would reject legitimate browser requests through its origin/CORS guard.
+
+- Corrected the allowed origin to `https://kisyatiabdul16-star.github.io`.
+- Deployed `whatsapp-catalog-sync` version 3 successfully.
+- Updated the tracked source at `supabase/functions/whatsapp-catalog-sync/index.ts` on `main` (commit `9675d5ae2d5a0f2ba44db4fa479438867030adb0`).
+- Retrieved the deployed function again and verified version 3 is ACTIVE and the corrected origin constant is present.
+- This is a static/deployment verification only; a real browser-to-Meta catalogue sync still cannot be proven without a connected WABA and catalogue.
+
+No customer, order, payment, or inventory records were changed by this fix.
