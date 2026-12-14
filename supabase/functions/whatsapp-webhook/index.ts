@@ -501,6 +501,26 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
     return;
   }
 
+  if (/^(ANZA MATANGAZO|JIUNGE MATANGAZO|OFa MATANGAZO)$/i.test(incomingText)) {
+    const result = await admin.rpc("whatsapp_set_marketing_consent", {
+      p_shop_id: connection.shop_id, p_sender_hash: senderHash, p_enabled: true,
+    });
+    if (result.error) throw new Error("marketing_consent_opt_in_failed");
+    await sendShopText(phoneNumberId, connection.token, String(message.from),
+      "Umejiunga kupokea matangazo ya " + String(connection.shop_name) + ". Unaweza kujiondoa muda wowote kwa kutuma ACHA MATANGAZO.");
+    return;
+  }
+
+  if (/^(ACHA MATANGAZO|STOP ADS|UNSUBSCRIBE)$/i.test(incomingText)) {
+    const result = await admin.rpc("whatsapp_set_marketing_consent", {
+      p_shop_id: connection.shop_id, p_sender_hash: senderHash, p_enabled: false,
+    });
+    if (result.error) throw new Error("marketing_consent_opt_out_failed");
+    await sendShopText(phoneNumberId, connection.token, String(message.from),
+      "Umejiondoa kwenye matangazo ya " + String(connection.shop_name) + ". Hutapokea matangazo mapya kutoka duka hili.");
+    return;
+  }
+
   if (/^(STOP|ACHA|ZIMA TAARIFA|SIMAMISHA TAARIFA)$/i.test(incomingText)) {
     const preference = await admin.rpc("whatsapp_set_customer_order_notifications", {
       p_shop_id: connection.shop_id, p_sender_hash: senderHash, p_enabled: false,
@@ -1125,6 +1145,31 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
   });
   if (currencyResult.error || !currencyResult.data) throw new Error("whatsapp_currency_lookup_failed");
   const currency = String(currencyResult.data);
+
+  if (/^KAMPENI(?:\s+ANZA)?\s+/i.test(message)) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kuandaa kampeni kunaruhusiwa kwa mmiliki au meneja pekee.";
+    const parts = message.replace(/^KAMPENI(?:\s+ANZA)?\s+/i,"").split("|").map((part:string)=>part.trim());
+    if (parts.length !== 2 || parts[0].length < 2 || parts[1].length < 2) {
+      return "Tumia: KAMPENI ANZA jina | ujumbe wa tangazo (herufi 2–900). Hii huhifadhi draft tu; haitumi ujumbe.";
+    }
+    const created = await admin.rpc("whatsapp_create_marketing_campaign", {
+      p_shop_id: operator.shop_id, p_sender_hash: senderHash, p_name: parts[0], p_body: parts[1],
+    });
+    if (created.error) return "Kampeni haijahifadhiwa. Hakiki jina na ujumbe (kiwango cha juu herufi 900).";
+    return "DRAFT YA KAMPENI IMEHIFADHIWA ✓\nRejea: " + created.data.reference +
+      "\nJina: " + parts[0] + "\nWateja walioruhusu matangazo kwa sasa: " + created.data.audience_count +
+      "\nHali: DRAFT. Kutuma kampeni bado kunasubiri template iliyoidhinishwa na Meta.";
+  }
+
+  if (/^KAMPENI(?:\s+ORODHA)?$/i.test(message)) {
+    if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Orodha ya kampeni inapatikana kwa mmiliki au meneja pekee.";
+    const listed = await admin.rpc("whatsapp_list_marketing_campaigns", { p_shop_id: operator.shop_id });
+    if (listed.error) throw new Error("marketing_campaign_list_failed");
+    const rows = Array.isArray(listed.data) ? listed.data : [];
+    return rows.length
+      ? "KAMPENI ZA DUKA\n" + rows.map((row:any) => row.reference + " · " + row.name + " · " + row.status.toUpperCase() + " · hadhira: " + row.audience_count).join("\\n")
+      : "Bado hakuna kampeni. Tumia KAMPENI ANZA jina | ujumbe.";
+  }
 
   if (/^UJUMBE$/i.test(message)) {
     const summary = await admin.rpc("whatsapp_manager_notification_summary", { p_sender_hash: senderHash });
@@ -1906,7 +1951,7 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "Amri zinazopatikana:",
       "MUHTASARI — muhtasari wa biashara",
       "RIPOTI — takwimu za oda, malipo na madeni za siku 7 zilizopita",
-      "UJUMBE — hali ya taarifa za oda kwa wateja",
+      "UJUMBE — hali ya taarifa za oda kwa wateja",\n      "KAMPENI ANZA jina | ujumbe — hifadhi draft ya tangazo",\n      "KAMPENI ORODHA — angalia kampeni zako",
       "INTEL — bidhaa zinazouza, stock ndogo na delivery zinazochelewa",
       "AKILI [7|30|90] — uchambuzi wa siku 7, 30 au 90 za mauzo, bidhaa, stock, delivery na madeni",
       "REORDER — makadirio ya stock ya kuagiza tena",
