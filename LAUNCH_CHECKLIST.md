@@ -101,3 +101,25 @@ The current CI smoke test verifies protected routes and the public storefront, b
 **Current status: technical pilot candidate — not yet cleared for broad public production launch.**
 
 The remaining gates above require a real SMTP provider/domain, Turnstile keys, Supabase Dashboard configuration, a verified backup/restore path, and a real authenticated seller acceptance test. Do not claim these are complete until each is performed and evidenced.
+
+
+## Operational audit evidence (2026-12-15)
+
+A read-only production audit was performed after the previous checklist update:
+
+- PostgreSQL 17.12 is healthy; `pg_cron` is installed.
+- The only active cron job is `dbs-public-order-rate-limit-cleanup` (hourly). Its five most recent recorded executions succeeded. There is currently **no WhatsApp notification worker cron job**.
+- `pg_net` is available in the Supabase extension catalogue but is **not installed** in this project. Therefore the planned database-to-Edge-Function scheduled HTTP invocation is not ready.
+- The notification worker Edge Function is ACTIVE (v4) and requires `WHATSAPP_NOTIFICATION_WORKER_SECRET` and `WHATSAPP_SENDER_HASH_SECRET` at runtime. The worker also requires an active merchant connection and customer opt-in before sending. Edge Function secret values are not exposed by the read-only database audit, so their presence/value must be checked in the Supabase Edge Function Secrets dashboard without copying secrets into chat or GitHub.
+- No matching WhatsApp/Meta/worker secret names were found in Vault. This does not establish whether Edge Function environment secrets exist; those are managed separately.
+- Private-schema audit: `anon` has no USAGE on schema `private`; neither `anon` nor `authenticated` has direct table privileges on private tables. `authenticated` currently has schema USAGE, so keep `private` out of PostgREST's exposed schemas. A set of private SECURITY DEFINER implementation/trigger functions has EXECUTE grants; these must remain unreachable through exposed API schemas and continue to be called only through intended guarded wrappers/triggers.
+- The Auth leaked-password-protection warning remains. No database or Edge Function changes were made during this audit.
+
+### Operational actions still required
+
+1. Enable `pg_net` only when ready to configure the worker invocation securely.
+2. Add/verify the worker and sender-hash secrets in Supabase Edge Function Secrets (never disclose their values).
+3. Create and verify one narrowly scoped scheduled invocation for `whatsapp-notification-worker`, using the documented secret header and a safe schedule; verify successful cron history and worker outcomes.
+4. Confirm `private` is not included in the API exposed schemas, and preserve the wrapper-only access model.
+5. Keep notifications disabled until a real WABA is connected, approved templates exist, and customer opt-in/service-window rules have been acceptance-tested.
+
