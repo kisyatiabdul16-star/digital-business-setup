@@ -167,3 +167,32 @@ A read-only production audit was performed against the live Supabase database an
 3. Run a controlled stock-transfer test covering dispatch, partial receipt, damaged/lost units, final reconciliation and ledger/balance equality.
 4. Complete a real COD acceptance test and a provider-backed Mobile Money acceptance test only after the respective live merchant/provider setup exists.
 5. Keep the broad launch decision unchanged: no live WABA acceptance, no verified mobile-money provider callback, and no completed tracked-inventory/transfer acceptance evidence yet.
+
+## Inventory and inter-branch transfer rollback acceptance tests (2026-12-15)
+
+The live database workflows were exercised in isolated SQL transactions and then rolled back. No production inventory, order, operator, location, transfer, receipt or movement rows were retained.
+
+- **Order inventory reservation: PASS (rollback-only).** Enabling tracking for a dedicated test product and creating a 2-unit order reserved 2 units without reducing on-hand stock. Cancelling the order released the exact 2 reserved units and wrote one matching `release` ledger movement.
+- **Paid order completion: PASS (rollback-only).** A 3-unit order reserved 3 units. After the test order was marked paid and confirmed, completion reduced on-hand from 10 to 7, cleared the reservation and wrote one matching `sale_commit` movement with both on-hand and reserved deltas of -3.
+- **Insufficient stock: PASS (rollback-only).** An 8-unit order against the remaining 7 units was rejected by the reservation trigger; the failed order-item insert did not persist.
+- **Transfer creation, dispatch and receiving: PASS (rollback-only after fixes).** A 6-unit transfer deducted 6 from source stock; a partial receipt (2 good, 1 damaged) left 3 in transit; a final receipt (1 good, 2 lost) closed the transfer. Destination stock increased by 4 total, with 1 damaged unit blocked. The ledger contained one matching `transfer_out` (-6) and one `transfer_in` (+3 good plus 1 damaged; blocked +1).
+- **Transfer retry and safety guards: PASS (rollback-only).** Repeating the same receipt request returned a duplicate result without adding stock; a second transfer-creation request with the same request ID returned the existing transfer; repeating dispatch did not deduct source stock twice; over-receipt and a sender without an active owner/manager operator record were rejected.
+- **Production cleanup verification:** counts for inventory settings, balances, movements, transfers, receipts and synthetic operator/location records were all zero after rollback.
+- **Transfer RPC privilege check:** all three transfer RPCs are SECURITY DEFINER with an empty search_path; `anon` and `authenticated` cannot execute them directly, while `service_role` can.
+
+### Transfer creation defect found and corrected
+
+The first rollback test exposed a defect in `whatsapp_create_stock_transfer`: the same PL/pgSQL variable held the operator role and the status returned by a duplicate-request lookup. When no duplicate row existed, `SELECT INTO` nulled that variable, so the first transfer event attempted to write a null actor role. The function now keeps `v_operator_role` and `v_existing_status` separate. A follow-up compatibility correction leaves `GREATEST(...)` unqualified because PostgreSQL treats it as a special SQL expression, not a schema-qualified function.
+
+Production migrations applied and recorded:
+
+- `20261215182429_fix_stock_transfer_request_operator_role_scope`
+- `20261215182459_fix_stock_transfer_greatest_expression`
+
+Matching SQL files are committed under `supabase/migrations/` in this repository. The test transactions were deliberately rolled back; these are not live stock acceptance records.
+
+### Remaining evidence gaps
+
+- The current shop still has no configured production inventory-tracking settings or opening balances. The tests validate the workflow logic with synthetic rows, not the merchant's real stock records.
+- No live WhatsApp merchant connection or provider-backed payment acceptance test has been completed.
+- The Supabase Security Advisor still reports the known Auth leaked-password-protection warning. Its private-schema RLS/no-policy INFO findings are not treated as public exposure; continue to verify that `private` is excluded from PostgREST exposed schemas.
