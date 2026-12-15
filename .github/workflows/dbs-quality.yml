@@ -105,6 +105,8 @@ jobs:
         run: node scripts/check_whatsapp_supplier_claims_returns.mjs
       - name: Check WhatsApp supplier finance
         run: node scripts/check_whatsapp_supplier_finance.mjs
+      - name: Check WhatsApp owner-only finance bridge
+        run: node scripts/check_whatsapp_finance_bridge.mjs
       - name: Check WhatsApp procurement approval
         run: node scripts/check_whatsapp_purchase_approval.mjs
       - name: Check WhatsApp branch procurement
