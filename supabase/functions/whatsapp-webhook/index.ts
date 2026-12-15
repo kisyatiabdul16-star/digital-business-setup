@@ -3477,7 +3477,7 @@ Deno.serve(async (req: Request) => {
             if (pattern.test(command)) { command=command.replace(pattern,replacement); break; }
           }
           const answer=command
-            ?await handleCommand(senderHash,command)
+            ?await handleCommand(senderHash,command,String(message.id || ""))
             :(managerLanguage === "en" ? "For now, choose a service from the menu or send MENU to see the available options." : "Kwa sasa chagua huduma kwenye menyu au tuma MENYU kuona chaguo.");
           await sendText(sender,localizeManagerResponse(answer,managerLanguage));
         }
