@@ -2595,10 +2595,12 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       "WEKA BIDHAA jina — rudisha bidhaa kwenye katalogi",
       "ODA — oda 5 za karibuni",
       "DELIVERY ODA | hatua | courier | simu — simamia delivery",
-      "STOCK — angalia stock, iliyohifadhiwa na inayopatikana",
-      "WEKA STOCK jina | kiasi — weka kiasi halisi cha stock",
-      "ONGEZA STOCK jina | kiasi — ongeza stock",
-      "PUNGUZA STOCK jina | kiasi — punguza stock",
+      "MAENEO STOCK — orodha ya matawi na maghala unayoruhusiwa kuona",
+      "STOCK — angalia jumla ya stock ya maeneo yote",
+      "STOCK ENEO jina — angalia stock ya tawi au ghala moja",
+      "WEKA STOCK jina | kiasi | eneo — weka stock eneo maalum",
+      "ONGEZA STOCK jina | kiasi | eneo — ongeza stock eneo maalum",
+      "PUNGUZA STOCK jina | kiasi | eneo — punguza stock eneo maalum",
       "ONGEZA jina la bidhaa | bei — ongeza bidhaa",
       "BEI jina la bidhaa | bei mpya — badilisha bei",
       "THIBITISHA ODA rejea — kubali oda",
@@ -2914,6 +2916,49 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     return "MALIPO YA TASLIMU YAMESAJILIWA\nDeni lililobaki: " + money(result.data.balance, result.data.currency);
   }
 
+  if (/^(MAENEO STOCK|STOCK LOCATIONS|LOCATIONS)$/i.test(message)) {
+    const result = await admin.rpc("whatsapp_inventory_locations", {
+      p_sender_hash: senderHash,
+    });
+    if (result.error) {
+      const detail = result.error.message || "";
+      if (detail.includes("Permission denied")) return "Huna ruhusa ya kuona maeneo ya stock.";
+      throw new Error("whatsapp_inventory_locations_failed");
+    }
+    const locations = Array.isArray(result.data) ? result.data : [];
+    if (!locations.length) return "Hakuna eneo hai la stock ulilopewa ruhusa ya kuona.";
+    return "MAENEO YA STOCK\n" + locations.map((item: any, index: number) =>
+      String(index + 1) + ". " + item.location_name + " (" + item.location_type + ")" +
+      "\n   On-hand: " + item.on_hand + " · Reserved: " + item.reserved +
+      " · Blocked: " + item.blocked + " · Available: " + item.available
+    ).join("\n");
+  }
+
+  const stockLocationMatch = message.match(/^STOCK\s+(?:ENEO|AT|LOCATION)\s+(.{2,100})$/i);
+  if (stockLocationMatch) {
+    const locationName = stockLocationMatch[1].trim();
+    const result = await admin.rpc("whatsapp_inventory_products_at_location", {
+      p_sender_hash: senderHash,
+      p_location_name: locationName,
+    });
+    if (result.error) {
+      const detail = result.error.message || "";
+      if (detail.includes("not found") || detail.includes("assigned")) return "Sijaona eneo hilo au huna ruhusa ya kuliona. Tuma MAENEO STOCK kuona maeneo unayoruhusiwa.";
+      if (detail.includes("Permission denied")) return "Huna ruhusa ya kuona stock ya eneo hilo.";
+      throw new Error("whatsapp_inventory_location_stock_failed");
+    }
+    const products = Array.isArray(result.data) ? result.data : [];
+    if (!products.length) return "Hakuna bidhaa zilizowekewa ufuatiliaji wa stock katika " + locationName + ".";
+    return "STOCK · " + locationName + "\n" + products.map((item: any, index: number) =>
+      String(index + 1) + ". " + item.product_name +
+      " · Iliyopo: " + item.on_hand +
+      " · Iliyohifadhiwa: " + item.reserved +
+      " · Imezuiwa: " + item.blocked +
+      " · Inayopatikana: " + item.available +
+      (item.low_stock ? " · STOCK NDOGO" : "")
+    ).join("\n");
+  }
+
   if (/^(STOCK|HIFADHI|STOCK YANGU)$/i.test(message)) {
     const result = await admin.rpc("whatsapp_inventory_products", {
       p_sender_hash: senderHash,
@@ -2925,9 +2970,9 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     }
     const products = Array.isArray(result.data) ? result.data : [];
     if (products.length === 0) {
-      return "Bado hakuna bidhaa zilizowekewa ufuatiliaji wa stock. Tuma WEKA STOCK jina la bidhaa | kiasi kuanza.";
+      return "Bado hakuna bidhaa zilizowekewa ufuatiliaji wa stock. Tuma MAENEO STOCK kuona maeneo, kisha WEKA STOCK jina | kiasi | eneo.";
     }
-    return "STOCK YA DUKA\n" + products.map((item: any, index: number) =>
+    return "STOCK YA DUKA · JUMLA YA MAENEO\n" + products.map((item: any, index: number) =>
       String(index + 1) + ". " + item.product_name +
       " · Iliyopo: " + item.on_hand +
       " · Iliyohifadhiwa: " + item.reserved +
@@ -2936,27 +2981,30 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     ).join("\n");
   }
 
-  const stockMatch = message.match(/^(WEKA|ONGEZA|PUNGUZA)\s+STOCK\s+(.{1,150}?)\s*\|\s*([0-9][0-9,]*)$/i);
+  const stockMatch = message.match(/^(WEKA|ONGEZA|PUNGUZA)\s+STOCK\s+(.{1,150}?)\s*\|\s*([0-9][0-9,]*)\s*\|\s*(.{2,100})$/i);
   if (stockMatch) {
     const action = stockMatch[1].toUpperCase();
     const productName = stockMatch[2].trim();
     const quantity = Number(stockMatch[3].replace(/,/g, ""));
+    const locationName = stockMatch[4].trim();
     if (!Number.isSafeInteger(quantity) || quantity < 0 || quantity > 1000000000 ||
         (action !== "WEKA" && quantity < 1)) {
-      return "Kiasi cha stock si sahihi. Mfano: WEKA STOCK Sukari 1kg | 50";
+      return "Kiasi cha stock si sahihi. Mfano: WEKA STOCK Sukari 1kg | 50 | Ghala Kuu";
     }
 
     const result = action === "WEKA"
-      ? await admin.rpc("whatsapp_inventory_set_stock", {
+      ? await admin.rpc("whatsapp_inventory_set_stock_at_location", {
           p_sender_hash: senderHash,
           p_product_name: productName,
+          p_location_name: locationName,
           p_quantity: quantity,
           p_request_id: crypto.randomUUID(),
           p_note: "WhatsApp merchant stock update",
         })
-      : await admin.rpc("whatsapp_inventory_adjust_stock", {
+      : await admin.rpc("whatsapp_inventory_adjust_stock_at_location", {
           p_sender_hash: senderHash,
           p_product_name: productName,
+          p_location_name: locationName,
           p_delta: action === "ONGEZA" ? quantity : -quantity,
           p_request_id: crypto.randomUUID(),
           p_note: "WhatsApp merchant stock adjustment",
@@ -2965,18 +3013,28 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     if (result.error) {
       const detail = result.error.message || "";
       if (detail.includes("Product not found")) return "Sijapata bidhaa hiyo. Tuma BIDHAA kuona majina sahihi.";
-      if (detail.includes("ambiguous")) return "Kuna bidhaa zaidi ya moja zenye jina hilo. Tumia jina la kipekee.";
-      if (detail.includes("Permission denied")) return "Ni mmiliki au meneja pekee anayeruhusiwa kubadilisha stock.";
-      if (detail.includes("reserved")) return "Huwezi kuweka stock chini ya kiasi kilichohifadhiwa kwa oda.";
+      if (detail.includes("location") && (detail.includes("not found") || detail.includes("assigned"))) return "Eneo halipo au huna ruhusa ya kulisimamia. Tuma MAENEO STOCK kuona maeneo yako.";
+      if (detail.includes("ambiguous")) return "Kuna bidhaa au eneo zaidi ya moja lenye jina hilo. Tumia jina la kipekee.";
+      if (detail.includes("Permission denied") || detail.includes("not assigned")) return "Huna ruhusa ya kubadilisha stock katika eneo hilo.";
+      if (detail.includes("reserved") || detail.includes("blocked")) return "Huwezi kupunguza stock chini ya kiasi kilichohifadhiwa au kilichozuiwa.";
       throw new Error("whatsapp_inventory_update_failed");
     }
 
     const stock = result.data || {};
     if (stock.duplicate) return "Ombi hili la stock tayari lilishughulikiwa.";
-    return "STOCK IMEBORESHWA\n" + (stock.product_name || productName) +
+    return "STOCK IMEBORESHWA ✓\n" + (stock.product_name || productName) +
+      "\nEneo: " + (stock.location || locationName) +
       "\nIliyopo: " + stock.on_hand +
       "\nIliyohifadhiwa: " + stock.reserved +
+      "\nImezuiwa: " + stock.blocked +
       "\nInayopatikana: " + stock.available;
+  }
+
+  const legacyStockMatch = message.match(/^(WEKA|ONGEZA|PUNGUZA)\s+STOCK\s+(.{1,150}?)\s*\|\s*([0-9][0-9,]*)$/i);
+  if (legacyStockMatch) {
+    return "Tafadhali taja eneo la stock ili tusibadilishe ghala lisilokusudiwa.\nMfano: " +
+      legacyStockMatch[1].toUpperCase() + " STOCK " + legacyStockMatch[2].trim() +
+      " | " + legacyStockMatch[3] + " | Ghala Kuu\nTuma MAENEO STOCK kuona maeneo yako.";
   }
 
   const addMatch = message.match(/^(?:ONGEZA|ADD)\s+(.{1,150}?)\s*\|\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)$/i);
