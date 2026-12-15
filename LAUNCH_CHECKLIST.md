@@ -102,7 +102,6 @@ The current CI smoke test verifies protected routes and the public storefront, b
 
 The remaining gates above require a real SMTP provider/domain, Turnstile keys, Supabase Dashboard configuration, a verified backup/restore path, and a real authenticated seller acceptance test. Do not claim these are complete until each is performed and evidenced.
 
-
 ## Operational audit evidence (2026-12-15)
 
 A read-only production audit was performed after the previous checklist update:
@@ -123,3 +122,16 @@ A read-only production audit was performed after the previous checklist update:
 4. Confirm `private` is not included in the API exposed schemas, and preserve the wrapper-only access model.
 5. Keep notifications disabled until a real WABA is connected, approved templates exist, and customer opt-in/service-window rules have been acceptance-tested.
 
+## Customer notification flow audit (2026-12-15)
+
+A focused read-only inspection of the deployed webhook v92, notification worker v4 and production database confirmed the following:
+
+- Customers can explicitly enable order updates with `ANZA` / `START`, check their preference with `TAARIFA`, and disable order updates with `STOP` / `ACHA` / `ZIMA TAARIFA`. A general STOP also disables that shop's marketing consent; order placement and tracking remain available.
+- Marketing opt-in and order-update opt-in are separate. Promotional messages require the separate marketing opt-in; opting out of order updates also disables marketing in the general STOP path.
+- The order-update preference lookup, preference update and marketing-consent RPCs are executable only by `service_role`; the customer-facing webhook uses the server-side service client. `anon` and `authenticated` cannot execute those RPCs directly.
+- The private notification outbox and preference tables have no direct SELECT privilege for `anon` or `authenticated`; `service_role` has the required access.
+- The worker checks the customer's order-update opt-in again at send time, checks the merchant's active WhatsApp connection and approved order-update template, and uses a claim token to fence concurrent sends. A worker interruption after starting a Meta send is marked for manual delivery review rather than blindly re-sent.
+- The current production scheduler snapshot reports: `pg_cron=true`, `pg_net=false`, project URL secret absent in Vault, worker secret absent in Vault, notification schedule inactive, and scheduler not ready. This does not prove whether Edge Function secrets exist; check those separately in the Dashboard.
+- The live notification outbox and customer preference tables currently contain zero rows; the delivery snapshot reports zero queued/sent/failed events and zero active merchant connections with approved templates. This is expected while no WABA is connected and no real customers have opted in.
+
+**Conclusion:** opt-in/opt-out and worker-side consent enforcement are implemented in code and privilege-checked. Automated customer notifications are **not live** until the scheduler, secrets, WABA connection and approved template prerequisites are configured and a real end-to-end acceptance test passes.
