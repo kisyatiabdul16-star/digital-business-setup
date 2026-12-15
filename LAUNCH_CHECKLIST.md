@@ -200,3 +200,18 @@ Matching SQL files are committed under `supabase/migrations/` in this repository
 **Additional multi-location acceptance test (rollback-only):** a 6-unit order was split across two active locations with 4 and 5 available units. Reservation allocated 4 + 2; cancellation released both exact allocations. A second 6-unit paid/completed test order committed the 4 units from the primary location and 2 from the secondary location, with two per-location `sale_commit` ledger entries. The post-test audit again confirmed zero retained synthetic settings, balances, movements, orders, operators, locations, transfers or receipts.
 
 **WhatsApp command wiring review:** the deployed `whatsapp-webhook` v92 contains the manager command handlers and help entries for `UGAVI ANZA`, `UGAVI TUMA`, `UGAVI POKEA` and `OMBI UGAVI`. Database-side role checks require an active owner/manager for transfer creation and dispatch; receipt accepts an active operator and additionally checks staff assignment to the destination location. This confirms code-path wiring, not live WhatsApp acceptance: the production shop-connection and inbound-webhook counts remain zero.
+## WhatsApp stock adjustment guard fix (2026-12-15)
+
+A focused review of the live WhatsApp inventory RPC found that whatsapp_inventory_adjust_stock checked reserved stock but did not include blocked stock (for example, damaged units) in its guard or returned available quantity.
+
+- The RPC now locks and reads on_hand, reserved and blocked together.
+- A reduction is rejected if the resulting on-hand quantity would fall below reserved + blocked.
+- The response now reports available = on_hand - reserved - blocked, consistent with the inventory balance model.
+- Existing owner/manager authorization, request-ID idempotency, append-only movement ledger, SECURITY DEFINER setting and empty search_path are preserved.
+- anon and authenticated cannot execute the RPC; service_role retains execution access.
+
+Production migration applied and recorded: 20261215203000_fix_whatsapp_inventory_blocked_stock_adjustment.
+
+**Rollback-only acceptance test: PASS.** With synthetic values (on-hand 10, reserved 2, blocked 3), reducing by 6 was rejected; reducing by 5 succeeded and reported available 0; adding 2 succeeded and reported available 2; replaying the same request ID was recognized as a duplicate. The transaction was rolled back, and the post-test audit confirmed zero inventory settings, balances, movements and synthetic operator rows remain.
+
+This validates the RPC logic, not live WhatsApp operation. The production shop still has no connected WABA and no real stock opening balances.
