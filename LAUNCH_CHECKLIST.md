@@ -215,3 +215,20 @@ Production migration applied and recorded: 20261215183031_fix_whatsapp_inventory
 **Rollback-only acceptance test: PASS.** With synthetic values (on-hand 10, reserved 2, blocked 3), reducing by 6 was rejected; reducing by 5 succeeded and reported available 0; adding 2 succeeded and reported available 2; replaying the same request ID was recognized as a duplicate. The transaction was rolled back, and the post-test audit confirmed zero inventory settings, balances, movements and synthetic operator rows remain.
 
 This validates the RPC logic, not live WhatsApp operation. The production shop still has no connected WABA and no real stock opening balances.
+## WhatsApp multi-location inventory commands (2026-12-15)
+
+Added explicit location selection to WhatsApp inventory management. Merchants can list active locations, inspect one location, and set/add/reduce stock only after naming the intended branch or warehouse.
+
+- MAENEO STOCK / STOCK LOCATIONS lists only locations the operator is allowed to see, including on-hand, reserved, blocked and available totals.
+- STOCK ENEO <location> / STOCK AT <location> returns tracked product balances for that location only.
+- WEKA STOCK <product> | <quantity> | <location>, ONGEZA STOCK ... and PUNGUZA STOCK ... route adjustments to the named location.
+- Legacy two-field stock write commands are no longer silently routed to the first active location; the merchant is prompted to specify a location.
+- Owners and managers can operate across their shop's active locations. Staff can list, inspect and update only locations explicitly assigned in whatsapp_operator_location_access.
+- All writes lock the product and balance rows, enforce reserved + blocked stock floors, use request-ID idempotency and append an inventory movement.
+- New RPCs are SECURITY DEFINER with empty search_path; direct execution is revoked from PUBLIC, anon and authenticated and granted only to service_role.
+
+Applied migrations: 20261215184036_whatsapp_multi_location_inventory_commands and 20261215184138_guard_null_action_in_multi_location_stock. Matching SQL migration files are committed under supabase/migrations/.
+
+**Rollback-only acceptance test: PASS.** The test created a temporary second warehouse, owner and staff operators, then checked set/add, duplicate request replay, reserved+blocked floor enforcement, staff access to the assigned warehouse, denial for an unassigned warehouse, scoped location listing and scoped stock view. All synthetic rows were rolled back; post-test counts for inventory settings, balances, movements, temporary location, test operators and test access rows were zero.
+
+WhatsApp webhook deployment: version 93 ACTIVE. This confirms deployment/compilation, not live Meta message acceptance. No connected WABA or production opening stock exists yet; no real inventory values were changed.
