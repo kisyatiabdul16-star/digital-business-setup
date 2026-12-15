@@ -135,3 +135,15 @@ A focused read-only inspection of the deployed webhook v92, notification worker 
 - The live notification outbox and customer preference tables currently contain zero rows; the delivery snapshot reports zero queued/sent/failed events and zero active merchant connections with approved templates. This is expected while no WABA is connected and no real customers have opted in.
 
 **Conclusion:** opt-in/opt-out and worker-side consent enforcement are implemented in code and privilege-checked. Automated customer notifications are **not live** until the scheduler, secrets, WABA connection and approved template prerequisites are configured and a real end-to-end acceptance test passes.
+
+## Payment lifecycle audit (2026-12-15)
+
+A read-only inspection of the production payment RPCs confirmed:
+
+- Creating an AzamPay intent is currently rejected with an explicit `AzamPay credentials and merchant onboarding are not configured` response. This prevents the app from pretending that an unconfigured provider can accept payment.
+- Manual mobile-money payment intents can be recorded as pending, but they do not mark an order paid.
+- The provider-result RPC is executable only by `service_role`. It accepts only the AzamPay provider, locks the payment intent and order, checks exact amount and currency, requires a provider transaction reference, rejects replay with a different transaction, and prevents a second verified payment for the same order.
+- Refund handling requires a previously verified/paid intent, checks exact amount and currency, and records a unique provider refund reference. Verified/refunded payments cannot be downgraded by a later failed/cancelled result.
+- These database guards are not proof of a live provider integration: the project currently has no payment intents or provider events, and no provider credentials or verified callback acceptance test are present.
+
+**Conclusion:** the database is designed to reject unverified or mismatched payment results, but AzamPay/mobile-money settlement is not live. Keep digital payment options disabled until provider onboarding, signed callback verification, secrets and end-to-end reconciliation tests are complete.
