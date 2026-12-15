@@ -232,3 +232,10 @@ Applied migrations: 20261215184036_whatsapp_multi_location_inventory_commands an
 **Rollback-only acceptance test: PASS.** The test created a temporary second warehouse, owner and staff operators, then checked set/add, duplicate request replay, reserved+blocked floor enforcement, staff access to the assigned warehouse, denial for an unassigned warehouse, scoped location listing and scoped stock view. All synthetic rows were rolled back; post-test counts for inventory settings, balances, movements, temporary location, test operators and test access rows were zero.
 
 WhatsApp webhook deployment: version 93 ACTIVE. This confirms deployment/compilation, not live Meta message acceptance. No connected WABA or production opening stock exists yet; no real inventory values were changed.
+### Multi-location Meta catalogue availability cross-check
+
+Verified the existing private.whatsapp_product_catalog_snapshot function: when inventory tracking is enabled, catalogue availability is derived from the sum of available units across all active locations, not from the first location. Because available excludes reserved and blocked stock, the product remains in stock while any active location has sellable units and becomes out of stock only when all active locations have zero available units.
+
+**Rollback-only test: PASS.** A temporary two-location stock setup showed the product as in stock while one location had available units, then out of stock after the last available units were removed. The inventory_balances trigger queued the corresponding out-of-stock catalogue snapshot. All test rows were rolled back; inventory settings, balances, movements and temporary location counts returned to zero.
+
+This confirms the database-to-catalogue availability snapshot path. Actual Meta catalogue delivery still requires an onboarded WhatsApp Business Account and a successful live sync.
