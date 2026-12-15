@@ -210,7 +210,7 @@ A focused review of the live WhatsApp inventory RPC found that whatsapp_inventor
 - Existing owner/manager authorization, request-ID idempotency, append-only movement ledger, SECURITY DEFINER setting and empty search_path are preserved.
 - anon and authenticated cannot execute the RPC; service_role retains execution access.
 
-Production migration applied and recorded: 20261215203000_fix_whatsapp_inventory_blocked_stock_adjustment.
+Production migration applied and recorded: 20261215183031_fix_whatsapp_inventory_blocked_stock_adjustment.
 
 **Rollback-only acceptance test: PASS.** With synthetic values (on-hand 10, reserved 2, blocked 3), reducing by 6 was rejected; reducing by 5 succeeded and reported available 0; adding 2 succeeded and reported available 2; replaying the same request ID was recognized as a duplicate. The transaction was rolled back, and the post-test audit confirmed zero inventory settings, balances, movements and synthetic operator rows remain.
 
