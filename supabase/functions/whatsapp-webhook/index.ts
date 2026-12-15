@@ -817,7 +817,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
         }
       }
       const answer = command
-        ? await handleCommand(senderHash, command)
+        ? await handleCommand(senderHash, command, String(message.id || ""))
         : (managerLanguage === "en"
           ? "Send MENU to see your shop services, or type a command such as SUMMARY, PRODUCTS, ORDERS or STOCK."
           : "Tuma MENYU kuona huduma za duka lako, au andika amri kama MUHTASARI, BIDHAA, ODA au STOCK.");
@@ -1539,7 +1539,7 @@ function localizeManagerResponse(text: string, language: "sw" | "en"): string {
   return output;
 }
 
-async function handleCommand(senderHash: string, input: string): Promise<string> {
+async function handleCommand(senderHash: string, input: string, idempotencyKey = ""): Promise<string> {
   const message = cleanText(input);
   const operatorJoinMatch = message.match(/^JIUNGE\s+([0-9]{8})$/i);
   if (operatorJoinMatch) {
@@ -1705,7 +1705,9 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
     const amount = Number(expenseMatch[1]);
     const description = cleanText(expenseMatch[2]);
     if (!Number.isFinite(amount) || amount <= 0 || !description) return "Kiasi au maelezo si sahihi. Mfano: MATUMIZI 15000 | Umeme wa duka";
-    const requestId = crypto.randomUUID();
+    const requestDigest = await sha256(senderHash + ":" + (idempotencyKey || crypto.randomUUID()));
+    const requestHex = requestDigest.slice(0,32);
+    const requestId = requestHex.slice(0,12) + "4" + requestHex.slice(13,16) + "a" + requestHex.slice(17,32);
     const reference = "WH-" + requestId.slice(0,8).toUpperCase();
     const expenseResult = await admin.rpc("whatsapp_finance_record_expense", {
       p_sender_hash: senderHash,
