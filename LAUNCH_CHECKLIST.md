@@ -147,3 +147,23 @@ A read-only inspection of the production payment RPCs confirmed:
 - These database guards are not proof of a live provider integration: the project currently has no payment intents or provider events, and no provider credentials or verified callback acceptance test are present.
 
 **Conclusion:** the database is designed to reject unverified or mismatched payment results, but AzamPay/mobile-money settlement is not live. Keep digital payment options disabled until provider onboarding, signed callback verification, secrets and end-to-end reconciliation tests are complete.
+
+## Order, payment and inventory reconciliation audit (2026-12-15)
+
+A read-only production audit was performed against the live Supabase database and deployed `whatsapp-webhook` v92. No production rows were changed.
+
+- Current test data: 2 orders and 2 order-item lines. Each order's stored total matches its item-line total (TZS 25,000 each).
+- Historical exception: `KM-20261212-D163A645` is `completed` while its payment status remains `unpaid`. This is a pre-existing test record and was not silently edited. The second test order is `cancelled` / `unpaid`, which is consistent.
+- Current order-status guards are in place: the WhatsApp prepare/confirm path and authenticated seller status path both reject completion unless `payment_status='paid'`; transitions are restricted to pending → confirmed/cancelled and confirmed → completed/cancelled. The WhatsApp path requires a one-time confirmation code and writes an audit record.
+- COD collection is a separate owner/manager operation. It requires the exact order total, a cash-on-delivery order and a confirmed/completed order; it records a verified `cash_on_delivery` payment and labels the evidence as merchant-confirmed cash, not a bank or mobile-money callback.
+- Payment reconciliation snapshot: 0 payment intents, 0 payment events and 0 refunds. No real provider transaction or callback has been tested. AzamPay activation remains blocked pending merchant onboarding, credentials and signed callback verification.
+- Inventory reconciliation snapshot: 1 active inventory location, but 0 inventory-product tracking settings, 0 inventory balances and 0 inventory movements. The order-item insert trigger reserves stock only for products explicitly configured with inventory tracking. Therefore the current test product has not yet exercised tracked-stock reservation, release or sale-commit end to end.
+- Stock transfer snapshot: 0 transfers and 0 receipts. The transfer workflow's real production lifecycle has not yet been exercised in this project.
+
+### Reconciliation actions still required
+
+1. Preserve the historical completed/unpaid test order as an audit exception unless the owner explicitly authorizes a documented correction; do not fabricate a payment event to make it appear paid.
+2. Configure inventory tracking and opening balances for a dedicated test product/location, then run a controlled end-to-end test for reservation, cancellation release, paid completion sale-commit, insufficient stock and idempotent retries.
+3. Run a controlled stock-transfer test covering dispatch, partial receipt, damaged/lost units, final reconciliation and ledger/balance equality.
+4. Complete a real COD acceptance test and a provider-backed Mobile Money acceptance test only after the respective live merchant/provider setup exists.
+5. Keep the broad launch decision unchanged: no live WABA acceptance, no verified mobile-money provider callback, and no completed tracked-inventory/transfer acceptance evidence yet.
