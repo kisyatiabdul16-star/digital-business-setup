@@ -9,15 +9,18 @@ This checklist closes the first release. It is a release/verification plan, not 
 - The web pages are currently transitional support for seller account creation, shop setup and Meta Embedded Signup. They are not the intended day-to-day customer or merchant journey.
 - A feature is not "live" merely because its database function or webhook command exists. Mark it live only after the complete path is tested with an actual connected WhatsApp Business Account.
 
-## Current verified engineering state (2026-12-14)
+## Current verified engineering state (2026-12-15)
 
 - Supabase production project status: ACTIVE_HEALTHY.
-- Database migrations for the current release, including branch transfer partial receiving, are applied.
-- Edge Functions currently listed as ACTIVE: whatsapp-webhook v53, whatsapp-platform v4, whatsapp-catalog-sync v2, whatsapp-link v2, whatsapp-notification-worker v2, whatsapp-notification-status v1 and public-order v2.
-- GitHub Actions quality run #600 passed, including static checks and the WhatsApp workflow contract checks.
-- Database operational health snapshot currently reports 1 shop, 2 historical/test orders, 0 WhatsApp connections, 0 inventory balance rows, 0 inventory movement rows, 0 webhook events and 0 notifications.
-- Notification worker/scheduler is not operationally ready: pg_net is disabled, project URL/worker secret are absent and no notification schedule is active.
-- No live WABA merchant/customer acceptance test has been completed. No payment provider credentials or verified provider callback test are present.
+- The production migration `20261215175327_whatsapp_finance_owner_bridge` is applied and recorded in Supabase migration history.
+- All eight current Edge Functions are ACTIVE: `whatsapp-webhook` v92, `whatsapp-platform` v4, `whatsapp-catalog-sync` v4, `whatsapp-link` v2, `whatsapp-notification-worker` v4, `whatsapp-notification-status` v6, `public-order` v2 and `platform-admin` v11.
+- The deployed `whatsapp-webhook` source was compared with the `main` branch file; the full source contents matched exactly at the time of verification.
+- The finance bridge exposes owner-scoped workspace, 30-day report and expense-recording wrappers. Database privilege checks confirm `service_role` can execute these three RPCs while `anon` and `authenticated` cannot.
+- Finance commands `FEDHA`, `RIPOTI FEDHA` and `MATUMIZI` are present in the deployed webhook. The code passes Meta message IDs into the command handler for retry-safe expense idempotency.
+- The latest merged revision `b093f48f802cbc5856ab16a1525604a2b04db88f` passed GitHub Pages build/deployment, DBS quality checks, browser smoke tests and uptime monitoring.
+- Current production data remains test-scale: 1 shop, 1 product, 2 orders, 0 WhatsApp shop connections and 0 WhatsApp webhook events. No live WABA merchant/customer acceptance test has been completed.
+- Notification worker/scheduler readiness still requires separate operational verification: pg_net, project URL/worker secret, active schedule, WABA connection and approved templates must be configured before notifications can be treated as live.
+- No payment provider credentials or verified provider callback test are present.
 
 ## Release gates — no public launch until all required gates pass
 
