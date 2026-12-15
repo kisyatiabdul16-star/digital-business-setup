@@ -817,7 +817,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
         }
       }
       const answer = command
-        ? await handleCommand(senderHash, command)
+        ? await handleCommand(senderHash, command, String(message.id || ""))
         : (managerLanguage === "en"
           ? "Send MENU to see your shop services, or type a command such as SUMMARY, PRODUCTS, ORDERS or STOCK."
           : "Tuma MENYU kuona huduma za duka lako, au andika amri kama MUHTASARI, BIDHAA, ODA au STOCK.");
@@ -1539,7 +1539,7 @@ function localizeManagerResponse(text: string, language: "sw" | "en"): string {
   return output;
 }
 
-async function handleCommand(senderHash: string, input: string): Promise<string> {
+async function handleCommand(senderHash: string, input: string, idempotencyKey = ""): Promise<string> {
   const message = cleanText(input);
   const operatorJoinMatch = message.match(/^JIUNGE\s+([0-9]{8})$/i);
   if (operatorJoinMatch) {
@@ -1648,6 +1648,90 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
   });
   if (currencyResult.error || !currencyResult.data) throw new Error("whatsapp_currency_lookup_failed");
   const currency = String(currencyResult.data);
+
+  const isFinanceOwner = String(operator.operator_role || "").toLowerCase() === "owner";
+  if (/^(FEDHA|FINANCE)$/i.test(message)) {
+    if (!isFinanceOwner) return "Muhtasari wa fedha unapatikana kwa mmiliki wa duka pekee.";
+    const snapshotResult = await admin.rpc("whatsapp_finance_workspace", { p_sender_hash: senderHash });
+    if (snapshotResult.error) {
+      if ((snapshotResult.error.message || "").includes("owner WhatsApp connection")) return "Unganisha kwanza namba yako ya WhatsApp kama mmiliki wa duka.";
+      throw new Error("whatsapp_finance_workspace_failed");
+    }
+    const snapshot = snapshotResult.data || {};
+    const expenses = Array.isArray(snapshot.expenses) ? snapshot.expenses : [];
+    const payroll = Array.isArray(snapshot.payroll_runs) ? snapshot.payroll_runs : [];
+    const payments = Array.isArray(snapshot.verified_payments) ? snapshot.verified_payments : [];
+    const refunds = Array.isArray(snapshot.refund_requests) ? snapshot.refund_requests : [];
+    const taxes = Array.isArray(snapshot.tax_profiles) ? snapshot.tax_profiles : [];
+    const employees = Array.isArray(snapshot.employees) ? snapshot.employees : [];
+    return [
+      "MUHTASARI WA FEDHA · " + String(operator.shop_name).toUpperCase(),
+      "Matumizi yaliyorekodiwa: " + expenses.length,
+      "Mizunguko ya mishahara: " + payroll.length,
+      "Malipo yaliyothibitishwa: " + payments.length,
+      "Maombi ya marejesho: " + refunds.length,
+      "Mipangilio hai ya kodi: " + taxes.length,
+      "Wafanyakazi: " + employees.length,
+      expenses.length ? "MATUMIZI YA KARIBUNI\n" + expenses.slice(0,5).map((e:any) =>
+        e.reference + " · " + Number(e.amount).toLocaleString("en-US") + " " + e.currency + " · " + e.description
+      ).join("\n") : "Bado hakuna matumizi yaliyorekodiwa.",
+      "Tuma RIPOTI FEDHA kuona kipindi cha siku 30 zilizopita.",
+      "Kurekodi: MATUMIZI 15000 | Umeme wa duka"
+    ].join("\n");
+  }
+
+  if (/^(RIPOTI\s+FEDHA|FINANCE\s+REPORT)$/i.test(message)) {
+    if (!isFinanceOwner) return "Ripoti ya fedha inapatikana kwa mmiliki wa duka pekee.";
+    const today = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0,10);
+    const from = new Date(Date.now() + 3 * 60 * 60 * 1000 - 29 * 24 * 60 * 60 * 1000).toISOString().slice(0,10);
+    const reportResult = await admin.rpc("whatsapp_finance_report", {
+      p_sender_hash: senderHash, p_from: from, p_to: today,
+    });
+    if (reportResult.error) throw new Error("whatsapp_finance_report_failed");
+    const rows = Array.isArray(reportResult.data?.by_currency) ? reportResult.data.by_currency : [];
+    return rows.length
+      ? "RIPOTI YA FEDHA · SIKU 30\n" + rows.map((r:any) =>
+          r.currency + "\nMatumizi: " + Number(r.expenses || 0).toLocaleString("en-US") +
+          "\nMishahara halisi: " + Number(r.payroll_net || 0).toLocaleString("en-US") +
+          "\nJumla debit: " + Number(r.journal_debits || 0).toLocaleString("en-US") +
+          "\nJumla credit: " + Number(r.journal_credits || 0).toLocaleString("en-US")
+        ).join("\n\n")
+      : "Hakuna miamala ya fedha katika kipindi cha siku 30 zilizopita.";
+  }
+
+  const expenseMatch = message.match(/^(?:MATUMIZI|EXPENSE)\s+([0-9]{1,14}(?:\.[0-9]{1,2})?)\s*\|\s*(.{3,240})$/i);
+  if (expenseMatch) {
+    if (!isFinanceOwner) return "Kurekodi matumizi kunaruhusiwa kwa mmiliki wa duka pekee.";
+    const amount = Number(expenseMatch[1]);
+    const description = cleanText(expenseMatch[2]);
+    if (!Number.isFinite(amount) || amount <= 0 || !description) return "Kiasi au maelezo si sahihi. Mfano: MATUMIZI 15000 | Umeme wa duka";
+    const requestDigest = await sha256(senderHash + ":" + (idempotencyKey || crypto.randomUUID()));
+    const requestHex = requestDigest.slice(0,32);
+    const requestId = requestHex.slice(0,12) + "4" + requestHex.slice(13,16) + "a" + requestHex.slice(17,32);
+    const reference = "WH-" + requestId.slice(0,8).toUpperCase();
+    const expenseResult = await admin.rpc("whatsapp_finance_record_expense", {
+      p_sender_hash: senderHash,
+      p_request_id: requestId,
+      p_expense_reference: reference,
+      p_amount: amount,
+      p_description: description,
+      p_expense_date: new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().slice(0,10),
+      p_currency: currency,
+      p_category_id: null,
+      p_payee: null,
+      p_payment_method: "unspecified",
+      p_payment_reference: null,
+    });
+    if (expenseResult.error) {
+      console.error("WhatsApp finance expense record failed:", expenseResult.error.message);
+      return "Matumizi hayakuhifadhiwa. Hakiki kiasi na maelezo kisha jaribu tena.";
+    }
+    if (expenseResult.data?.duplicate) return "Matumizi haya tayari yalirekodiwa. Rejea: " + reference;
+    return "MATUMIZI YAMEHIFADHIWA ✓\nRejea: " + reference +
+      "\nKiasi: " + amount.toLocaleString("en-US") + " " + currency +
+      "\nMaelezo: " + description +
+      "\nHali: Yameandikwa kwenye journal ya fedha.";
+  }
 
   if (/^KAMPENI\s+ANZA\s+/i.test(message)) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kuandaa kampeni kunaruhusiwa kwa mmiliki au meneja pekee.";
@@ -2453,6 +2537,9 @@ async function handleCommand(senderHash: string, input: string): Promise<string>
       "KHAN DIGITAL · " + String(operator.shop_name).toUpperCase(),
       "Amri zinazopatikana:",
       "MUHTASARI — muhtasari wa biashara",
+      "FEDHA — muhtasari wa fedha (mmiliki pekee)",
+      "RIPOTI FEDHA — ripoti ya siku 30 (mmiliki pekee)",
+      "MATUMIZI kiasi | maelezo — rekodi matumizi (mmiliki pekee)",
       "RIPOTI — takwimu za oda, malipo na madeni za siku 7 zilizopita",
       "UJUMBE — hali ya taarifa za oda kwa wateja",
       "KAMPENI ANZA jina | ujumbe — hifadhi draft ya tangazo",
