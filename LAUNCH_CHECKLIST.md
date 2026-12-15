@@ -1,5 +1,6 @@
 # Khan Digital — Production Launch Checklist
 
+**Last operational review:** 2026-12-15  
 **Current deployment:** https://kisyatiabdul16-star.github.io/digital-business-setup/  
 **Supabase project:** `mrtfagryspzupulbutra`  
 **Current verified state:** application deployment and automated browser/uptime checks pass. This document separates code that is already verified from provider/account actions that still block a broad public launch.
@@ -21,8 +22,11 @@
 - WhatsApp customer and manager language preferences are persisted separately (Kiswahili/English).
 - Manager command aliases for product, price, order and stock actions are covered by static contract tests; order status and delivery changes require one-time confirmation.
 - Order completion remains blocked until payment is marked paid by a verified payment path. COD collection is explicitly recorded as a merchant cash receipt and is not represented as a bank/mobile-money confirmation.
-- The deployed Edge Function sources are synced with the corresponding `main` branch files. Current active versions: `whatsapp-webhook` v83 and `platform-admin` v11.
-- The latest quality, Pages deployment, uptime and browser smoke workflows have passed on the verified revision.
+- The current production Edge Functions are ACTIVE: `whatsapp-webhook` v92, `whatsapp-platform` v4, `whatsapp-catalog-sync` v4, `whatsapp-link` v2, `whatsapp-notification-worker` v4, `whatsapp-notification-status` v6, `public-order` v2 and `platform-admin` v11.
+- The deployed `whatsapp-webhook` source was compared with the `main` branch file and matched exactly at the time of verification.
+- Owner-only WhatsApp finance commands are deployed: `FEDHA`, `RIPOTI FEDHA` and `MATUMIZI`. Their service-role-only database wrappers were privilege-checked; expense recording uses the Meta message ID for retry-safe idempotency.
+- The production database currently has 1 shop, 1 product, 2 orders, 0 connected WhatsApp shops and 0 received WhatsApp webhook events. No real WABA merchant/customer acceptance test has been completed.
+- The latest verified workflows passed on revision `b093f48f802cbc5856ab16a1525604a2b04db88f`: Pages deployment, DBS quality checks, browser smoke tests and uptime monitoring. A later documentation-only release-checklist commit has one successful DBS Quality Checks run; do not assume all workflows reran for that docs-only commit.
 
 ### Remaining V1 / launch gates
 
