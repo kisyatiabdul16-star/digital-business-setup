@@ -103,3 +103,120 @@ body{background:var(--dash-bg)!important}
  .workspace-footer{flex-direction:column}.header-actions button{padding:10px 12px!important}
  .content-grid>.card,.side-column>.card,.products-card{padding:19px!important}
 }
+
+
+/* Khan Digital Seller Workspace 3.0 — modern SaaS polish */
+:root{
+  --dash-brand:#087f6a;
+  --dash-brand-dark:#075c4e;
+  --dash-line:#e6eee9;
+  --dash-bg:#f5f8f6;
+}
+body{
+  background:
+    radial-gradient(ellipse at 88% 2%,rgba(8,127,106,.055),transparent 28rem),
+    var(--dash-bg)!important;
+}
+.app-shell{gap:24px!important;padding:26px 30px!important}
+.sidebar{
+  border-color:#e5eee8!important;
+  box-shadow:0 18px 48px rgba(22,59,52,.065)!important;
+}
+.side-brand{padding-bottom:28px!important}
+.side-nav{gap:7px!important}
+.nav-link{
+  min-height:44px;
+  border:1px solid transparent;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease;
+}
+.nav-link:hover{transform:translateX(2px);border-color:#dcece4}
+.nav-link.active{
+  background:linear-gradient(100deg,#e6f4ed,#f3faf6)!important;
+  border-color:#d7ebe0;
+  color:#075c4e!important;
+}
+.workspace-header{padding:5px 2px 0}
+.workspace-header .eyebrow{color:#087f6a}
+.header-actions select{
+  border-color:#e0eae4!important;
+  background:#fff!important;
+  box-shadow:0 3px 12px rgba(22,59,52,.035);
+}
+.header-store-link{
+  color:#075c4e!important;
+  border-color:#dceae2;
+  font-weight:750;
+}
+.welcome-banner{
+  background:
+    radial-gradient(circle at 85% 15%,rgba(255,255,255,.12),transparent 13rem),
+    linear-gradient(115deg,#103b34 0%,#087f6a 68%,#15947a 100%)!important;
+  box-shadow:0 18px 38px rgba(8,87,70,.17)!important;
+}
+.metric-card{
+  border-color:#e5eee8!important;
+  box-shadow:0 8px 24px rgba(22,59,52,.045)!important;
+  transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
+}
+.metric-card:hover{
+  transform:translateY(-3px);
+  border-color:#cfe5d9!important;
+  box-shadow:0 14px 30px rgba(22,59,52,.075)!important;
+}
+.metric-card strong{font-variant-numeric:tabular-nums}
+.quick-card,.content-grid>.card,.side-column>.card,.products-card{
+  border-color:#e5eee8!important;
+}
+.quick-card{min-height:78px}
+.quick-card:focus-visible,.nav-link:focus-visible,.banner-action:focus-visible{
+  outline:3px solid rgba(8,127,106,.28);
+  outline-offset:3px;
+}
+.content-grid>.card,.side-column>.card,.products-card{
+  box-shadow:0 10px 28px rgba(22,59,52,.045)!important;
+}
+.section-kicker{color:#087f6a!important}
+.section-symbol{
+  background:linear-gradient(145deg,#eaf6ef,#f5faf7)!important;
+  border:1px solid #e0eee6;
+}
+#shopForm input,#shopForm textarea,#shopForm select,
+#productForm input,#productForm textarea{
+  border-color:#dfe9e3!important;
+  background:#fbfdfc!important;
+}
+#shopForm input:focus,#shopForm textarea:focus,#shopForm select:focus,
+#productForm input:focus,#productForm textarea:focus{
+  border-color:#087f6a!important;
+  box-shadow:0 0 0 4px rgba(8,127,106,.11)!important;
+}
+.form-footer button,.product-form-actions button{
+  box-shadow:0 7px 16px rgba(8,127,106,.14)!important;
+}
+.product-form{
+  background:linear-gradient(145deg,#f7fbf8,#f2f8f4)!important;
+  border-color:#e3eee7!important;
+}
+.product-item{
+  transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease;
+}
+.product-item:hover{
+  border-color:#cfe5d9!important;
+  box-shadow:0 8px 20px rgba(22,59,52,.055);
+  transform:translateY(-1px);
+}
+.workspace-footer{
+  border-top:1px solid #e5eee8;
+  margin-top:8px;
+}
+@media(max-width:760px){
+  .app-shell{padding:14px!important}
+  .sidebar{box-shadow:0 9px 25px rgba(22,59,52,.06)!important}
+  .side-nav{scrollbar-width:thin;scrollbar-color:#c9ded2 transparent}
+  .nav-link.active{transform:none}
+  .workspace-header{padding:0 2px}
+}
+@media(prefers-reduced-motion:reduce){
+  .metric-card,.nav-link,.quick-card,.product-item{transition:none!important}
+  .metric-card:hover,.nav-link:hover,.quick-card:hover,.product-item:hover{transform:none!important}
+}
