@@ -63,7 +63,7 @@ CREATE OR REPLACE FUNCTION private.queue_whatsapp_variant_inventory_catalog_chan
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$;
+AS $function$
 declare v_shop_id uuid; v_product_id uuid;
 begin
   if tg_op='DELETE' then
@@ -86,7 +86,7 @@ CREATE OR REPLACE FUNCTION private.reserve_inventory_for_order_item()
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$;
+AS $function$
 declare
   v_shop_id uuid; v_status text; v_tracking boolean;
   v_balance record; v_remaining bigint; v_take bigint;
@@ -147,7 +147,7 @@ CREATE OR REPLACE FUNCTION private.finalize_order_inventory_reservation()
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$;
+AS $function$
 declare
   v_item record;
   v_balance record;
@@ -228,7 +228,7 @@ CREATE OR REPLACE FUNCTION private.whatsapp_inventory_update_variant_stock_at_lo
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$;
+AS $function$
 declare
   v_shop_id uuid; v_user_id uuid; v_role text;
   v_product_id uuid; v_product_label text; v_product_matches integer;
@@ -380,7 +380,7 @@ CREATE OR REPLACE FUNCTION private.whatsapp_inventory_variant_products(p_sender_
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$;
+AS $function$
 declare
   v_shop_id uuid; v_role text; v_location_id uuid;
   v_location_matches integer; v_rows jsonb;
