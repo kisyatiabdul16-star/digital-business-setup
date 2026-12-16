@@ -172,7 +172,7 @@ async function processShop(shopId: string, maxJobs = 20) {
           condition: "new",
           category: String(product.category || "General").slice(0, 750),
           product_type: String(product.category || "General").slice(0, 750),
-          url: productUrl(String(product.shop_slug), String(job.product_id)) + "&variant=" + encodeURIComponent(variantId),
+          url: productUrl(String(product.shop_slug), String(job.product_id)).replace("#product-" + String(job.product_id), "&variant=" + encodeURIComponent(variantId) + "#product-" + String(job.product_id)),
           allow_upsert: "true",
           visibility: "published",
         };
