@@ -2623,7 +2623,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     return "TAREHE YA AHADI IMEHIFADHIWA ✓\nPO: "+result.data.reference+"\nSupplier ameahidi kuleta bidhaa: "+result.data.expected_delivery_date+"\nTarehe hii itatumika kupima uwasilishaji kwa wakati.";
   }
 
-  const variantClaimOpenMatch=message.match(/^CLAIM\\s+FUNGUA\\s+VARIANT\\s+([A-Z0-9-]{3,40})\\s*\\|\\s*(.{1,160}?)\\s*\\|\\s*(.{1,120}?)\\s*\\|\\s*([0-9]{1,10})\\s*\\|\\s*(.{3,500})$/i);
+  const variantClaimOpenMatch=message.match(/^CLAIM\s+FUNGUA\s+VARIANT\s+([A-Z0-9-]{3,40})\s*\|\s*(.{1,160}?)\s*\|\s*(.{1,120}?)\s*\|\s*([0-9]{1,10})\s*\|\s*(.{3,500})$/i);
   if(variantClaimOpenMatch) {
     if (!["owner","manager"].includes(String(operator.operator_role||"").toLowerCase())) return "Kufungua dai la variant kunaruhusiwa kwa mmiliki au meneja pekee.";
     const result=await admin.rpc("whatsapp_open_variant_supplier_claim",{
@@ -2747,7 +2747,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       "MADAI YA SUPPLIER",
       "Yasiyojibiwa: "+result.data.open_count+" · Yaliyokubaliwa: "+result.data.accepted_count,
       "Yaliyokataliwa: "+result.data.rejected_count+" · Yaliyofungwa: "+result.data.settled_count,
-      ...rows.slice(0,10).map((row:any)=>row.reference+" · "+row.status.toUpperCase()+"\n"+row.supplier+" / "+row.purchase_order+" / "+row.product+"\nDai: "+row.quantity_claimed+" · Zilizorudishwa: "+(row.quantity_returned||0)+"\nReplacement nzuri: "+(row.replacement_good_units||0)+" · Zenye kasoro: "+(row.replacement_damaged_units||0)+"\nSuluhisho: "+(row.expected_resolution||"bado")+"\nSababu: "+row.reason)
+      ...rows.slice(0,10).map((row:any)=>row.reference+" · "+row.status.toUpperCase()+"\n"+row.supplier+" / "+row.purchase_order+" / "+row.product+(row.variant?" · "+row.variant:"")+"\nDai: "+row.quantity_claimed+" · Zilizorudishwa: "+(row.quantity_returned||0)+"\nReplacement nzuri: "+(row.replacement_good_units||0)+" · Zenye kasoro: "+(row.replacement_damaged_units||0)+"\nSuluhisho: "+(row.expected_resolution||"bado")+"\nSababu: "+row.reason)
     ].join("\n\n");
   }
 
