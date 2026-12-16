@@ -100,6 +100,14 @@ button:disabled{opacity:.5;cursor:not-allowed}
         <a class="quick-card" href="./orders.html"><span class="quick-icon orders-icon">≡</span><span><strong data-i18n="quick_manage_orders">Simamia oda</strong><small data-i18n="quick_manage_orders_text">Thibitisha na fuatilia oda za wateja.</small></span><b>→</b></a>
         <a class="quick-card" id="quickViewStore" href="#shopFormCard"><span class="quick-icon store-icon">↗</span><span><strong data-i18n="quick_view_store">Tazama duka</strong><small data-i18n="quick_view_store_text">Angalia duka kama mteja.</small></span><b>→</b></a>
       </div>
+
+      <section class="recent-orders-panel" aria-labelledby="recentOrdersTitle">
+        <div class="recent-orders-head">
+          <div><span class="section-kicker" data-i18n="live_activity">SHUGHULI ZA BIASHARA</span><h2 id="recentOrdersTitle" data-i18n="recent_orders">Oda za hivi karibuni</h2><p data-i18n="recent_orders_hint">Oda mpya zinazoingia kwenye duka lako.</p></div>
+          <a href="./orders.html" data-i18n="view_all_orders">Tazama oda zote →</a>
+        </div>
+        <div id="recentOrdersList" class="recent-orders-list" aria-live="polite"><p class="recent-orders-empty" data-i18n="recent_orders_loading">Inapakia oda...</p></div>
+      </section>
     </section>
 
     <section class="content-grid">
@@ -171,6 +179,18 @@ const db = window.supabase.createClient(
 
 const translations = {
   sw: {
+    live_activity: "SHUGHULI ZA BIASHARA",
+    recent_orders: "Oda za hivi karibuni",
+    recent_orders_hint: "Oda mpya zinazoingia kwenye duka lako.",
+    view_all_orders: "Tazama oda zote →",
+    recent_orders_loading: "Inapakia oda...",
+    recent_orders_empty: "Bado hakuna oda. Oda mpya zitaonekana hapa.",
+    recent_orders_error: "Imeshindikana kupakia oda za hivi karibuni.",
+    order_status_pending: "Inasubiri",
+    order_status_confirmed: "Imethibitishwa",
+    order_status_completed: "Imekamilika",
+    order_status_cancelled: "Imeghairiwa",
+    order_status_processing: "Inaendelea",
     workspace: "WORKSPACE",
     overview: "Muhtasari",
     shop_settings: "Taarifa za duka",
@@ -275,6 +295,18 @@ const translations = {
   },
 
   en: {
+    live_activity: "LIVE BUSINESS ACTIVITY",
+    recent_orders: "Recent orders",
+    recent_orders_hint: "The latest orders received by your shop.",
+    view_all_orders: "View all orders →",
+    recent_orders_loading: "Loading orders...",
+    recent_orders_empty: "No orders yet. New orders will appear here.",
+    recent_orders_error: "Could not load recent orders.",
+    order_status_pending: "Pending",
+    order_status_confirmed: "Confirmed",
+    order_status_completed: "Completed",
+    order_status_cancelled: "Cancelled",
+    order_status_processing: "Processing",
     workspace: "WORKSPACE",
     overview: "Overview",
     shop_settings: "Shop details",
@@ -478,6 +510,53 @@ document.getElementById("copyPublicShopLink").addEventListener("click", async ()
   }
 });
 
+async function loadRecentOrders(){
+  const root=document.getElementById("recentOrdersList");
+  if(!root||!existingShop)return;
+  root.replaceChildren();
+  const loading=document.createElement("p");
+  loading.className="recent-orders-empty";
+  loading.textContent=t("recent_orders_loading");
+  root.append(loading);
+  try{
+    const {data,error}=await db.from("orders")
+      .select("id,order_reference,customer_name,total_amount,currency,status,created_at")
+      .eq("shop_id",existingShop.id)
+      .order("created_at",{ascending:false})
+      .order("id",{ascending:false})
+      .limit(5);
+    if(error)throw error;
+    root.replaceChildren();
+    if(!data||!data.length){
+      const empty=document.createElement("p");
+      empty.className="recent-orders-empty";
+      empty.textContent=t("recent_orders_empty");
+      root.append(empty);
+      return;
+    }
+    const statusKeys={pending:"order_status_pending",confirmed:"order_status_confirmed",completed:"order_status_completed",cancelled:"order_status_cancelled",processing:"order_status_processing"};
+    for(const order of data){
+      const row=document.createElement("article");row.className="recent-order-row";
+      const details=document.createElement("div");details.className="recent-order-details";
+      const ref=document.createElement("strong");ref.textContent=order.order_reference||("Order #"+String(order.id).slice(0,8));
+      const customer=document.createElement("span");customer.textContent=order.customer_name||"—";
+      const date=document.createElement("small");date.textContent=order.created_at?new Date(order.created_at).toLocaleString():"—";
+      details.append(ref,customer,date);
+      const meta=document.createElement("div");meta.className="recent-order-meta";
+      const amount=document.createElement("strong");const currency=order.currency||existingShop.currency||"TZS";
+      amount.textContent=new Intl.NumberFormat(undefined,{style:"currency",currency,maximumFractionDigits:2}).format(Number(order.total_amount||0));
+      const status=document.createElement("span");const raw=String(order.status||"").toLowerCase();
+      status.className="recent-order-status status-"+raw.replace(/[^a-z0-9_-]/g,"");
+      status.textContent=statusKeys[raw]?t(statusKeys[raw]):(order.status||"—");
+      meta.append(amount,status);row.append(details,meta);root.append(row);
+    }
+  }catch(error){
+    console.error("Recent orders loading failed:",error);
+    root.replaceChildren();const failed=document.createElement("p");
+    failed.className="recent-orders-empty";failed.textContent=t("recent_orders_error");root.append(failed);
+  }
+}
+
 async function loadOverview(){
   if(!existingShop) return;
   const notice = document.getElementById("overviewMessage");
@@ -505,6 +584,7 @@ async function loadOverview(){
       }
     }
     if (hasError) notice.textContent = t("overview_error");
+    await loadRecentOrders();
   } catch (error) {
     console.error("Overview loading failed:",error);
     notice.textContent = t("overview_error");
