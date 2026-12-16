@@ -2214,6 +2214,48 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     ].join("\n");
   }
 
+  const variantTransferCreateMatch=message.match(/^UGAVI\\s+ANZA\\s+VARIANT\\s+(.{2,120}?)\\s*\\|\\s*(.{2,120}?)\\s*\\|\\s*(.{1,150}?)\\s*\\|\\s*(.{1,150}?)\\s*\\|\\s*([0-9]{1,10})(?:\\s*\\|\\s*(.{0,500}))?$/i);
+  if(variantTransferCreateMatch) {
+    const result=await admin.rpc("whatsapp_create_variant_stock_transfer",{
+      p_shop_id:operator.shop_id,p_source_location:variantTransferCreateMatch[1].trim(),
+      p_destination_location:variantTransferCreateMatch[2].trim(),p_product_name:variantTransferCreateMatch[3].trim(),
+      p_variant_name:variantTransferCreateMatch[4].trim(),p_quantity:Number(variantTransferCreateMatch[5]),
+      p_sender_hash:senderHash,p_request_id:crypto.randomUUID(),
+      p_note:(variantTransferCreateMatch[6]||"").trim()||null,
+    });
+    if(result.error) return "Uhamisho wa variant haukuanzishwa: "+(result.error.message||"hakiki eneo, bidhaa, variant na stock.").slice(0,250);
+    return "OMBI LA UHAMISHO WA VARIANT LIMEUNDWA ✓\\nRejea: "+result.data.reference+
+      "\\nBidhaa: "+result.data.product+" · "+result.data.variant+" · "+result.data.quantity+
+      "\\nHali: REQUESTED\\nBaada ya kukagua, mmiliki/meneja atume UGAVI TUMA VARIANT "+result.data.reference;
+  }
+  const variantTransferDispatchMatch=message.match(/^UGAVI\\s+TUMA\\s+VARIANT\\s+(TR-[A-Z0-9]{8,12})$/i);
+  if(variantTransferDispatchMatch) {
+    const result=await admin.rpc("whatsapp_dispatch_variant_stock_transfer",{
+      p_shop_id:operator.shop_id,p_transfer_reference:variantTransferDispatchMatch[1].toUpperCase(),p_sender_hash:senderHash,
+    });
+    if(result.error) return "Uhamisho wa variant haujatolewa: "+(result.error.message||"hakiki ruhusa na stock.").slice(0,250);
+    return "VARIANT IMETOKA GHALA LA CHANZO ✓\\nRejea: "+result.data.reference+
+      "\\nVariant: "+result.data.variant+" · "+result.data.quantity+
+      "\\nTawi lengwa lipokee kwa UGAVI POKEA VARIANT "+result.data.reference+" | nzuri | imeharibika | imepotea";
+  }
+  const variantTransferReceiveMatch=message.match(/^UGAVI\\s+POKEA\\s+VARIANT\\s+(TR-[A-Z0-9]{8,12})\\s*\\|\\s*([0-9]{1,10})\\s*\\|\\s*([0-9]{1,10})\\s*\\|\\s*([0-9]{1,10})(?:\\s*\\|\\s*(.{0,500}))?$/i);
+  if(variantTransferReceiveMatch) {
+    const good=Number(variantTransferReceiveMatch[2]),damaged=Number(variantTransferReceiveMatch[3]),lost=Number(variantTransferReceiveMatch[4]);
+    if(good+damaged+lost<=0) return "Weka angalau kiasi kimoja. Mfano: UGAVI POKEA VARIANT TR-REF | 8 | 1 | 1";
+    const result=await admin.rpc("whatsapp_receive_variant_stock_transfer",{
+      p_shop_id:operator.shop_id,p_transfer_reference:variantTransferReceiveMatch[1].toUpperCase(),
+      p_sender_hash:senderHash,p_request_id:crypto.randomUUID(),p_good_units:good,
+      p_damaged_units:damaged,p_lost_units:lost,p_note:(variantTransferReceiveMatch[5]||"").trim()||null,
+    });
+    if(result.error) return "Upokeaji wa variant haujakamilika: "+(result.error.message||"hakiki kiasi, ruhusa na hali ya uhamisho.").slice(0,250);
+    return ["UPokeaji WA VARIANT UMEREKODIWA ✓","Rejea: "+result.data.reference,
+      "Variant: "+result.data.variant,"Nzuri sasa: "+result.data.good_units_now,
+      "Zilizoharibika sasa: "+result.data.damaged_units_now,
+      "Zilizopotea sasa: "+result.data.lost_units_now,
+      "Bado safarini: "+result.data.remaining_in_transit,"Hali: "+result.data.status.toUpperCase(),
+      "Nzuri zimeingia stock; zilizoharibika zimezuiwa; zilizopotea zimeandikwa kwenye ledger."].join("\\n");
+  }
+
   const transferCreateMatch=message.match(/^UGAVI\s+ANZA\s+(.{2,120}?)\s*\|\s*(.{2,120}?)\s*\|\s*(.{1,150}?)\s*\|\s*([0-9]{1,10})(?:\s*\|\s*(.{0,500}))?$/i);
   if(transferCreateMatch) {
     const result=await admin.rpc("whatsapp_create_stock_transfer",{
@@ -3658,6 +3700,9 @@ Deno.serve(async (req: Request) => {
 
           KM_ADD_PRODUCT: managerLanguage === "en" ? "Add a product using this format (commands are entered in Swahili):\nONGEZA Product name | Price\nExample: ONGEZA Sugar 1kg | 3000" : "Tuma bidhaa mpya kwa muundo huu:\nONGEZA Jina la bidhaa | Bei\nMfano: ONGEZA Sukari 1kg | 3000",
           KM_STAFF: managerLanguage === "en" ? "TEAM MANAGEMENT\nInvite: ADD STAFF Name | Phone | manager/staff\nExample: ADD STAFF Asha | 255712345678 | staff\nList: STAFF\nRemove: REMOVE STAFF Phone\nInvitations are tied to one number, expire after 15 minutes and can be used once. Only the owner can invite or remove staff.\nChange a price: PRICE Product name | New price." : "USIMAMIZI WA TIMU\nAlika: ONGEZA MFANYAKAZI Jina | Simu | manager/staff\nMfano: ONGEZA MFANYAKAZI Asha | 255712345678 | staff\nOrodha: WAFANYAKAZI\nOndoa: ONDOA MFANYAKAZI Simu\nMwaliko ni wa namba maalum, unaisha dakika 15 na hutumika mara moja. Mmiliki pekee ndiye anayeweza kualika au kuondoa timu.\nKubadili bei bado: BEI Jina | Bei mpya.",
+          KM_TRANSFERS: managerLanguage === "en"
+            ? "VARIANT STOCK TRANSFERS\\nCreate: UGAVI ANZA VARIANT | Source | Destination | Product | Variant | Quantity | Note\\nDispatch: UGAVI TUMA VARIANT TR-REFERENCE\\nReceive: UGAVI POKEA VARIANT TR-REFERENCE | good | damaged | lost | note\\nExample: UGAVI ANZA VARIANT | Main Warehouse | Branch A | T-Shirt | Blue / Large | 12"
+            : "UHAMISHO WA STOCK ZA VARIANT\\nAnzisha: UGAVI ANZA VARIANT | Chanzo | Unakopeleka | Bidhaa | Variant | Kiasi | Maelezo\\nToa: UGAVI TUMA VARIANT TR-REJEA\\nPokea: UGAVI POKEA VARIANT TR-REJEA | nzuri | zilizoharibika | zilizopotea | maelezo\\nMfano: UGAVI ANZA VARIANT | Ghala Kuu | Tawi A | T-shirt | Blue / Large | 12",
           KM_CHANGE_PRICE: managerLanguage === "en" ? "Change a product price using this format (command is entered in Swahili):\nBEI Product name | New price\nExample: BEI Sugar 1kg | 3500" : "Tuma mabadiliko ya bei kwa muundo huu:\nBEI Jina la bidhaa | Bei mpya\nMfano: BEI Sukari 1kg | 3500",
           KM_CONFIRM_ORDER: managerLanguage === "en" ? "Send (Swahili command): THIBITISHA ODA REFERENCE\nExample: THIBITISHA ODA KD-12345" : "Tuma: THIBITISHA ODA REJEA\nMfano: THIBITISHA ODA KD-12345",
           KM_COMPLETE_ORDER: managerLanguage === "en" ? "Send (Swahili command): KAMILISHA ODA REFERENCE\nExample: KAMILISHA ODA KD-12345" : "Tuma: KAMILISHA ODA REJEA\nMfano: KAMILISHA ODA KD-12345",
