@@ -924,6 +924,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
       command = englishAliases[normalized] || command;
       const commandPrefixes: Array<[RegExp, string]> = [
                 [/^OPEN\s+VARIANT\s+CLAIM\s+/i, "CLAIM FUNGUA VARIANT "],
+        [/^ADD\s+VARIANT\s+TO\s+PO\s+/i, "PO ONGEZA VARIANT "],
         [/^CREATE\s+VARIANT\s+PO\s+/i, "PO ANZA VARIANT "],
         [/^RECEIVE\s+VARIANT\s+PO\s+/i, "PO POKEA VARIANT KAGUZI "],
 [/^ADD\s+VARIANT\s+/i, "VARIANT ONGEZA "],
@@ -2471,6 +2472,30 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       "Tuma PO IDHINI "+po.order_reference+" | sababu ya manunuzi ili ianze approval."].join("\n");
   }
 
+  const addVariantPoLineMatch=message.match(/^PO\s+ONGEZA\s+VARIANT\s+([A-Z0-9-]{3,40})\s*\|\s*(.{2,160}?)\s*\|\s*(.{1,120}?)\s*\|\s*([0-9]{1,10})\s*\|\s*([0-9]{1,12}(?:\.[0-9]{1,2})?)$/i);
+  if(addVariantPoLineMatch) {
+    if (!["owner","manager"].includes(String(operator.operator_role||"").toLowerCase())) return "Kuongeza mstari wa PO kunaruhusiwa kwa mmiliki au meneja pekee.";
+    const result=await admin.rpc("whatsapp_add_variant_purchase_order_item",{
+      p_sender_hash:senderHash,p_order_reference:addVariantPoLineMatch[1].toUpperCase(),
+      p_product_name:addVariantPoLineMatch[2].trim(),p_variant_name:addVariantPoLineMatch[3].trim(),
+      p_quantity:Number(addVariantPoLineMatch[4]),p_unit_cost:Number(addVariantPoLineMatch[5]),
+    });
+    if(result.error) {
+      const detail=result.error.message||"";
+      if(detail.includes("Variant already exists")) return "Variant hiyo tayari ipo kwenye PO hii. Kila variant iwe na mstari mmoja tu.";
+      if(detail.includes("Only unsubmitted draft")) return "PO hii tayari imetumwa au imeombewa idhini. Haiwezi kuongezewa mstari.";
+      if(detail.includes("Product not found")) return "Bidhaa haijapatikana kwenye katalogi ya duka.";
+      if(detail.includes("variant not found")) return "Variant haipo au imezimwa. Tumia VARIANT ORODHA bidhaa.";
+      return "Mstari wa variant haukuongezwa. Hakiki PO, bidhaa, variant, kiasi na gharama.";
+    }
+    return ["VARIANT IMEONGEZWA KWENYE PO ✓","PO: "+result.data.order_reference,
+      "Bidhaa: "+result.data.product_name,"Variant: "+result.data.variant_name,
+      "Kiasi: "+result.data.quantity,"Gharama ya kipande: "+result.data.unit_cost+" "+result.data.currency,
+      "Jumla ya mstari: "+result.data.line_total+" "+result.data.currency,
+      "Mistari yote ya PO: "+result.data.line_count,"Jumla ya PO: "+result.data.estimated_total+" "+result.data.currency,
+      "Hali: DRAFT · IDHINI INASUBIRI","Ongeza variants nyingine kisha tuma PO IDHINI "+result.data.order_reference+" | sababu."].join("\n");
+  }
+
   const poCreateMatch=message.match(/^PO\s+ANZA\s+(.{2,120}?)\s*\|\s*(.{2,160}?)\s*\|\s*([0-9]{1,10})\s*\|\s*([0-9]{1,12}(?:\.[0-9]{1,2})?)$/i);
   if(poCreateMatch) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kuandaa manunuzi kunaruhusiwa kwa mmiliki au meneja pekee.";
@@ -2890,6 +2915,8 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       "OMBI KATAA ref | sababu — kataa ombi",
       "OMBI GEUZA ref | supplier — geuza ombi lililoidhinishwa kuwa PO",
       "PO ANZA supplier | bidhaa | kiasi | gharama ya kipande — tengeneza draft",
+      "PO ANZA VARIANT supplier | bidhaa | variant | kiasi | gharama ya kipande — tengeneza draft ya variant",
+      "PO ONGEZA VARIANT PO-REF | bidhaa | variant | kiasi | gharama — ongeza mstari kwenye draft ya PO",
       "MANUNUZI — angalia purchase orders",
       "PO TUMA rejea — thibitisha kuwa umetuma oda kwa supplier",
       "PO IDHINI rejea | maelezo — omba idhini ya manunuzi kabla ya kutuma",
