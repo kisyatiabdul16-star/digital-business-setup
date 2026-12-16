@@ -914,9 +914,9 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
         [/^SET\\s+STOCK\\s+/i, "WEKA STOCK "],
         [/^ADD\\s+STOCK\\s+/i, "ONGEZA STOCK "],
         [/^REDUCE\\s+STOCK\\s+/i, "PUNGUZA STOCK "],
-        [/^SET\\s+VARIANT\\s+STOCK\\s+/i, "WEKA VARIANT STOCK "],
-        [/^ADD\\s+VARIANT\\s+STOCK\\s+/i, "ONGEZA VARIANT STOCK "],
-        [/^REDUCE\\s+VARIANT\\s+STOCK\\s+/i, "PUNGUZA VARIANT STOCK "],
+        [/^SET\s+VARIANT\s+STOCK\s+/i, "WEKA VARIANT STOCK "],
+        [/^ADD\s+VARIANT\s+STOCK\s+/i, "ONGEZA VARIANT STOCK "],
+        [/^REDUCE\s+VARIANT\s+STOCK\s+/i, "PUNGUZA VARIANT STOCK "],
         [/^LIST\\s+STAFF$/i, "WAFANYAKAZI"],
       ];
       for (const [pattern, prefix] of commandPrefixes) {
@@ -3095,7 +3095,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     ).join("\n");
   }
 
-  const variantStockMatch = message.match(/^(WEKA|ONGEZA|PUNGUZA)\\s+VARIANT\\s+STOCK\\s+(.{1,150}?)\\s*\\|\\s*(.{1,150}?)\\s*\\|\\s*([0-9][0-9,]*)\\s*\\|\\s*(.{2,100})$/i);
+  const variantStockMatch = message.match(/^(WEKA|ONGEZA|PUNGUZA)\s+VARIANT\s+STOCK\s+(.{1,150}?)\s*\|\s*(.{1,150}?)\s*\|\s*([0-9][0-9,]*)\s*\|\s*(.{2,100})$/i);
   if (variantStockMatch) {
     const action = variantStockMatch[1].toUpperCase();
     const productName = variantStockMatch[2].trim();
@@ -3137,7 +3137,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       "\nInayopatikana: " + stock.available;
   }
 
-  const variantStockReportMatch = message.match(/^STOCK\\s+VARIANTS?(?:\\s+(?:ENEO|AT|LOCATION)\\s+(.{2,100}))?$/i);
+  const variantStockReportMatch = message.match(/^STOCK\s+VARIANTS?(?:\s+(?:ENEO|AT|LOCATION)\s+(.{2,100}))?$/i);
   if (variantStockReportMatch) {
     const result = await admin.schema("private").rpc("whatsapp_inventory_variant_products", {
       p_sender_hash: senderHash,
