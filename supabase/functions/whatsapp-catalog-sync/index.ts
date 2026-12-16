@@ -169,7 +169,7 @@ async function processShop(shopId: string, maxJobs = 20) {
           image_url: String(product.image_url),
           price: priceInMinorUnits(variant.price ?? product.price),
           currency: String(product.currency).toUpperCase(),
-          availability: product.is_available ? "in stock" : "out of stock",
+          availability: product.is_available && (!variant.stock_tracked || Number(variant.available_stock || 0) > 0) ? "in stock" : "out of stock",
           condition: "new",
           category: String(product.category || "General").slice(0, 750),
           product_type: String(product.category || "General").slice(0, 750),
