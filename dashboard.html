@@ -1025,10 +1025,11 @@ async function openProductVariantManager(product, panel, trigger) {
       toggle.addEventListener("click", async () => {
         toggle.disabled = true;
         try {
-          const { error: toggleError } = await db.rpc("whatsapp_product_variant_set_active", {
+          const { data: toggled, error: toggleError } = await db.rpc("whatsapp_product_variant_set_active", {
             p_product_id: product.id, p_variant_id: variant.id, p_is_active: !variant.is_active
           });
           if (toggleError) throw toggleError;
+          if (toggled !== true) throw new Error("variant_status_not_updated");
           await syncWhatsAppCatalogueQuietly();
           await refreshVariants();
           feedback.textContent = t("variant_saved");
@@ -1059,12 +1060,13 @@ async function openProductVariantManager(product, panel, trigger) {
     }
     submit.disabled = true;
     try {
-      const { error } = await db.rpc("whatsapp_product_variant_save", {
+      const { data: savedVariantId, error } = await db.rpc("whatsapp_product_variant_save", {
         p_product_id: product.id, p_variant_id: editingVariantId, p_name: variantName,
         p_attributes: parsedAttributes, p_sku: sku.value.trim() || null,
         p_price_override: override
       });
       if (error) throw error;
+      if (!savedVariantId) throw new Error("variant_save_not_confirmed");
       name.value = ""; sku.value = ""; color.value = ""; size.value = ""; model.value = ""; price.value = "";
       editingVariantId = null; editingAttributes = {};
       submit.textContent = t("variant_add");
