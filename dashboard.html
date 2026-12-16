@@ -110,7 +110,20 @@ button:disabled{opacity:.5;cursor:not-allowed}
       </section>
     </section>
 
-    <section class="content-grid">
+    <section class="verified-sales-panel" aria-labelledby="verifiedSalesTitle">
+  <div class="recent-orders-head">
+    <div><span class="section-kicker" data-i18n="verified_sales_kicker">MALIPO YALIYOTHIBITISHWA</span><h2 id="verifiedSalesTitle" data-i18n="verified_sales_title">Mauzo yaliyothibitishwa</h2><p data-i18n="verified_sales_hint">Malipo yaliyothibitishwa na mfumo ndani ya siku 30 zilizopita.</p></div>
+    <span class="verified-window" data-i18n="last_30_days">Siku 30</span>
+  </div>
+  <div id="verifiedSalesSummary" class="verified-sales-summary" aria-live="polite"><p class="recent-orders-empty" data-i18n="verified_sales_loading">Inapakia taarifa za malipo...</p></div>
+  <div class="verified-sales-chart-wrap">
+    <div class="verified-sales-chart-title"><strong data-i18n="verified_sales_daily">Mwenendo wa malipo kwa siku</strong><small id="verifiedSalesChartCurrency"></small></div>
+    <div id="verifiedSalesChart" class="verified-sales-chart" role="img" aria-label="Verified payments over the last 30 days"></div>
+  </div>
+  <p id="verifiedSalesNote" class="verified-sales-note" role="status" aria-live="polite"></p>
+</section>
+
+<section class="content-grid">
       <section class="card setup-card" id="shopFormCard">
         <div class="section-heading"><div><span class="section-kicker" data-i18n="business_profile">BUSINESS PROFILE</span><h2 data-i18n="heading">Sanidi duka lako</h2><p class="subtitle" data-i18n="intro">Jaza taarifa za biashara yako ili tuanze kujenga duka lako la mtandaoni.</p></div><span class="section-symbol">▣</span></div>
         <form id="shopForm">
@@ -186,6 +199,18 @@ const translations = {
     recent_orders_loading: "Inapakia oda...",
     recent_orders_empty: "Bado hakuna oda. Oda mpya zitaonekana hapa.",
     recent_orders_error: "Imeshindikana kupakia oda za hivi karibuni.",
+    verified_sales_kicker: "MALIPO YALIYOTHIBITISHWA",
+    verified_sales_title: "Mauzo yaliyothibitishwa",
+    verified_sales_hint: "Malipo yaliyothibitishwa na mfumo ndani ya siku 30 zilizopita.",
+    verified_sales_loading: "Inapakia taarifa za malipo...",
+    verified_sales_error: "Imeshindikana kupakia taarifa za malipo yaliyothibitishwa.",
+    verified_sales_empty: "Bado hakuna malipo yaliyothibitishwa ndani ya siku 30.",
+    verified_sales_daily: "Mwenendo wa malipo kwa siku",
+    verified_sales_count: "Malipo yaliyothibitishwa",
+    last_30_days: "Siku 30",
+    no_verified_payments: "Hakuna malipo yaliyothibitishwa",
+    other_currency: "Sarafu nyingine",
+    verified_sales_security_note: "Oda ambazo hazijalipwa au ambazo malipo yake hayajathibitishwa hazijahesabiwa kama mauzo."
     order_status_pending: "Inasubiri",
     order_status_confirmed: "Imethibitishwa",
     order_status_completed: "Imekamilika",
@@ -302,6 +327,18 @@ const translations = {
     recent_orders_loading: "Loading orders...",
     recent_orders_empty: "No orders yet. New orders will appear here.",
     recent_orders_error: "Could not load recent orders.",
+    verified_sales_kicker: "VERIFIED PAYMENTS",
+    verified_sales_title: "Verified sales",
+    verified_sales_hint: "Payments verified by the platform during the last 30 days.",
+    verified_sales_loading: "Loading payment information...",
+    verified_sales_error: "Could not load verified payment information.",
+    verified_sales_empty: "No verified payments in the last 30 days.",
+    verified_sales_daily: "Daily payment trend",
+    verified_sales_count: "Verified payments",
+    last_30_days: "30 days",
+    no_verified_payments: "No verified payments",
+    other_currency: "Other currencies",
+    verified_sales_security_note: "Unpaid orders and payments that have not been verified are excluded from sales."
     order_status_pending: "Pending",
     order_status_confirmed: "Confirmed",
     order_status_completed: "Completed",
@@ -450,6 +487,7 @@ function applyLanguage() {
   if (existingShop) {
     saveButton.textContent = t("update");
     loadProducts();
+    loadVerifiedSalesTrend();
   } else {
     saveButton.textContent = t("save");
   }
@@ -557,6 +595,70 @@ async function loadRecentOrders(){
   }
 }
 
+async function loadVerifiedSalesTrend(){
+  const summary=document.getElementById("verifiedSalesSummary");
+  const chart=document.getElementById("verifiedSalesChart");
+  const note=document.getElementById("verifiedSalesNote");
+  const chartCurrency=document.getElementById("verifiedSalesChartCurrency");
+  if(!summary||!chart||!existingShop)return;
+  summary.replaceChildren();chart.replaceChildren();note.textContent="";
+  const loading=document.createElement("p");
+  loading.className="recent-orders-empty";loading.textContent=t("verified_sales_loading");summary.append(loading);
+  try{
+    const {data,error}=await db.rpc("seller_verified_payment_trend",{p_shop_id:existingShop.id});
+    if(error)throw error;
+    summary.replaceChildren();chart.replaceChildren();
+    const rows=Array.isArray(data)?data:[];
+    if(!rows.length){
+      const empty=document.createElement("p");empty.className="recent-orders-empty";
+      empty.textContent=t("verified_sales_empty");summary.append(empty);
+      chartCurrency.textContent=existingShop.currency||"TZS";
+      note.textContent=t("verified_sales_security_note");
+      return;
+    }
+    const totals=new Map();
+    for(const row of rows){
+      const currency=String(row.currency||existingShop.currency||"TZS");
+      const current=totals.get(currency)||{amount:0,count:0};
+      current.amount+=Number(row.verified_amount||0);
+      current.count+=Number(row.verified_payments||0);
+      totals.set(currency,current);
+    }
+    for(const [currency,total] of totals){
+      const card=document.createElement("article");card.className="verified-currency-card";
+      const label=document.createElement("span");label.textContent=currency;
+      const amount=document.createElement("strong");
+      amount.textContent=new Intl.NumberFormat(undefined,{style:"currency",currency,maximumFractionDigits:2}).format(total.amount);
+      const count=document.createElement("small");count.textContent=total.count.toLocaleString()+" · "+t("verified_sales_count");
+      card.append(label,amount,count);summary.append(card);
+    }
+    const primaryCurrency=existingShop.currency||"TZS";
+    const daily=rows.filter(row=>String(row.currency)===primaryCurrency);
+    chartCurrency.textContent=primaryCurrency;
+    if(!daily.length){
+      const empty=document.createElement("p");empty.className="recent-orders-empty";
+      empty.textContent=t("no_verified_payments");chart.append(empty);
+    }else{
+      const max=Math.max(...daily.map(row=>Number(row.verified_amount||0)),1);
+      for(const row of daily){
+        const item=document.createElement("div");item.className="verified-bar-item";
+        const bar=document.createElement("div");bar.className="verified-bar";
+        const value=Number(row.verified_amount||0);
+        bar.style.height=Math.max(5,Math.round(value/max*100))+"%";
+        bar.title=new Date(row.payment_day+"T12:00:00").toLocaleDateString()+" · "+new Intl.NumberFormat(undefined,{style:"currency",currency:primaryCurrency,maximumFractionDigits:0}).format(value);
+        const day=document.createElement("small");day.textContent=new Date(row.payment_day+"T12:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short"});
+        item.append(bar,day);chart.append(item);
+      }
+    }
+    note.textContent=t("verified_sales_security_note");
+  }catch(error){
+    console.error("Verified sales loading failed:",error);
+    summary.replaceChildren();chart.replaceChildren();
+    const failed=document.createElement("p");failed.className="recent-orders-empty";
+    failed.textContent=t("verified_sales_error");summary.append(failed);
+  }
+}
+
 async function loadOverview(){
   if(!existingShop) return;
   const notice = document.getElementById("overviewMessage");
@@ -585,6 +687,7 @@ async function loadOverview(){
     }
     if (hasError) notice.textContent = t("overview_error");
     await loadRecentOrders();
+    await loadVerifiedSalesTrend();
   } catch (error) {
     console.error("Overview loading failed:",error);
     notice.textContent = t("overview_error");
