@@ -923,7 +923,9 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
       const normalized = command.trim().toUpperCase();
       command = englishAliases[normalized] || command;
       const commandPrefixes: Array<[RegExp, string]> = [
-        [/^ADD\s+VARIANT\s+/i, "VARIANT ONGEZA "],
+                [/^CREATE\s+VARIANT\s+PO\s+/i, "PO ANZA VARIANT "],
+        [/^RECEIVE\s+VARIANT\s+PO\s+/i, "PO POKEA VARIANT KAGUZI "],
+[/^ADD\s+VARIANT\s+/i, "VARIANT ONGEZA "],
         [/^EDIT\s+VARIANT\s+/i, "VARIANT BADILI "],
         [/^DISABLE\s+VARIANT\s+/i, "VARIANT ZIMA "],
         [/^ENABLE\s+VARIANT\s+/i, "VARIANT WASHA "],
@@ -2443,6 +2445,31 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       "\nPO status: DRAFT · IDHINI INASUBIRI\nTuma PO IDHINI "+result.data.purchase_order_reference+" | sababu ili ianze idhini ya PO.";
   }
 
+  const variantPoCreateMatch=message.match(/^PO\s+ANZA\s+VARIANT\s+(.{2,120}?)\s*\|\s*(.{2,160}?)\s*\|\s*(.{1,120}?)\s*\|\s*([0-9]{1,10})\s*\|\s*([0-9]{1,12}(?:\.[0-9]{1,2})?)$/i);
+  if(variantPoCreateMatch) {
+    if (!["owner","manager"].includes(String(operator.operator_role||"").toLowerCase())) return "Kuandaa PO za variant kunaruhusiwa kwa mmiliki au meneja pekee.";
+    const created=await admin.rpc("whatsapp_create_variant_purchase_order_by_name",{
+      p_sender_hash:senderHash,p_supplier_name:variantPoCreateMatch[1].trim(),
+      p_product_name:variantPoCreateMatch[2].trim(),p_variant_name:variantPoCreateMatch[3].trim(),
+      p_quantity:Number(variantPoCreateMatch[4]),p_unit_cost:Number(variantPoCreateMatch[5]),
+      p_currency:String(operator.currency||"TZS"),
+    });
+    if(created.error) {
+      const detail=created.error.message||"";
+      if(detail.includes("Supplier not found")) return "Supplier huyo hajasajiliwa au amezimwa. Tumia SUPPLIERS au SUPPLIER ONGEZA.";
+      if(detail.includes("Product not found")) return "Bidhaa haijapatikana kwenye katalogi ya duka.";
+      if(detail.includes("variant not found")) return "Variant haipo au imezimwa. Tumia VARIANT ORODHA bidhaa.";
+      if(detail.includes("owner or manager")) return "Mmiliki au meneja mwenye WhatsApp iliyounganishwa pekee ndiye anayeweza kuunda PO.";
+      return "Draft ya PO ya variant haikuundwa. Hakiki supplier, bidhaa, variant, kiasi na gharama.";
+    }
+    const po=created.data;
+    return ["DRAFT YA PO YA VARIANT IMETENGENEZWA ✓","Rejea: "+po.order_reference,
+      "Supplier: "+po.supplier,"Bidhaa: "+po.product_name,"Variant: "+po.variant_name,
+      "Kiasi: "+po.quantity,"Gharama ya kipande: "+po.unit_cost+" "+po.currency,
+      "Jumla: "+po.total_cost+" "+po.currency,"Hali: DRAFT · IDHINI INASUBIRI",
+      "Tuma PO IDHINI "+po.order_reference+" | sababu ya manunuzi ili ianze approval."].join("\n");
+  }
+
   const poCreateMatch=message.match(/^PO\s+ANZA\s+(.{2,120}?)\s*\|\s*(.{2,160}?)\s*\|\s*([0-9]{1,10})\s*\|\s*([0-9]{1,12}(?:\.[0-9]{1,2})?)$/i);
   if(poCreateMatch) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kuandaa manunuzi kunaruhusiwa kwa mmiliki au meneja pekee.";
@@ -2699,6 +2726,35 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     ].join("\n\n");
   }
 
+  const variantInspectedReceiveMatch=message.match(/^PO\s+POKEA\s+VARIANT\s+KAGUZI\s+([A-Z0-9-]{3,40})\s*\|\s*(.{1,160}?)\s*\|\s*(.{1,120}?)\s*\|\s*([0-9]{1,10})\s*\|\s*([0-9]{1,10})\s*\|\s*(.{1,120}?)(?:\s*\|\s*(.{0,500}))?$/i);
+  if(variantInspectedReceiveMatch) {
+    if (!["owner","manager"].includes(String(operator.operator_role||"").toLowerCase())) return "Upokeaji wa PO za variant unaruhusiwa kwa mmiliki au meneja pekee.";
+    const received=Number(variantInspectedReceiveMatch[4]),damaged=Number(variantInspectedReceiveMatch[5]);
+    if(damaged>received) return "Kiasi kilichoharibika hakiwezi kuzidi kiasi kilichofika.";
+    const result=await admin.rpc("whatsapp_receive_variant_purchase_order_inspected",{
+      p_sender_hash:senderHash,p_order_reference:variantInspectedReceiveMatch[1].toUpperCase(),
+      p_product_name:variantInspectedReceiveMatch[2].trim(),p_variant_name:variantInspectedReceiveMatch[3].trim(),
+      p_quantity_received:received,p_quantity_damaged:damaged,p_location_name:variantInspectedReceiveMatch[6].trim(),
+      p_quality_note:variantInspectedReceiveMatch[7]?.trim()||null,p_request_id:crypto.randomUUID(),
+    });
+    if(result.error) {
+      const detail=result.error.message||"";
+      if(detail.includes("exceeds outstanding")) return "Kiasi kimezidi kilichobaki kwenye PO ya variant. Angalia MANUNUZI.";
+      if(detail.includes("must be submitted")) return "Kwanza tuma PO kwa supplier kwa PO TUMA "+variantInspectedReceiveMatch[1].toUpperCase()+".";
+      if(detail.includes("variant not found")) return "Bidhaa na variant hazilingani na mstari wa PO.";
+      if(detail.includes("location not found")) return "Location haipo au haijawashwa. Tuma LOCATIONS kuona majina sahihi.";
+      return "Upokeaji wa variant haukufaulu. Hakiki PO, variant, kiasi na location.";
+    }
+    return ["GOODS RECEIPT YA VARIANT IMEFANIKIWA ✓","PO: "+result.data.reference,
+      "Bidhaa: "+result.data.product,"Variant: "+result.data.variant,
+      "Zilizofika: "+result.data.quantity_received_now,
+      "Nzuri zimeingia variant stock: "+result.data.quantity_good_now,
+      "Zilizoharibika zimezuiwa: "+result.data.quantity_damaged_now,
+      "Variant on-hand: "+result.data.on_hand,"Inayopatikana: "+result.data.available_after_receipt,
+      "Location: "+result.data.location,"PO status: "+result.data.status.toUpperCase(),
+      "Receipt na inventory ledger zimehifadhiwa."].join("\n");
+  }
+
   const inspectedReceiveMatch=message.match(/^PO\s+POKEA\s+KAGUZI\s+([A-Z0-9-]{3,40})\s*\|\s*(.{1,160}?)\s*\|\s*([0-9]{1,10})\s*\|\s*([0-9]{1,10})\s*\|\s*(.{1,120}?)(?:\s*\|\s*(.{0,500}))?$/i);
   if(inspectedReceiveMatch) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Ukaguzi na upokeaji wa bidhaa unaruhusiwa kwa mmiliki au meneja pekee.";
@@ -2763,7 +2819,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     const snapshot=await admin.rpc("whatsapp_purchase_order_snapshot",{p_shop_id:operator.shop_id});
     if(snapshot.error) throw new Error("purchase_order_snapshot_failed");
     const rows=Array.isArray(snapshot.data?.orders)?snapshot.data.orders:[];
-    return rows.length ? "MANUNUZI YA DUKA\n"+rows.slice(0,10).map((po:any)=>po.reference+" · "+po.status.toUpperCase()+" · IDHINI: "+String(po.approval_status||"pending").toUpperCase()+"\n"+po.supplier+" — "+po.product+"\n"+po.quantity_received+"/"+po.quantity_ordered+" received · "+po.total_cost+" "+po.currency).join("\n\n") : "Bado hakuna draft ya manunuzi. Tumia PO ANZA supplier | bidhaa | kiasi | gharama ya kipande.";
+    return rows.length ? "MANUNUZI YA DUKA\n"+rows.slice(0,10).map((po:any)=>po.reference+" · "+po.status.toUpperCase()+" · IDHINI: "+String(po.approval_status||"pending").toUpperCase()+"\n"+po.supplier+" — "+po.product+(po.variant?" · "+po.variant:"")+"\n"+po.quantity_received+"/"+po.quantity_ordered+" received · "+po.total_cost+" "+po.currency).join("\n\n") : "Bado hakuna draft ya manunuzi. Tumia PO ANZA supplier | bidhaa | kiasi | gharama ya kipande.";
   }
 
   if (/^(MENYU|MENU|MSAADA|HELP)$/i.test(message)) {
