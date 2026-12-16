@@ -914,6 +914,9 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
         [/^SET\\s+STOCK\\s+/i, "WEKA STOCK "],
         [/^ADD\\s+STOCK\\s+/i, "ONGEZA STOCK "],
         [/^REDUCE\\s+STOCK\\s+/i, "PUNGUZA STOCK "],
+        [/^SET\\s+VARIANT\\s+STOCK\\s+/i, "WEKA VARIANT STOCK "],
+        [/^ADD\\s+VARIANT\\s+STOCK\\s+/i, "ONGEZA VARIANT STOCK "],
+        [/^REDUCE\\s+VARIANT\\s+STOCK\\s+/i, "PUNGUZA VARIANT STOCK "],
         [/^LIST\\s+STAFF$/i, "WAFANYAKAZI"],
       ];
       for (const [pattern, prefix] of commandPrefixes) {
@@ -2707,6 +2710,11 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       "WEKA STOCK jina | kiasi | eneo — weka stock eneo maalum",
       "ONGEZA STOCK jina | kiasi | eneo — ongeza stock eneo maalum",
       "PUNGUZA STOCK jina | kiasi | eneo — punguza stock eneo maalum",
+      "STOCK VARIANTS — angalia stock ya kila size/rangi/model",
+      "STOCK VARIANT ENEO jina — angalia variants za eneo moja",
+      "WEKA VARIANT STOCK bidhaa | variant | kiasi | eneo — weka stock ya chaguo",
+      "ONGEZA VARIANT STOCK bidhaa | variant | kiasi | eneo — ongeza stock ya chaguo",
+      "PUNGUZA VARIANT STOCK bidhaa | variant | kiasi | eneo — punguza stock ya chaguo",
       "ONGEZA jina la bidhaa | bei — ongeza bidhaa",
       "BEI jina la bidhaa | bei mpya — badilisha bei",
       "THIBITISHA ODA rejea — kubali oda",
@@ -3082,6 +3090,70 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       String(index + 1) + ". " + item.product_name +
       " · Iliyopo: " + item.on_hand +
       " · Iliyohifadhiwa: " + item.reserved +
+      " · Inayopatikana: " + item.available +
+      (item.low_stock ? " · STOCK NDOGO" : "")
+    ).join("\n");
+  }
+
+  const variantStockMatch = message.match(/^(WEKA|ONGEZA|PUNGUZA)\\s+VARIANT\\s+STOCK\\s+(.{1,150}?)\\s*\\|\\s*(.{1,150}?)\\s*\\|\\s*([0-9][0-9,]*)\\s*\\|\\s*(.{2,100})$/i);
+  if (variantStockMatch) {
+    const action = variantStockMatch[1].toUpperCase();
+    const productName = variantStockMatch[2].trim();
+    const variantName = variantStockMatch[3].trim();
+    const quantity = Number(variantStockMatch[4].replace(/,/g, ""));
+    const locationName = variantStockMatch[5].trim();
+    if (!Number.isSafeInteger(quantity) || quantity < 0 || quantity > 1000000000 ||
+        (action !== "WEKA" && quantity < 1)) {
+      return "Kiasi si sahihi. Mfano: WEKA VARIANT STOCK Shati | Blue M | 12 | Ghala Kuu";
+    }
+    const result = await admin.schema("private").rpc("whatsapp_inventory_update_variant_stock_at_location", {
+      p_sender_hash: senderHash,
+      p_product_name: productName,
+      p_variant_name: variantName,
+      p_location_name: locationName,
+      p_action: action === "WEKA" ? "set" : action === "ONGEZA" ? "add" : "subtract",
+      p_quantity: quantity,
+      p_request_id: crypto.randomUUID(),
+      p_note: "WhatsApp merchant variant stock update",
+    });
+    if (result.error) {
+      const detail = result.error.message || "";
+      if (detail.includes("Product not found")) return "Sijapata bidhaa hiyo. Tuma BIDHAA kuona majina sahihi.";
+      if (detail.includes("variant not found")) return "Sijapata variant hiyo hai. Hakiki jina lake kwenye chaguo za bidhaa.";
+      if (detail.includes("location") && (detail.includes("not found") || detail.includes("assigned"))) return "Eneo halipo au huna ruhusa ya kulisimamia. Tuma MAENEO STOCK kuona maeneo yako.";
+      if (detail.includes("ambiguous")) return "Kuna bidhaa, variant au eneo zaidi ya moja lenye jina hilo. Tumia jina la kipekee.";
+      if (detail.includes("Permission denied") || detail.includes("not assigned")) return "Huna ruhusa ya kubadilisha stock katika eneo hilo.";
+      if (detail.includes("reserved") || detail.includes("blocked")) return "Huwezi kupunguza stock chini ya kiasi kilichohifadhiwa au kilichozuiwa.";
+      throw new Error("whatsapp_variant_inventory_update_failed");
+    }
+    const stock = result.data || {};
+    if (stock.duplicate) return "Ombi hili la stock ya variant tayari lilishughulikiwa.";
+    return "STOCK YA VARIANT IMEBORESHWA ✓\n" +
+      (stock.product_name || productName) + " · " + (stock.variant_name || variantName) +
+      "\nEneo: " + (stock.location || locationName) +
+      "\nIliyopo: " + stock.on_hand +
+      "\nIliyohifadhiwa: " + stock.reserved +
+      "\nImezuiwa: " + stock.blocked +
+      "\nInayopatikana: " + stock.available;
+  }
+
+  const variantStockReportMatch = message.match(/^STOCK\\s+VARIANTS?(?:\\s+(?:ENEO|AT|LOCATION)\\s+(.{2,100}))?$/i);
+  if (variantStockReportMatch) {
+    const result = await admin.schema("private").rpc("whatsapp_inventory_variant_products", {
+      p_sender_hash: senderHash,
+      p_location_name: variantStockReportMatch[1]?.trim() || null,
+    });
+    if (result.error) {
+      const detail = result.error.message || "";
+      if (detail.includes("Permission denied") || detail.includes("not assigned")) return "Huna ruhusa ya kuona stock ya variants katika eneo hilo.";
+      if (detail.includes("location") && detail.includes("not found")) return "Eneo halipo. Tuma MAENEO STOCK kuona maeneo yako.";
+      throw new Error("whatsapp_variant_inventory_report_failed");
+    }
+    const rows = Array.isArray(result.data) ? result.data : [];
+    if (!rows.length) return "Bado hakuna variants zenye ufuatiliaji wa stock. Tumia WEKA VARIANT STOCK bidhaa | variant | kiasi | eneo.";
+    return "STOCK YA VARIANTS\n" + rows.slice(0, 30).map((item: any, index: number) =>
+      String(index + 1) + ". " + item.product_name + " · " + item.variant_name +
+      "\n   Iliyopo: " + item.on_hand + " · Imehifadhiwa: " + item.reserved +
       " · Inayopatikana: " + item.available +
       (item.low_stock ? " · STOCK NDOGO" : "")
     ).join("\n");
