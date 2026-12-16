@@ -63,7 +63,7 @@ CREATE OR REPLACE FUNCTION private.queue_whatsapp_variant_inventory_catalog_chan
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$
+AS $function$;
 declare v_shop_id uuid; v_product_id uuid;
 begin
   if tg_op='DELETE' then
@@ -74,7 +74,7 @@ begin
   perform private.queue_whatsapp_catalog_product(v_shop_id,v_product_id);
   return null;
 end;
-$function$
+$function$;
 
 drop trigger if exists inventory_variant_balances_whatsapp_catalog_queue on private.inventory_variant_balances;
 create trigger inventory_variant_balances_whatsapp_catalog_queue
@@ -86,7 +86,7 @@ CREATE OR REPLACE FUNCTION private.reserve_inventory_for_order_item()
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$
+AS $function$;
 declare
   v_shop_id uuid; v_status text; v_tracking boolean;
   v_balance record; v_remaining bigint; v_take bigint;
@@ -140,14 +140,14 @@ begin
   end if;
   return new;
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION private.finalize_order_inventory_reservation()
  RETURNS trigger
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$
+AS $function$;
 declare
   v_item record;
   v_balance record;
@@ -221,14 +221,14 @@ begin
   end loop;
   return new;
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION private.whatsapp_inventory_update_variant_stock_at_location(p_sender_hash text, p_product_name text, p_variant_name text, p_location_name text, p_action text, p_quantity bigint, p_request_id uuid, p_note text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$
+AS $function$;
 declare
   v_shop_id uuid; v_user_id uuid; v_role text;
   v_product_id uuid; v_product_label text; v_product_matches integer;
@@ -370,7 +370,7 @@ begin
     'on_hand',v_new_on_hand,'reserved',v_reserved,'blocked',v_blocked,
     'available',v_new_on_hand-v_reserved-v_blocked);
 end;
-$function$
+$function$;
 
 revoke all on function private.whatsapp_inventory_update_variant_stock_at_location(text,text,text,text,text,bigint,uuid,text) from public,anon,authenticated;
 grant execute on function private.whatsapp_inventory_update_variant_stock_at_location(text,text,text,text,text,bigint,uuid,text) to service_role;
@@ -380,7 +380,7 @@ CREATE OR REPLACE FUNCTION private.whatsapp_inventory_variant_products(p_sender_
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$
+AS $function$;
 declare
   v_shop_id uuid; v_role text; v_location_id uuid;
   v_location_matches integer; v_rows jsonb;
@@ -452,7 +452,7 @@ begin
 
   return v_rows;
 end;
-$function$
+$function$;
 
 revoke all on function private.whatsapp_inventory_variant_products(text,text) from public,anon,authenticated;
 grant execute on function private.whatsapp_inventory_variant_products(text,text) to service_role;
