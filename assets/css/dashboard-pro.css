@@ -244,7 +244,7 @@ body{
 .recent-order-status.status-confirmed,.recent-order-status.status-processing{background:#eaf2ff;color:#315f9d}
 .recent-order-status.status-completed{background:#e7f6ed;color:#16734f}
 .recent-order-status.status-cancelled{background:#fff0ef;color:#a5413c}
-.recent-orders-empty{font-size:12px;color:#71827a;padding:12px 2px;margin:0}
+.recent-orders-empty{font-size:12px;color:#465b51;padding:12px 2px;margin:0}
 @media(max-width:600px){
  .recent-orders-panel{padding:18px!important}
  .recent-orders-head{align-items:flex-start}
