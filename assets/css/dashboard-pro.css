@@ -220,3 +220,34 @@ body{
   .metric-card,.nav-link,.quick-card,.product-item{transition:none!important}
   .metric-card:hover,.nav-link:hover,.quick-card:hover,.product-item:hover{transform:none!important}
 }
+
+/* Live activity panel */
+.recent-orders-panel{
+  margin:18px 0 23px;padding:23px 25px;background:#fff;
+  border:1px solid #e5eee8;border-radius:19px;
+  box-shadow:0 10px 28px rgba(22,59,52,.045);
+}
+.recent-orders-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px}
+.recent-orders-head h2{font-size:20px;letter-spacing:-.04em;margin:6px 0}
+.recent-orders-head p{font-size:12px;color:#52655f;margin:0;line-height:1.5}
+.recent-orders-head>a{font-size:12px;text-decoration:none;white-space:nowrap;color:#087f6a;font-weight:800}
+.recent-orders-list{display:grid}
+.recent-order-row{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:14px 2px;border-top:1px solid #edf2ee}
+.recent-order-details,.recent-order-meta{display:grid;gap:4px;min-width:0}
+.recent-order-details strong{font-size:13px;color:#173b34;overflow-wrap:anywhere}
+.recent-order-details span{font-size:12px;color:#52655f}
+.recent-order-details small{font-size:10px;color:#81918a}
+.recent-order-meta{text-align:right;justify-items:end}
+.recent-order-meta>strong{font-size:12px;color:#173b34;font-variant-numeric:tabular-nums}
+.recent-order-status{display:inline-flex;padding:5px 9px;border-radius:999px;font-size:10px;font-weight:800;background:#f0f3f1;color:#52655f}
+.recent-order-status.status-pending{background:#fff4df;color:#986315}
+.recent-order-status.status-confirmed,.recent-order-status.status-processing{background:#eaf2ff;color:#315f9d}
+.recent-order-status.status-completed{background:#e7f6ed;color:#16734f}
+.recent-order-status.status-cancelled{background:#fff0ef;color:#a5413c}
+.recent-orders-empty{font-size:12px;color:#71827a;padding:12px 2px;margin:0}
+@media(max-width:600px){
+ .recent-orders-panel{padding:18px!important}
+ .recent-orders-head{align-items:flex-start}
+ .recent-order-row{align-items:flex-start}
+ .recent-order-meta>strong{font-size:11px}
+}
