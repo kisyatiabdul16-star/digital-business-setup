@@ -91,6 +91,20 @@ async function processShop(shopId: string, maxJobs = 20) {
     try {
       if (job.operation === "delete") {
         if (job.product_item_id) await graph(String(job.product_item_id), String(token), "DELETE");
+        const { data: staleVariants } = await admin.schema("private")
+          .from("whatsapp_catalog_variant_items")
+          .select("variant_id,product_item_id")
+          .eq("shop_id", shopId)
+          .eq("product_id", job.product_id);
+        for (const stale of staleVariants || []) {
+          await graph(String(stale.product_item_id), String(token), "DELETE");
+        }
+        const { error: removeVariantMappingsError } = await admin.schema("private")
+          .from("whatsapp_catalog_variant_items")
+          .delete()
+          .eq("shop_id", shopId)
+          .eq("product_id", job.product_id);
+        if (removeVariantMappingsError) throw new Error("variant_catalog_mapping_delete_failed");
         const finalized = await admin.rpc("whatsapp_finish_catalog_sync_job", {
           p_job_id: job.job_id,
           p_success: true,
@@ -128,6 +142,74 @@ async function processShop(shopId: string, maxJobs = 20) {
       const saved = await graph(String(job.catalog_id) + "/products", String(token), "POST", values);
       const productItemId = String(saved.id || job.product_item_id || "");
       if (!productItemId) throw new Error("meta_product_item_id_missing");
+
+      const activeVariants: any[] = Array.isArray(product.variants) ? product.variants : [];
+      const activeVariantIds = new Set(activeVariants.map((variant: any) => String(variant.id)));
+      const { data: existingVariantMappings, error: existingVariantMappingsError } = await admin.schema("private")
+        .from("whatsapp_catalog_variant_items")
+        .select("variant_id,product_item_id")
+        .eq("shop_id", shopId)
+        .eq("product_id", job.product_id);
+      if (existingVariantMappingsError) throw new Error("variant_catalog_mapping_lookup_failed");
+
+      for (const variant of activeVariants) {
+        const variantId = String(variant.id || "");
+        if (!/^[0-9a-f-]{36}$/i.test(variantId) || !variant.name) {
+          throw new Error("variant_catalog_data_invalid");
+        }
+        const attributes = variant.attributes && typeof variant.attributes === "object" && !Array.isArray(variant.attributes)
+          ? variant.attributes : {};
+        const variantValues: Record<string, string> = {
+          retailer_id: variantId,
+          retailer_product_group_id: String(job.product_id),
+          additional_variant_attributes: JSON.stringify(attributes),
+          name: (String(product.name) + " - " + String(variant.name)).slice(0, 200),
+          description: String(product.description || "").slice(0, 5000),
+          image_url: String(product.image_url),
+          price: priceInMinorUnits(variant.price ?? product.price),
+          currency: String(product.currency).toUpperCase(),
+          availability: product.is_available ? "in stock" : "out of stock",
+          condition: "new",
+          category: String(product.category || "General").slice(0, 750),
+          product_type: String(product.category || "General").slice(0, 750),
+          url: productUrl(String(product.shop_slug), String(job.product_id)) + "&variant=" + encodeURIComponent(variantId),
+          allow_upsert: "true",
+          visibility: "published",
+        };
+        for (const key of ["color", "size", "pattern", "material"]) {
+          const value = attributes[key];
+          if (typeof value === "string" && value.trim()) variantValues[key] = value.trim().slice(0, 100);
+        }
+        const variantSaved = await graph(String(job.catalog_id) + "/products", String(token), "POST", variantValues);
+        const variantItemId = String(variantSaved.id || "");
+        if (!variantItemId) throw new Error("meta_variant_item_id_missing");
+        const variantHash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(variantValues)));
+        const hashHex = Array.from(new Uint8Array(variantHash)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+        const { error: variantMappingError } = await admin.schema("private")
+          .from("whatsapp_catalog_variant_items")
+          .upsert({
+            shop_id: shopId,
+            product_id: job.product_id,
+            variant_id: variantId,
+            catalog_id: String(job.catalog_id),
+            product_item_id: variantItemId,
+            retailer_id: variantId,
+            synced_hash: hashHex,
+            synced_at: new Date().toISOString(),
+          }, { onConflict: "shop_id,variant_id" });
+        if (variantMappingError) throw new Error("variant_catalog_mapping_save_failed");
+      }
+
+      for (const oldMapping of existingVariantMappings || []) {
+        if (activeVariantIds.has(String(oldMapping.variant_id))) continue;
+        await graph(String(oldMapping.product_item_id), String(token), "DELETE");
+        const { error: staleDeleteError } = await admin.schema("private")
+          .from("whatsapp_catalog_variant_items")
+          .delete()
+          .eq("shop_id", shopId)
+          .eq("variant_id", oldMapping.variant_id);
+        if (staleDeleteError) throw new Error("stale_variant_catalog_mapping_delete_failed");
+      }
 
       const finalized = await admin.rpc("whatsapp_finish_catalog_sync_job", {
         p_job_id: job.job_id,
