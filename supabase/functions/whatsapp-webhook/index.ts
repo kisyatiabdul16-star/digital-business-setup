@@ -554,18 +554,25 @@ async function sendShopCatalog(
   // Prefer a native WhatsApp multi-product message so customers can see
   // product photos, prices and add items to their WhatsApp cart in-chat.
   // Retailer IDs are scoped to this exact shop and Meta catalog.
-  const mapping = await admin.schema("private")
-    .from("whatsapp_catalog_items")
-    .select("retailer_id")
-    .eq("shop_id", shopId)
-    .eq("catalog_id", catalogId)
-    .limit(30);
+  const [baseMapping, variantMapping] = await Promise.all([
+    admin.schema("private").from("whatsapp_catalog_items")
+      .select("product_id,retailer_id")
+      .eq("shop_id", shopId).eq("catalog_id", catalogId).limit(100),
+    admin.schema("private").from("whatsapp_catalog_variant_items")
+      .select("product_id,variant_id,retailer_id")
+      .eq("shop_id", shopId).eq("catalog_id", catalogId).limit(100),
+  ]);
+  const activeVariantParents = new Set((variantMapping.data || []).map((row: any) => String(row.product_id)));
+  const baseRetailerIds = (baseMapping.data || [])
+    .filter((row: any) => !activeVariantParents.has(String(row.product_id)))
+    .map((row: any) => String(row.retailer_id || ""));
+  const variantRetailerIds = (variantMapping.data || []).map((row: any) => String(row.retailer_id || ""));
+  const retailerIds = [...baseRetailerIds, ...variantRetailerIds]
+    .filter((id: string) => /^[0-9a-f-]{36}$/i.test(id))
+    .slice(0, 30);
+  const mappingError = baseMapping.error || variantMapping.error;
 
-  const retailerIds = (mapping.data || [])
-    .map((row: any) => String(row.retailer_id || ""))
-    .filter((id: string) => /^[0-9a-f-]{36}$/i.test(id));
-
-  if (!mapping.error && retailerIds.length > 0) {
+  if (!mappingError && retailerIds.length > 0) {
     const productListResponse = await fetch(
       "https://graph.facebook.com/" + graphVersion + "/" + phoneNumberId + "/messages",
       {
@@ -605,9 +612,9 @@ async function sendShopCatalog(
     const detail = await productListResponse.text().catch(() => "");
     console.warn("WhatsApp multi-product message failed; falling back to catalog message:",
       productListResponse.status, detail.slice(0, 400));
-  } else if (mapping.error) {
+  } else if (mappingError) {
     console.warn("WhatsApp catalogue item lookup failed; using catalog message fallback:",
-      mapping.error.message);
+      mappingError.message);
   }
 
   // Safe fallback: opens the complete connected Meta catalogue in WhatsApp.
@@ -666,17 +673,44 @@ async function createOrderFromWhatsApp(
 
   const quantities = new Map<string, number>();
   for (const item of rawItems) {
-    const productId = String(item.product_retailer_id || "");
+    const retailerId = String(item.product_retailer_id || "");
     const quantity = Number(item.quantity);
-    if (!/^[0-9a-f-]{36}$/i.test(productId) || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10000) {
+    if (!/^[0-9a-f-]{36}$/i.test(retailerId) || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 10000) {
       return { text: language === "en" ? "Some products or quantities are invalid. Please reopen the shop catalogue." : "Baadhi ya bidhaa au idadi ya oda si sahihi. Fungua katalogi ya duka tena." };
     }
-    quantities.set(productId, (quantities.get(productId) || 0) + quantity);
+    quantities.set(retailerId, (quantities.get(retailerId) || 0) + quantity);
   }
-  const items = Array.from(quantities.entries()).map(([product_id, quantity]) => ({ product_id, quantity }));
-  if (items.some((item) => item.quantity > 10000)) {
+  if (Array.from(quantities.values()).some((quantity) => quantity > 10000)) {
     return { text: language === "en" ? "The quantity of an item exceeds the allowed limit." : "Idadi ya bidhaa kwenye oda imezidi kiwango kinachoruhusiwa." };
   }
+
+  const retailerIds = Array.from(quantities.keys());
+  const [baseItems, variantItems] = await Promise.all([
+    admin.schema("private").from("whatsapp_catalog_items")
+      .select("product_id,retailer_id")
+      .eq("shop_id", connection.shop_id)
+      .eq("catalog_id", connection.catalog_id)
+      .in("retailer_id", retailerIds),
+    admin.schema("private").from("whatsapp_catalog_variant_items")
+      .select("product_id,variant_id,retailer_id")
+      .eq("shop_id", connection.shop_id)
+      .eq("catalog_id", connection.catalog_id)
+      .in("retailer_id", retailerIds),
+  ]);
+  if (baseItems.error || variantItems.error) {
+    console.error("WhatsApp cart catalogue mapping lookup failed:", baseItems.error?.message || variantItems.error?.message);
+    throw new Error("whatsapp_cart_catalog_mapping_failed");
+  }
+  const itemByRetailer = new Map<string, { product_id: string; variant_id?: string }>();
+  for (const row of baseItems.data || []) itemByRetailer.set(String(row.retailer_id), { product_id: String(row.product_id) });
+  for (const row of variantItems.data || []) itemByRetailer.set(String(row.retailer_id), { product_id: String(row.product_id), variant_id: String(row.variant_id) });
+  if (itemByRetailer.size !== retailerIds.length) {
+    return { text: language === "en" ? "One or more selected items are no longer in this shop catalogue. Please reopen the catalogue." : "Bidhaa moja au zaidi ulizochagua hazipo tena kwenye katalogi ya duka hili. Tafadhali fungua katalogi tena." };
+  }
+  const items = retailerIds.map((retailerId) => ({
+    ...itemByRetailer.get(retailerId)!,
+    quantity: quantities.get(retailerId)!,
+  }));
 
   const sender = String(message.from || "");
   if (!/^[0-9]{8,15}$/.test(sender)) {
