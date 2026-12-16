@@ -279,3 +279,21 @@ This confirms the database-to-catalogue availability snapshot path. Actual Meta 
 - **Not live-accepted yet:** no connected WABA/catalogue or real variants exist in the production shop. A real WhatsApp stock command, Meta stock sync, native catalogue delivery and customer cart-to-order acceptance test still require Meta onboarding and a connected test WABA.
 
 - Checkout guard: `create_public_order` now rejects a line for a product that has active variants unless the customer selects one exact variant. Products with no active variants retain the legacy no-variant order path. Product-row locking is acquired before checking active variants, and the variant activation/deactivation RPC also locks the parent product to serialize concurrent catalogue changes. Rollback-only tests passed for legacy no-variant orders, required-variant rejection and valid variant order snapshots.
+
+
+## Variant-aware procurement and inspected goods receiving (2026-12-16)
+
+- Extended `private.whatsapp_purchase_order_items` with `variant_id` and immutable `variant_name_snapshot`; variant rows reference the same shop/product/variant composite key.
+- Replaced the former one-product-per-PO uniqueness rule with separate partial unique indexes: one legacy product line per PO and one line per distinct variant. A PO can now contain multiple variants of the same parent product without changing existing non-variant PO lines.
+- Extended `private.whatsapp_purchase_receipts` with `variant_id`. Supplier receipts retain exact variant identity while legacy receipts remain nullable and unchanged.
+- Added `whatsapp_create_variant_purchase_order_by_name`, which derives shop and operator role from the verified WhatsApp sender hash, requires an active owner/manager, and creates a draft PO line for an active product variant.
+- Added `whatsapp_receive_variant_purchase_order_inspected`, which requires a submitted PO, matches the exact product + variant line, locks the PO/item/balance, prevents over-receipt, and records partial/final receipts. Good units enter the exact variant's on-hand stock; damaged units are added to blocked stock. Each receipt creates an append-only variant-aware inventory movement.
+- Purchase-order snapshots now include the variant name. Existing PO approval, supplier invoice, payment-record and legacy receiving workflows remain in place.
+- WhatsApp commands:
+  - `PO ANZA VARIANT supplier | bidhaa | variant | kiasi | gharama ya kipande`
+  - `PO POKEA VARIANT KAGUZI PO-REF | bidhaa | variant | zilizofika | zilizoharibika | eneo | maelezo`
+  - Both commands use the existing PO approval and supplier lifecycle. English aliases: `CREATE VARIANT PO ...` and `RECEIVE VARIANT PO ...`.
+- Rollback-only QA passed: variant PO creation; partial receipt; damaged-unit blocking; idempotent receipt replay; rejection of reused request IDs with changed payload; final receipt; exact on-hand/blocked/available reconciliation; two ledger movements with matching deltas. All synthetic QA rows were rolled back and verified absent.
+- Security verification: both new RPCs are executable by `service_role` only; `anon` and `authenticated` cannot execute them. Shop and owner/manager role are resolved inside the database from the sender hash. Existing dashboard variant RPCs still require `auth.uid()` and verify shop ownership.
+- Active deployment: `whatsapp-webhook` v100 (`verify_jwt=false`; Meta signature and internal sender/role checks remain in the handler). GitHub quality checks passed for webhook commit `ebf1100999ff6842d99663aefde0fac25b680844` (run #926), procurement migration commit `3dc9fbe31556f36d7618d414a3ed71b986452b6a` (run #925), and PO snapshot commit `530d4c044f0738c948717902ce699db8b8872125` (run #927).
+- **Not live-accepted yet:** production currently has zero active WhatsApp merchant operators and zero connected WABA shops. The RPC flow was tested through rollback-only database QA, but actual WhatsApp message handling, Meta WABA delivery, supplier workflows and live stock acceptance still require merchant onboarding and a connected test WABA.
