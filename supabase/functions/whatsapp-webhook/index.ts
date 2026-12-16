@@ -542,7 +542,75 @@ async function sendShopUnavailableMenu(
   ]);
 }
 
-async function sendShopCatalog(phoneNumberId: string, token: string, recipient: string, shopName: string, language: "sw" | "en" = "sw"): Promise<void> {
+async function sendShopCatalog(
+  phoneNumberId: string,
+  token: string,
+  recipient: string,
+  shopId: string,
+  catalogId: string,
+  shopName: string,
+  language: "sw" | "en" = "sw",
+): Promise<void> {
+  // Prefer a native WhatsApp multi-product message so customers can see
+  // product photos, prices and add items to their WhatsApp cart in-chat.
+  // Retailer IDs are scoped to this exact shop and Meta catalog.
+  const mapping = await admin.schema("private")
+    .from("whatsapp_catalog_items")
+    .select("retailer_id")
+    .eq("shop_id", shopId)
+    .eq("catalog_id", catalogId)
+    .limit(30);
+
+  const retailerIds = (mapping.data || [])
+    .map((row: any) => String(row.retailer_id || ""))
+    .filter((id: string) => /^[0-9a-f-]{36}$/i.test(id));
+
+  if (!mapping.error && retailerIds.length > 0) {
+    const productListResponse = await fetch(
+      "https://graph.facebook.com/" + graphVersion + "/" + phoneNumberId + "/messages",
+      {
+        method: "POST",
+        headers: {
+          "Authorization": "Bearer " + token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          recipient_type: "individual",
+          to: recipient,
+          type: "interactive",
+          interactive: {
+            type: "product_list",
+            header: { type: "text", text: shopName.slice(0, 60) },
+            body: {
+              text: language === "en"
+                ? "Browse our available products, view photos and prices, then add what you need to your WhatsApp cart."
+                : "Angalia bidhaa zetu, picha na bei. Chagua unazohitaji na uziongeze kwenye kikapu chako cha WhatsApp.",
+            },
+            footer: { text: "Khan Digital" },
+            action: {
+              catalog_id: catalogId,
+              sections: [{
+                title: language === "en" ? "Our products" : "Bidhaa zetu",
+                product_items: retailerIds.map((product_retailer_id: string) => ({ product_retailer_id })),
+              }],
+            },
+          },
+        }),
+        signal: AbortSignal.timeout(20000),
+      },
+    );
+
+    if (productListResponse.ok) return;
+    const detail = await productListResponse.text().catch(() => "");
+    console.warn("WhatsApp multi-product message failed; falling back to catalog message:",
+      productListResponse.status, detail.slice(0, 400));
+  } else if (mapping.error) {
+    console.warn("WhatsApp catalogue item lookup failed; using catalog message fallback:",
+      mapping.error.message);
+  }
+
+  // Safe fallback: opens the complete connected Meta catalogue in WhatsApp.
   const response = await fetch(
     "https://graph.facebook.com/" + graphVersion + "/" + phoneNumberId + "/messages",
     {
@@ -558,7 +626,11 @@ async function sendShopCatalog(phoneNumberId: string, token: string, recipient: 
         type: "interactive",
         interactive: {
           type: "catalog_message",
-          body: { text: language === "en" ? "Welcome to " + shopName + "! Tap below to browse products and prices in the WhatsApp catalogue." : "Karibu " + shopName + "! Gusa kitufe hapa chini kuona bidhaa na bei kwenye katalogi ya WhatsApp." },
+          body: {
+            text: language === "en"
+              ? "Welcome to " + shopName + "! Tap below to browse product photos and prices in the WhatsApp catalogue."
+              : "Karibu " + shopName + "! Gusa hapa kuona picha, bidhaa na bei kwenye katalogi ya WhatsApp.",
+          },
           action: { name: "catalog_message" },
         },
       }),
@@ -1376,7 +1448,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
 
   if (/^(KHAN_CATALOG|KHAN_CATALOG_RETRY|KATALOGI|CATALOG|BIDHAA|PRODUCTS)$/i.test(incoming)) {
     if (connection.catalog_id && connection.catalog_status === "ready") {
-      await sendShopCatalog(phoneNumberId, connection.token, String(message.from), connection.shop_name, customerLanguage);
+      await sendShopCatalog(phoneNumberId, connection.token, String(message.from), String(connection.shop_id), String(connection.catalog_id), connection.shop_name, customerLanguage);
     } else {
       await sendShopUnavailableMenu(phoneNumberId, connection.token, String(message.from), connection.shop_name, customerLanguage);
     }
@@ -1384,7 +1456,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
   }
 
   if (connection.catalog_id && connection.catalog_status === "ready") {
-    await sendShopCatalog(phoneNumberId, connection.token, String(message.from), connection.shop_name, customerLanguage);
+    await sendShopCatalog(phoneNumberId, connection.token, String(message.from), String(connection.shop_id), String(connection.catalog_id), connection.shop_name, customerLanguage);
   } else {
     await sendShopUnavailableMenu(phoneNumberId, connection.token, String(message.from), connection.shop_name, customerLanguage);
   }
