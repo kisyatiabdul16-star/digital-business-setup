@@ -239,3 +239,15 @@ Verified the existing private.whatsapp_product_catalog_snapshot function: when i
 **Rollback-only test: PASS.** A temporary two-location stock setup showed the product as in stock while one location had available units, then out of stock after the last available units were removed. The inventory_balances trigger queued the corresponding out-of-stock catalogue snapshot. All test rows were rolled back; inventory settings, balances, movements and temporary location counts returned to zero.
 
 This confirms the database-to-catalogue availability snapshot path. Actual Meta catalogue delivery still requires an onboarded WhatsApp Business Account and a successful live sync.
+
+## Native WhatsApp product gallery and cart handoff (2026-12-16)
+
+- The customer command `BIDHAA` / `PRODUCTS` now prefers Meta WhatsApp Cloud API's native `interactive.product_list` message when the connected shop has synced retailer IDs in `private.whatsapp_catalog_items`.
+- The lookup is scoped by both the exact `shop_id` and `catalog_id`; at most 30 mapped retailer IDs are included in one product-list message. The customer sees Meta Catalog product cards with product photos and can add items to the WhatsApp cart.
+- If there are no mapped items, the mapping lookup fails, or Meta rejects the product-list send, the webhook falls back to the existing `catalog_message`, which opens the connected catalogue inside WhatsApp.
+- The existing inbound WhatsApp `order` handler accepts `product_retailer_id` + quantity, validates each retailer ID as a UUID, aggregates duplicate lines, and calls `create_public_order` with a deterministic request ID derived from the Meta message ID. This preserves retry-safe order creation and server-side product/availability checks.
+- Webhook deployment: `whatsapp-webhook` v94 ACTIVE, `verify_jwt=false` (the handler verifies Meta's HMAC signature and applies sender rate limits).
+- GitHub source commit: `a75c958a64ab687adbd63154f1325ac0e6ef1be6`.
+- Meta's official commerce guide documents `product_list` messages with up to 30 catalog products, product images/details, customer cart selection and cart submission; product/catalog messages are customer-initiated conversation messages, not proactive notifications.
+- **Not live-accepted yet:** production currently has 0 connected WhatsApp shops and 0 catalog item mappings. No WABA credentials/catalog are connected, so the new product-list request has not been sent to a real customer. Complete Meta onboarding, connect each merchant's own catalog to their WABA, sync real products with valid HTTPS images, then test product-list delivery, cart webhook receipt, order idempotency and stock validation on a dedicated test shop.
+- Product variants such as size/colour must be verified against the merchant's actual Meta catalog structure before promising selectable variants in the WhatsApp product detail view.
