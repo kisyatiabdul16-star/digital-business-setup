@@ -41,6 +41,23 @@ function cleanText(value: string): string {
   return value.normalize("NFKC").trim().replace(/\s+/g, " ").slice(0, 500);
 }
 
+function parseVariantAttributes(value: string): Record<string, string> {
+  const result: Record<string, string> = {};
+  const input = value.trim();
+  if (!input) return result;
+  for (const entry of input.split(/[;,]/)) {
+    const parts = entry.split("=");
+    if (parts.length !== 2) throw new Error("Tumia sifa kwa muundo key=value, mfano size=Large,color=Blue.");
+    const key = parts[0].trim().toLowerCase().replace(/\\s+/g, "_");
+    const val = parts[1].trim();
+    if (!/^[a-z][a-z0-9_]{0,39}$/.test(key) || !val || val.length > 80) {
+      throw new Error("Sifa ya variant si sahihi. Mfano: size=Large,color=Blue.");
+    }
+    result[key] = val;
+  }
+  return result;
+}
+
 function randomNumericCode(digits: number): string {
   const bytes = new Uint32Array(1);
   crypto.getRandomValues(bytes);
@@ -2214,6 +2231,64 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     ].join("\n");
   }
 
+  const variantListMatch=message.match(/^VARIANT\\s+ORODHA\\s+(.{1,150})$/i);
+  if(variantListMatch) {
+    const result=await admin.rpc("whatsapp_manager_variant_list",{
+      p_sender_hash:senderHash,p_product_name:variantListMatch[1].trim(),
+    });
+    if(result.error) return "Orodha ya variant haipatikani: "+(result.error.message||"hakiki jina la bidhaa na ruhusa.").slice(0,220);
+    const variants=Array.isArray(result.data?.variants)?result.data.variants:[];
+    if(!variants.length) return "Bidhaa "+result.data.product_name+" haina variant bado. Tumia VARIANT ONGEZA.";
+    return ["VARIANT ZA "+result.data.product_name,...variants.map((v:any)=>
+      (v.is_active?"✓ ":"⏸ ")+v.name+
+      (v.attributes&&Object.keys(v.attributes).length?" · "+Object.entries(v.attributes).map(([k,val])=>k+"="+val).join(", "):"")+
+      (v.sku?" · SKU "+v.sku:"")+
+      (v.price_override?" · Bei "+money(v.price_override):"")+
+      (v.is_active?"":" · ZIMEZIMWA"))].join("\\n");
+  }
+  const variantAddMatch=message.match(/^VARIANT\\s+ONGEZA\\s+(.{1,150}?)\\s*\\|\\s*(.{1,120}?)\\s*\\|\\s*(.{0,200}?)\\s*\\|\\s*(.{0,80}?)\\s*\\|\\s*([0-9]{1,12}(?:\\.[0-9]{1,2})?)$/i);
+  if(variantAddMatch) {
+    let attributes:Record<string,string>;
+    try { attributes=parseVariantAttributes(variantAddMatch[3]); }
+    catch(error) { return String(error instanceof Error?error.message:"Sifa za variant si sahihi."); }
+    const result=await admin.rpc("whatsapp_manager_variant_save",{
+      p_sender_hash:senderHash,p_product_name:variantAddMatch[1].trim(),p_existing_variant_name:null,
+      p_variant_name:variantAddMatch[2].trim(),p_attributes:attributes,
+      p_sku:variantAddMatch[4].trim()||null,p_price_override:Number(variantAddMatch[5]),
+    });
+    if(result.error) return "Variant haikuongezwa: "+(result.error.message||"hakiki bidhaa, jina na bei.").slice(0,220);
+    await triggerCatalogSync(operator.shop_id);
+    return "VARIANT IMEONGEZWA ✓\\nBidhaa: "+result.data.product_name+"\\nChaguo: "+result.data.variant_name+
+      "\\nUsawazishaji wa katalogi umeanzishwa.";
+  }
+  const variantEditMatch=message.match(/^VARIANT\\s+BADILI\\s+(.{1,150}?)\\s*\\|\\s*(.{1,120}?)\\s*\\|\\s*(.{1,120}?)\\s*\\|\\s*(.{0,200}?)\\s*\\|\\s*(.{0,80}?)\\s*\\|\\s*([0-9]{1,12}(?:\\.[0-9]{1,2})?)$/i);
+  if(variantEditMatch) {
+    let attributes:Record<string,string>;
+    try { attributes=parseVariantAttributes(variantEditMatch[4]); }
+    catch(error) { return String(error instanceof Error?error.message:"Sifa za variant si sahihi."); }
+    const result=await admin.rpc("whatsapp_manager_variant_save",{
+      p_sender_hash:senderHash,p_product_name:variantEditMatch[1].trim(),
+      p_existing_variant_name:variantEditMatch[2].trim(),p_variant_name:variantEditMatch[3].trim(),
+      p_attributes:attributes,p_sku:variantEditMatch[5].trim()||null,p_price_override:Number(variantEditMatch[6]),
+    });
+    if(result.error) return "Variant haikubadilishwa: "+(result.error.message||"hakiki taarifa na ruhusa.").slice(0,220);
+    await triggerCatalogSync(operator.shop_id);
+    return "VARIANT IMEBADILISHWA ✓\\n"+result.data.product_name+" · "+result.data.variant_name+
+      "\\nUsawazishaji wa katalogi umeanzishwa.";
+  }
+  const variantDisableMatch=message.match(/^VARIANT\\s+(ZIMA|WASHA)\\s+(.{1,150}?)\\s*\\|\\s*(.{1,120})$/i);
+  if(variantDisableMatch) {
+    const activate=variantDisableMatch[1].toUpperCase()==="WASHA";
+    const result=await admin.rpc("whatsapp_manager_variant_set_active",{
+      p_sender_hash:senderHash,p_product_name:variantDisableMatch[2].trim(),
+      p_variant_name:variantDisableMatch[3].trim(),p_is_active:activate,
+    });
+    if(result.error) return "Hali ya variant haikubadilishwa: "+(result.error.message||"hakiki bidhaa, variant na ruhusa.").slice(0,220);
+    await triggerCatalogSync(operator.shop_id);
+    return "VARIANT "+(activate?"IMEWASHWA":"IMEZIMWA")+" ✓\\n"+result.data.product_name+
+      " · "+result.data.variant_name+"\\nUsawazishaji wa katalogi umeanzishwa.";
+  }
+
   const variantTransferCreateMatch=message.match(/^UGAVI\\s+ANZA\\s+VARIANT\\s+(.{2,120}?)\\s*\\|\\s*(.{2,120}?)\\s*\\|\\s*(.{1,150}?)\\s*\\|\\s*(.{1,150}?)\\s*\\|\\s*([0-9]{1,10})(?:\\s*\\|\\s*(.{0,500}))?$/i);
   if(variantTransferCreateMatch) {
     const result=await admin.rpc("whatsapp_create_variant_stock_transfer",{
@@ -3701,8 +3776,8 @@ Deno.serve(async (req: Request) => {
           KM_ADD_PRODUCT: managerLanguage === "en" ? "Add a product using this format (commands are entered in Swahili):\nONGEZA Product name | Price\nExample: ONGEZA Sugar 1kg | 3000" : "Tuma bidhaa mpya kwa muundo huu:\nONGEZA Jina la bidhaa | Bei\nMfano: ONGEZA Sukari 1kg | 3000",
           KM_STAFF: managerLanguage === "en" ? "TEAM MANAGEMENT\nInvite: ADD STAFF Name | Phone | manager/staff\nExample: ADD STAFF Asha | 255712345678 | staff\nList: STAFF\nRemove: REMOVE STAFF Phone\nInvitations are tied to one number, expire after 15 minutes and can be used once. Only the owner can invite or remove staff.\nChange a price: PRICE Product name | New price." : "USIMAMIZI WA TIMU\nAlika: ONGEZA MFANYAKAZI Jina | Simu | manager/staff\nMfano: ONGEZA MFANYAKAZI Asha | 255712345678 | staff\nOrodha: WAFANYAKAZI\nOndoa: ONDOA MFANYAKAZI Simu\nMwaliko ni wa namba maalum, unaisha dakika 15 na hutumika mara moja. Mmiliki pekee ndiye anayeweza kualika au kuondoa timu.\nKubadili bei bado: BEI Jina | Bei mpya.",
           KM_TRANSFERS: managerLanguage === "en"
-            ? "VARIANT STOCK TRANSFERS\\nCreate: UGAVI ANZA VARIANT | Source | Destination | Product | Variant | Quantity | Note\\nDispatch: UGAVI TUMA VARIANT TR-REFERENCE\\nReceive: UGAVI POKEA VARIANT TR-REFERENCE | good | damaged | lost | note\\nExample: UGAVI ANZA VARIANT | Main Warehouse | Branch A | T-Shirt | Blue / Large | 12"
-            : "UHAMISHO WA STOCK ZA VARIANT\\nAnzisha: UGAVI ANZA VARIANT | Chanzo | Unakopeleka | Bidhaa | Variant | Kiasi | Maelezo\\nToa: UGAVI TUMA VARIANT TR-REJEA\\nPokea: UGAVI POKEA VARIANT TR-REJEA | nzuri | zilizoharibika | zilizopotea | maelezo\\nMfano: UGAVI ANZA VARIANT | Ghala Kuu | Tawi A | T-shirt | Blue / Large | 12",
+            ? "VARIANT STOCK TRANSFERS\\nVariant management: VARIANT ONGEZA | product | variant | size=Large,color=Blue | SKU | price; VARIANT BADILI | product | old variant | new variant | attributes | SKU | price; VARIANT ZIMA | product | variant; VARIANT WASHA | product | variant; VARIANT ORODHA product\\nCreate: UGAVI ANZA VARIANT | Source | Destination | Product | Variant | Quantity | Note\\nDispatch: UGAVI TUMA VARIANT TR-REFERENCE\\nReceive: UGAVI POKEA VARIANT TR-REFERENCE | good | damaged | lost | note\\nExample: UGAVI ANZA VARIANT | Main Warehouse | Branch A | T-Shirt | Blue / Large | 12"
+            : "UHAMISHO WA STOCK ZA VARIANT\\nUsimamizi wa variant: VARIANT ONGEZA | bidhaa | variant | size=Large,color=Blue | SKU | bei; VARIANT BADILI | bidhaa | jina la zamani | jipya | sifa | SKU | bei; VARIANT ZIMA | bidhaa | variant; VARIANT WASHA | bidhaa | variant; VARIANT ORODHA bidhaa\\nAnzisha: UGAVI ANZA VARIANT | Chanzo | Unakopeleka | Bidhaa | Variant | Kiasi | Maelezo\\nToa: UGAVI TUMA VARIANT TR-REJEA\\nPokea: UGAVI POKEA VARIANT TR-REJEA | nzuri | zilizoharibika | zilizopotea | maelezo\\nMfano: UGAVI ANZA VARIANT | Ghala Kuu | Tawi A | T-shirt | Blue / Large | 12",
           KM_CHANGE_PRICE: managerLanguage === "en" ? "Change a product price using this format (command is entered in Swahili):\nBEI Product name | New price\nExample: BEI Sugar 1kg | 3500" : "Tuma mabadiliko ya bei kwa muundo huu:\nBEI Jina la bidhaa | Bei mpya\nMfano: BEI Sukari 1kg | 3500",
           KM_CONFIRM_ORDER: managerLanguage === "en" ? "Send (Swahili command): THIBITISHA ODA REFERENCE\nExample: THIBITISHA ODA KD-12345" : "Tuma: THIBITISHA ODA REJEA\nMfano: THIBITISHA ODA KD-12345",
           KM_COMPLETE_ORDER: managerLanguage === "en" ? "Send (Swahili command): KAMILISHA ODA REFERENCE\nExample: KAMILISHA ODA KD-12345" : "Tuma: KAMILISHA ODA REJEA\nMfano: KAMILISHA ODA KD-12345",
