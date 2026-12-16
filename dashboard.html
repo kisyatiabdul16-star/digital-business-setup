@@ -48,6 +48,17 @@ button:disabled{opacity:.5;cursor:not-allowed}
  main{margin:15px auto}
  .card{padding:20px}
 }
+
+.variant-manager{margin-top:12px;padding:14px;border:1px solid #dce8e2;border-radius:12px;background:#f8fbf9}
+.variant-manager h4{margin:0 0 10px;font-size:14px}
+.variant-list{display:grid;gap:8px;margin:10px 0}
+.variant-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px;border:1px solid #e2e8f0;border-radius:10px;background:#fff}
+.variant-row p{margin:3px 0;color:#64748b;font-size:12px;overflow-wrap:anywhere}
+.variant-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-top:12px}
+.variant-form input,.variant-form textarea{width:100%;min-width:0;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
+.variant-form textarea{min-height:42px;resize:vertical}
+.variant-form button{grid-column:1/-1;justify-self:start}
+.variant-feedback{font-size:13px;line-height:1.5;margin:8px 0 0}
 </style>
 <link rel="stylesheet" href="./assets/css/dbs-design.css">
 <link rel="stylesheet" href="./assets/css/dashboard-pro.css">
@@ -316,7 +327,21 @@ const translations = {
     delete: "Futa",
     available: "Inapatikana",
     unavailable: "Haipatikani",
-    confirm_delete: "Una uhakika unataka kufuta bidhaa hii?"
+    confirm_delete: "Una uhakika unataka kufuta bidhaa hii?",
+    manage_variants: "Chaguo za bidhaa",
+    variants_loading: "Inapakia chaguo...",
+    variants_empty: "Bado hakuna chaguo za bidhaa hii.",
+    variant_name: "Jina la chaguo (mf. Bluu / Size M)",
+    variant_sku: "SKU (hiari)",
+    variant_attributes: "Sifa kwa JSON (mf. {\"color\":\"Blue\",\"size\":\"M\"})",
+    variant_price: "Bei maalumu (hiari)",
+    variant_add: "Ongeza chaguo",
+    variant_active: "Linaonekana",
+    variant_inactive: "Limezimwa",
+    variant_activate: "Washa",
+    variant_deactivate: "Zima",
+    variant_saved: "Chaguo limehifadhiwa na catalogue imeombwa kusasishwa.",
+    variant_error: "Hitilafu ya chaguo: "
   },
 
   en: {
@@ -448,7 +473,21 @@ const translations = {
     delete: "Delete",
     available: "Available",
     unavailable: "Unavailable",
-    confirm_delete: "Are you sure you want to delete this product?"
+    confirm_delete: "Are you sure you want to delete this product?",
+    manage_variants: "Product options",
+    variants_loading: "Loading options...",
+    variants_empty: "This product has no options yet.",
+    variant_name: "Option name (e.g. Blue / Size M)",
+    variant_sku: "SKU (optional)",
+    variant_attributes: "Attributes as JSON (e.g. {\"color\":\"Blue\",\"size\":\"M\"})",
+    variant_price: "Override price (optional)",
+    variant_add: "Add option",
+    variant_active: "Active",
+    variant_inactive: "Inactive",
+    variant_activate: "Activate",
+    variant_deactivate: "Deactivate",
+    variant_saved: "Option saved and catalogue sync requested.",
+    variant_error: "Option error: "
   }
 };
 
@@ -892,6 +931,132 @@ async function syncWhatsAppCatalogueQuietly() {
   }
 }
 
+async function openProductVariantManager(product, panel, trigger) {
+  panel.hidden = false;
+  panel.replaceChildren();
+  const heading = document.createElement("h4");
+  heading.textContent = t("manage_variants") + " · " + product.name;
+  const feedback = document.createElement("p");
+  feedback.className = "variant-feedback";
+  feedback.setAttribute("role", "status");
+  feedback.setAttribute("aria-live", "polite");
+  const list = document.createElement("div");
+  list.className = "variant-list";
+  const form = document.createElement("form");
+  form.className = "variant-form";
+  const name = document.createElement("input");
+  name.required = true; name.maxLength = 120; name.placeholder = t("variant_name");
+  name.setAttribute("aria-label", t("variant_name"));
+  const sku = document.createElement("input");
+  sku.maxLength = 80; sku.placeholder = t("variant_sku");
+  sku.setAttribute("aria-label", t("variant_sku"));
+  const attributes = document.createElement("textarea");
+  attributes.value = "{}"; attributes.placeholder = t("variant_attributes");
+  attributes.setAttribute("aria-label", t("variant_attributes"));
+  const price = document.createElement("input");
+  price.type = "number"; price.min = "0.01"; price.step = "0.01"; price.placeholder = t("variant_price");
+  price.setAttribute("aria-label", t("variant_price"));
+  const submit = document.createElement("button");
+  submit.type = "submit"; submit.textContent = t("variant_add");
+  form.append(name, sku, attributes, price, submit);
+  panel.append(heading, list, form, feedback);
+
+  async function refreshVariants() {
+    list.replaceChildren();
+    const { data, error } = await db.rpc("whatsapp_product_variants_list", { p_product_id: product.id });
+    if (error) throw error;
+    const variants = Array.isArray(data) ? data : [];
+    if (!variants.length) {
+      const empty = document.createElement("p");
+      empty.textContent = t("variants_empty");
+      list.appendChild(empty);
+      return;
+    }
+    variants.forEach(variant => {
+      const row = document.createElement("div");
+      row.className = "variant-row";
+      const detail = document.createElement("div");
+      const title = document.createElement("strong");
+      title.textContent = variant.name;
+      const meta = document.createElement("p");
+      const parts = [];
+      if (variant.sku) parts.push("SKU: " + variant.sku);
+      if (variant.attributes) parts.push(JSON.stringify(variant.attributes));
+      if (variant.price_override !== null && variant.price_override !== undefined) {
+        parts.push(Number(variant.price_override).toLocaleString() + " " + (existingShop.currency || "TZS"));
+      }
+      parts.push(variant.is_active ? t("variant_active") : t("variant_inactive"));
+      meta.textContent = parts.join(" · ");
+      detail.append(title, meta);
+      const toggle = document.createElement("button");
+      toggle.type = "button"; toggle.className = "secondary";
+      toggle.textContent = variant.is_active ? t("variant_deactivate") : t("variant_activate");
+      toggle.addEventListener("click", async () => {
+        toggle.disabled = true;
+        try {
+          const { error: toggleError } = await db.rpc("whatsapp_product_variant_set_active", {
+            p_product_id: product.id, p_variant_id: variant.id, p_is_active: !variant.is_active
+          });
+          if (toggleError) throw toggleError;
+          await syncWhatsAppCatalogueQuietly();
+          await refreshVariants();
+          feedback.textContent = t("variant_saved");
+        } catch (error) {
+          feedback.textContent = t("variant_error") + (error.message || "Network error");
+          toggle.disabled = false;
+        }
+      });
+      row.append(detail, toggle);
+      list.appendChild(row);
+    });
+  }
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const variantName = name.value.trim();
+    if (!variantName) { name.focus(); return; }
+    let parsedAttributes;
+    try {
+      parsedAttributes = JSON.parse(attributes.value || "{}");
+      if (!parsedAttributes || typeof parsedAttributes !== "object" || Array.isArray(parsedAttributes)) {
+        throw new Error("Attributes must be a JSON object");
+      }
+    } catch (error) {
+      feedback.textContent = t("variant_error") + (error.message || "Invalid JSON");
+      attributes.focus();
+      return;
+    }
+    const override = price.value.trim() === "" ? null : Number(price.value);
+    if (override !== null && (!Number.isFinite(override) || override <= 0)) {
+      feedback.textContent = t("variant_error") + t("product_invalid_price");
+      price.focus();
+      return;
+    }
+    submit.disabled = true;
+    try {
+      const { error } = await db.rpc("whatsapp_product_variant_save", {
+        p_product_id: product.id, p_variant_id: null, p_name: variantName,
+        p_attributes: parsedAttributes, p_sku: sku.value.trim() || null,
+        p_price_override: override
+      });
+      if (error) throw error;
+      name.value = ""; sku.value = ""; attributes.value = "{}"; price.value = "";
+      await syncWhatsAppCatalogueQuietly();
+      await refreshVariants();
+      feedback.textContent = t("variant_saved");
+    } catch (error) {
+      feedback.textContent = t("variant_error") + (error.message || "Network error");
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  feedback.textContent = t("variants_loading");
+  try { await refreshVariants(); feedback.textContent = ""; }
+  catch (error) { feedback.textContent = t("variant_error") + (error.message || "Network error"); }
+  trigger.textContent = t("manage_variants");
+}
+
 async function loadProducts(reset = true) {
   if (!existingShop || productsLoading) return;
   const loadMoreButton = document.getElementById("loadMoreProducts");
@@ -1035,9 +1200,21 @@ async function loadProducts(reset = true) {
         await loadOverview();
       });
 
-      actions.append(edit, toggle, remove);
+      const variantsButton = document.createElement("button");
+      variantsButton.type = "button";
+      variantsButton.className = "secondary";
+      variantsButton.textContent = t("manage_variants");
+      const variantPanel = document.createElement("section");
+      variantPanel.className = "variant-manager";
+      variantPanel.hidden = true;
+      variantsButton.addEventListener("click", async () => {
+        if (variantPanel.hidden) await openProductVariantManager(product, variantPanel, variantsButton);
+        else variantPanel.hidden = true;
+      });
+
+      actions.append(edit, toggle, remove, variantsButton);
       info.append(title, price, description, status, actions);
-      item.appendChild(info);
+      item.append(info, variantPanel);
       productList.appendChild(item);
     });
   } catch (error) {
