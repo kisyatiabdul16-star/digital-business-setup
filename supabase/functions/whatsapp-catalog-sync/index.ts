@@ -152,6 +152,7 @@ async function processShop(shopId: string, maxJobs = 20) {
         .eq("product_id", job.product_id);
       if (existingVariantMappingsError) throw new Error("variant_catalog_mapping_lookup_failed");
 
+      const nextVariantMappings: any[] = [];
       for (const variant of activeVariants) {
         const variantId = String(variant.id || "");
         if (!/^[0-9a-f-]{36}$/i.test(variantId) || !variant.name) {
@@ -185,19 +186,16 @@ async function processShop(shopId: string, maxJobs = 20) {
         if (!variantItemId) throw new Error("meta_variant_item_id_missing");
         const variantHash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(variantValues)));
         const hashHex = Array.from(new Uint8Array(variantHash)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
-        const { error: variantMappingError } = await admin.schema("private")
-          .from("whatsapp_catalog_variant_items")
-          .upsert({
-            shop_id: shopId,
-            product_id: job.product_id,
-            variant_id: variantId,
-            catalog_id: String(job.catalog_id),
-            product_item_id: variantItemId,
-            retailer_id: variantId,
-            synced_hash: hashHex,
-            synced_at: new Date().toISOString(),
-          }, { onConflict: "shop_id,variant_id" });
-        if (variantMappingError) throw new Error("variant_catalog_mapping_save_failed");
+        nextVariantMappings.push({
+          shop_id: shopId,
+          product_id: job.product_id,
+          variant_id: variantId,
+          catalog_id: String(job.catalog_id),
+          product_item_id: variantItemId,
+          retailer_id: variantId,
+          synced_hash: hashHex,
+          synced_at: new Date().toISOString(),
+        });
       }
 
       for (const oldMapping of existingVariantMappings || []) {
@@ -209,6 +207,12 @@ async function processShop(shopId: string, maxJobs = 20) {
           .eq("shop_id", shopId)
           .eq("variant_id", oldMapping.variant_id);
         if (staleDeleteError) throw new Error("stale_variant_catalog_mapping_delete_failed");
+      }
+      if (nextVariantMappings.length) {
+        const { error: variantMappingError } = await admin.schema("private")
+          .from("whatsapp_catalog_variant_items")
+          .upsert(nextVariantMappings, { onConflict: "shop_id,variant_id" });
+        if (variantMappingError) throw new Error("variant_catalog_mapping_save_failed");
       }
 
       const finalized = await admin.rpc("whatsapp_finish_catalog_sync_job", {
