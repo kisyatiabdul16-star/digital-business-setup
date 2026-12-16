@@ -251,3 +251,34 @@ body{
  .recent-order-row{align-items:flex-start}
  .recent-order-meta>strong{font-size:11px}
 }
+
+
+/* Verified payment intelligence — owner-scoped, no unpaid order totals */
+.verified-sales-panel{
+  margin:18px 0 23px;padding:23px 25px;background:#fff;
+  border:1px solid #e5eee8;border-radius:19px;
+  box-shadow:0 10px 28px rgba(22,59,52,.045);
+}
+.verified-sales-panel .recent-orders-head{margin-bottom:18px}
+.verified-window{flex:0 0 auto;padding:7px 11px;border-radius:999px;background:#edf7f1;color:#17634e;font-size:11px;font-weight:800}
+.verified-sales-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.verified-currency-card{display:grid;gap:7px;padding:16px;border:1px solid #e7eee9;border-radius:14px;background:linear-gradient(145deg,#fbfdfb,#f5faf6);min-width:0}
+.verified-currency-card>span{font-size:11px;font-weight:800;color:#687b72}
+.verified-currency-card>strong{font-size:23px;letter-spacing:-.04em;color:#123f34;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.verified-currency-card>small{font-size:10px;color:#708078}
+.verified-sales-chart-wrap{margin-top:21px;padding-top:18px;border-top:1px solid #edf2ee}
+.verified-sales-chart-title{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:13px}
+.verified-sales-chart-title strong{font-size:12px;color:#24483e}
+.verified-sales-chart-title small{font-size:11px;color:#687b72;font-weight:800}
+.verified-sales-chart{height:116px;display:flex;align-items:flex-end;gap:6px;overflow-x:auto;padding:7px 2px 0}
+.verified-bar-item{height:100%;min-width:23px;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px}
+.verified-bar{width:min(100%,22px);min-height:3px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,#21a17f,#087f6a);box-shadow:0 3px 8px rgba(8,127,106,.12)}
+.verified-bar-item small{font-size:9px;color:#77877f;white-space:nowrap}
+.verified-sales-note{font-size:10px;line-height:1.5;color:#718078;margin:13px 0 0}
+@media(max-width:600px){
+ .verified-sales-panel{padding:18px!important}
+ .verified-sales-panel .recent-orders-head{align-items:flex-start}
+ .verified-currency-card>strong{font-size:20px}
+ .verified-sales-chart{gap:4px}
+ .verified-bar-item{min-width:20px}
+}
