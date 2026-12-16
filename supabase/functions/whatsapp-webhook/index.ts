@@ -923,14 +923,14 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
       const normalized = command.trim().toUpperCase();
       command = englishAliases[normalized] || command;
       const commandPrefixes: Array<[RegExp, string]> = [
-        [/^ADD\\s+VARIANT\\s+/i, "VARIANT ONGEZA "],
-        [/^EDIT\\s+VARIANT\\s+/i, "VARIANT BADILI "],
-        [/^DISABLE\\s+VARIANT\\s+/i, "VARIANT ZIMA "],
-        [/^ENABLE\\s+VARIANT\\s+/i, "VARIANT WASHA "],
-        [/^LIST\\s+VARIANTS\\s+/i, "VARIANT ORODHA "],
-        [/^START\\s+VARIANT\\s+TRANSFER\\s+/i, "UGAVI ANZA VARIANT "],
-        [/^DISPATCH\\s+VARIANT\\s+TRANSFER\\s+/i, "UGAVI TUMA VARIANT "],
-        [/^RECEIVE\\s+VARIANT\\s+TRANSFER\\s+/i, "UGAVI POKEA VARIANT "],
+        [/^ADD\s+VARIANT\s+/i, "VARIANT ONGEZA "],
+        [/^EDIT\s+VARIANT\s+/i, "VARIANT BADILI "],
+        [/^DISABLE\s+VARIANT\s+/i, "VARIANT ZIMA "],
+        [/^ENABLE\s+VARIANT\s+/i, "VARIANT WASHA "],
+        [/^LIST\s+VARIANTS\s+/i, "VARIANT ORODHA "],
+        [/^START\s+VARIANT\s+TRANSFER\s+/i, "UGAVI ANZA VARIANT "],
+        [/^DISPATCH\s+VARIANT\s+TRANSFER\s+/i, "UGAVI TUMA VARIANT "],
+        [/^RECEIVE\s+VARIANT\s+TRANSFER\s+/i, "UGAVI POKEA VARIANT "],
         [/^ADD\\s+PRODUCT\\s+/i, "ONGEZA "],
         [/^(?:CHANGE\\s+PRICE|PRICE)\\s+/i, "BEI "],
         [/^CONFIRM\\s+ORDER\\s+/i, "THIBITISHA ODA "],
