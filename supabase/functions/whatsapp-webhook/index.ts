@@ -2051,7 +2051,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       if ((created.error.message || "").includes("Invalid supplier phone")) return "Namba ya supplier si sahihi.";
       return "Supplier hakuweza kuhifadhiwa. Hakiki jina, simu na maelezo.";
     }
-    return "SUPPLIER AMEHIFADHIWA ✓\nJina: "+created.data.supplier_name+"\nSasa unaweza kuandaa draft ya manunuzi: PO ANZA supplier | bidhaa | kiasi | gharama ya kipande.";
+    return "SUPPLIER AMEHIFADHIWA ✓\nJina: "+created.data.supplier_name+"\nSasa unaweza kuandaa PO ya kawaida: PO ANZA supplier | bidhaa | kiasi | gharama; au PO ya variant: PO ANZA VARIANT supplier | bidhaa | variant | kiasi | gharama.";
   }
 
   if (/^SUPPLIER\s+RIPOTI$/i.test(message)) {
@@ -2819,7 +2819,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     const snapshot=await admin.rpc("whatsapp_purchase_order_snapshot",{p_shop_id:operator.shop_id});
     if(snapshot.error) throw new Error("purchase_order_snapshot_failed");
     const rows=Array.isArray(snapshot.data?.orders)?snapshot.data.orders:[];
-    return rows.length ? "MANUNUZI YA DUKA\n"+rows.slice(0,10).map((po:any)=>po.reference+" · "+po.status.toUpperCase()+" · IDHINI: "+String(po.approval_status||"pending").toUpperCase()+"\n"+po.supplier+" — "+po.product+(po.variant?" · "+po.variant:"")+"\n"+po.quantity_received+"/"+po.quantity_ordered+" received · "+po.total_cost+" "+po.currency).join("\n\n") : "Bado hakuna draft ya manunuzi. Tumia PO ANZA supplier | bidhaa | kiasi | gharama ya kipande.";
+    return rows.length ? "MANUNUZI YA DUKA\n"+rows.slice(0,10).map((po:any)=>po.reference+" · "+po.status.toUpperCase()+" · IDHINI: "+String(po.approval_status||"pending").toUpperCase()+"\n"+po.supplier+" — "+po.product+(po.variant?" · "+po.variant:"")+"\n"+po.quantity_received+"/"+po.quantity_ordered+" received · "+po.total_cost+" "+po.currency).join("\n\n") : "Bado hakuna PO. Tumia PO ANZA supplier | bidhaa | kiasi | gharama, au PO ANZA VARIANT supplier | bidhaa | variant | kiasi | gharama.";
   }
 
   if (/^(MENYU|MENU|MSAADA|HELP)$/i.test(message)) {
