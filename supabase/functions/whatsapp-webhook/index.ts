@@ -923,7 +923,8 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
       const normalized = command.trim().toUpperCase();
       command = englishAliases[normalized] || command;
       const commandPrefixes: Array<[RegExp, string]> = [
-                [/^CREATE\s+VARIANT\s+PO\s+/i, "PO ANZA VARIANT "],
+                [/^OPEN\s+VARIANT\s+CLAIM\s+/i, "CLAIM FUNGUA VARIANT "],
+        [/^CREATE\s+VARIANT\s+PO\s+/i, "PO ANZA VARIANT "],
         [/^RECEIVE\s+VARIANT\s+PO\s+/i, "PO POKEA VARIANT KAGUZI "],
 [/^ADD\s+VARIANT\s+/i, "VARIANT ONGEZA "],
         [/^EDIT\s+VARIANT\s+/i, "VARIANT BADILI "],
@@ -2622,6 +2623,30 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     return "TAREHE YA AHADI IMEHIFADHIWA ✓\nPO: "+result.data.reference+"\nSupplier ameahidi kuleta bidhaa: "+result.data.expected_delivery_date+"\nTarehe hii itatumika kupima uwasilishaji kwa wakati.";
   }
 
+  const variantClaimOpenMatch=message.match(/^CLAIM\\s+FUNGUA\\s+VARIANT\\s+([A-Z0-9-]{3,40})\\s*\\|\\s*(.{1,160}?)\\s*\\|\\s*(.{1,120}?)\\s*\\|\\s*([0-9]{1,10})\\s*\\|\\s*(.{3,500})$/i);
+  if(variantClaimOpenMatch) {
+    if (!["owner","manager"].includes(String(operator.operator_role||"").toLowerCase())) return "Kufungua dai la variant kunaruhusiwa kwa mmiliki au meneja pekee.";
+    const result=await admin.rpc("whatsapp_open_variant_supplier_claim",{
+      p_sender_hash:senderHash,p_order_reference:variantClaimOpenMatch[1].toUpperCase(),
+      p_product_name:variantClaimOpenMatch[2].trim(),p_variant_name:variantClaimOpenMatch[3].trim(),
+      p_quantity:Number(variantClaimOpenMatch[4]),p_claim_reason:variantClaimOpenMatch[5].trim(),
+      p_request_id:crypto.randomUUID(),
+    });
+    if(result.error) {
+      const detail=result.error.message||"";
+      if(detail.includes("No damaged inspected variant receipt")) return "Hakuna receipt ya variant yenye kasoro kwenye PO hiyo. Kwanza tumia PO POKEA VARIANT KAGUZI.";
+      if(detail.includes("exceeds unclaimed damaged variant units")) return "Kiasi cha dai kimezidi variant zilizoharibika ambazo bado hazijadai. Tuma CLAIMS.";
+      if(detail.includes("variant not found")) return "Bidhaa/variant haipo kwenye PO hiyo.";
+      return "Dai la variant halikufunguliwa. Hakiki PO, bidhaa, variant, kiasi na sababu.";
+    }
+    return ["DAI LA VARIANT KWA SUPPLIER LIMEFUNGULIWA ✓","Dai: "+result.data.reference,
+      "Supplier: "+result.data.supplier,"PO: "+result.data.purchase_order,
+      "Bidhaa: "+result.data.product,"Variant: "+result.data.variant,
+      "Kiasi kinachodaiwa: "+result.data.quantity_claimed,
+      "Kilichobaki bila dai: "+result.data.remaining_damaged_units,"Hali: OPEN",
+      "Supplier akijibu tumia CLAIM JIBU "+result.data.reference+" | KUBALI/KATAA | replacement/refund/credit_note/no_recovery | maelezo."].join("\n");
+  }
+
   const claimOpenMatch=message.match(/^CLAIM\s+FUNGUA\s+([A-Z0-9-]{3,40})\s*\|\s*(.{1,160}?)\s*\|\s*([0-9]{1,10})\s*\|\s*(.{3,500})$/i);
   if(claimOpenMatch) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kufungua madai ya supplier kunaruhusiwa kwa mmiliki au meneja pekee.";
@@ -2845,6 +2870,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       "PO LIPA SI-REF | kiasi | cash/bank_transfer/mobile_money/cheque/other | reference/- | maelezo — rekodi awamu ya malipo",
       "PO CREDIT SI-REF | SC-REF | namba ya credit note | kiasi | maelezo — punguza deni kwa credit note iliyokubaliwa",
       "CLAIM FUNGUA PO | bidhaa | kiasi | sababu — fungua dai la bidhaa mbovu",
+      "CLAIM FUNGUA VARIANT PO | bidhaa | variant | kiasi | sababu — fungua dai la variant mbovu",
       "CLAIMS — fuatilia madai ya supplier",
       "CLAIM JIBU ref | KUBALI/KATAA | replacement/refund/credit_note/no_recovery | maelezo — rekodi jibu",
       "CLAIM FUNGA ref | ushahidi wa suluhisho lililotekelezwa — funga dai",
