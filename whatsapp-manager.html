@@ -669,7 +669,9 @@ async function refreshMetaConnection(){
     const state=result.status||{};
     if(!state.shop_id){
       $("metaStatus").textContent="Kwanza tengeneza duka lako.";
-      $("metaConnectPanel").hidden=true;return;
+      $("metaConnectPanel").hidden=true;
+      $("metaConnectedPanel").hidden=true;
+      return;
     }
     if(state.connected){
       renderMetaConnection(state,result.catalogs||[]);
@@ -680,18 +682,26 @@ async function refreshMetaConnection(){
       }
     }else{
       $("metaConnectPanel").hidden=false;
+      $("metaConnectedPanel").hidden=true;
       const checks=result.config.prerequisites||{};
       const missing=[];
       if(!checks.appId)missing.push("META_APP_ID");
       if(!checks.appSecret)missing.push("META_APP_SECRET");
       if(!checks.embeddedSignupConfig)missing.push("META_EMBEDDED_SIGNUP_CONFIG_ID");
       if(!checks.serverCredential)missing.push("Supabase server credential");
-      $("metaStatus").textContent=result.config.configured
-        ?"Meta Embedded Signup v5 iko tayari kwa kuunganisha namba ya biashara."
-        :"Usanidi wa Meta haujakamilika. Bado hazijawekwa: "+(missing.join(", ")||"hakiki Supabase Secrets")+".";
+      const needsReauth=state.reauth_required===true||
+        state.connection_status==="token_expired"||
+        state.last_error_code==="META_TOKEN_INVALID";
+      $("metaStatus").textContent=needsReauth
+        ?"Muunganisho wa WhatsApp unahitaji kuunganishwa upya."
+        :result.config.configured
+          ?"Meta Embedded Signup v5 iko tayari kwa kuunganisha namba ya biashara."
+          :"Usanidi wa Meta haujakamilika. Bado hazijawekwa: "+(missing.join(", ")||"hakiki Supabase Secrets")+".";
       $("metaSetupHelp").hidden=result.config.configured;
       $("connectMetaWhatsApp").disabled=!result.config.configured;
-      if(!result.config.configured){
+      if(needsReauth){
+        showMetaMessage("Tokeni ya Meta si halali tena au imeisha muda wake. Bonyeza kuunganisha WhatsApp tena ili kurejesha huduma.");
+      }else if(!result.config.configured){
         showMetaMessage("Hali ya usanidi wa seva: "+(missing.length?missing.join(" · "):"Taarifa hazijakamilika")+". Hizi ni majina ya mipangilio tu; thamani za siri hazionyeshwi.");
       }
     }
