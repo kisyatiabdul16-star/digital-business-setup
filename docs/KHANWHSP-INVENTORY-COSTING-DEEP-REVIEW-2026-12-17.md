@@ -28,3 +28,18 @@ Recommended decision to confirm before implementation: should a confirmed lost-i
 
 ## Files and migration drift
 A separate recovery report and 18-function SQL diagnostic snapshot were committed earlier. The SQL snapshot is not a complete backup or replayable migration. The database migration history and GitHub migration files have significant version drift; do not attempt to replay or regenerate production migrations blindly.
+
+
+## Additional trigger-order and sale-to-COGS review
+Read-only inspection of the current live trigger definitions confirmed:
+- `orders_finalize_inventory_reservation` is an AFTER UPDATE OF status trigger. When an order becomes completed, it converts outstanding reservations into `sale_commit` movements and preserves `order_item_id`.
+- The order completion guard is BEFORE UPDATE and requires `payment_status='paid'`.
+- `inventory_movements_capture_sale_cost_allocations` is a deferred constraint trigger, so it evaluates the sale movements after the order status update and reservation-finalization work have completed in the transaction.
+- The allocation routine locks each shop/location/SKU pool in deterministic movement order, checks full valued coverage before allocating, then snapshots the exact aggregated allocation cost.
+- The COGS journal trigger runs after the snapshot is populated and independently checks completed/paid order, exactly one matching verified payment intent, sale movement quantity, allocation quantity and allocation value before posting balanced debit/credit lines.
+- Cost allocations and snapshots are immutable after creation; movement ledger is append-only.
+
+This is a coherent static trigger sequence, but it is not an executed end-to-end test. There are still zero real paid completed orders with inventory-costed sale movements in the project, so no COGS journal has been exercised against a real transaction.
+
+## No-cost work performed
+This review used read-only SQL only. No paid branch was created, no schema/migration was changed, and no production transaction was seeded.
