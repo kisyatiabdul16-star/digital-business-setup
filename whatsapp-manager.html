@@ -353,6 +353,7 @@ let assistantReady=false;
 let metaConfig=null;
 let metaSignupSession=null;
 let metaAuthCode=null;
+let metaSignupChallenge=null;
 let metaCompleting=false;
 let metaCancelled=false;
 let currentCustomerLink="";
@@ -530,12 +531,14 @@ function captureMetaSignupMessage(event){
   const payload=data.data||{};
   if(data.event==="CANCEL"){
     metaCancelled=true;
+    metaSignupChallenge=null;
     showMetaMessage("Umeacha hatua ya Meta kwenye: "+String(payload.current_step||"signup")+". Unaweza kujaribu tena.");
     $("connectMetaWhatsApp").disabled=false;
     return;
   }
   if(data.event==="ERROR"){
     metaCancelled=true;
+    metaSignupChallenge=null;
     showMetaMessage("Meta imeripoti hitilafu ya onboarding: "+String(payload.error_message||payload.error_code||"unknown error")+
       (payload.session_id?" · Session: "+String(payload.session_id):""));
     $("connectMetaWhatsApp").disabled=false;
@@ -556,15 +559,17 @@ function captureMetaSignupMessage(event){
 window.addEventListener("message",captureMetaSignupMessage);
 
 async function tryCompleteMetaSignup(){
-  if(metaCompleting||metaCancelled||!metaAuthCode||!metaSignupSession)return;
+  if(metaCompleting||metaCancelled||!metaAuthCode||!metaSignupSession||!metaSignupChallenge)return;
   if(!metaSignupSession.waba_id||!metaSignupSession.phone_number_id){
     showMetaMessage("Meta haikurudishia WhatsApp Business Account ID au Phone Number ID. Anza tena Embedded Signup.");
+    metaSignupChallenge=null;metaAuthCode=null;metaSignupSession=null;
     $("connectMetaWhatsApp").disabled=false;return;
   }
   metaCompleting=true;$("connectMetaWhatsApp").disabled=true;
   showMetaMessage("Meta imekamilisha hatua ya namba. Khan Digital inahakiki ruhusa na kuunganisha akaunti...");
   try{
     const result=await metaInvoke("complete_signup",{
+      challenge:metaSignupChallenge,
       code:metaAuthCode,
       waba_id:metaSignupSession.waba_id,
       phone_number_id:metaSignupSession.phone_number_id,
@@ -588,7 +593,7 @@ async function tryCompleteMetaSignup(){
   }catch(error){
     showMetaMessage(error.message||"Muunganisho wa Meta umeshindikana.");
   }finally{
-    metaCompleting=false;metaAuthCode=null;metaSignupSession=null;
+    metaCompleting=false;metaAuthCode=null;metaSignupSession=null;metaSignupChallenge=null;
     $("connectMetaWhatsApp").disabled=false;
   }
 }
@@ -602,13 +607,19 @@ async function startEmbeddedSignup(){
   $("connectMetaWhatsApp").disabled=true;
   try{
     await loadMetaSdk(metaConfig.appId,metaConfig.graphVersion||"v27.0");
-    metaSignupSession=null;metaAuthCode=null;metaCancelled=false;
+    metaSignupSession=null;metaAuthCode=null;metaSignupChallenge=null;metaCancelled=false;
+    const prepared=await metaInvoke("prepare_signup");
+    if(!prepared||typeof prepared.challenge!=="string"||prepared.challenge.length<40){
+      throw new Error("Imeshindikana kuanzisha hatua ya usalama. Jaribu tena.");
+    }
+    metaSignupChallenge=prepared.challenge;
     showMetaMessage("Fungua dirisha la Meta na ufuate hatua za kuunganisha namba ya biashara yako.");
     window.FB.login(function(response){
       if(response&&response.authResponse&&response.authResponse.code){
         metaAuthCode=response.authResponse.code;
         tryCompleteMetaSignup();
       }else{
+        metaSignupChallenge=null;
         $("connectMetaWhatsApp").disabled=false;
         if(!metaCancelled)showMetaMessage("Meta haikurudisha authorization code. Hakiki Facebook Login for Business configuration kisha ujaribu tena.");
       }
@@ -619,6 +630,7 @@ async function startEmbeddedSignup(){
       extras:{version:"v5"}
     });
   }catch(error){
+    metaSignupChallenge=null;
     $("connectMetaWhatsApp").disabled=false;
     showMetaMessage(error.message||"Imeshindikana kufungua Meta Embedded Signup.");
   }
