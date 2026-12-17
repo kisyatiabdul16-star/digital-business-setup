@@ -32,8 +32,18 @@ This is a structural risk observation, not evidence that any journal has been ta
 - Transfer-loss accounting and customer-return COGS reversal remain documented gaps from earlier reviews.
 - Supplier invoice/AP journal lifecycle remains unimplemented pending approved accounting policy.
 
+## Additional posting-path inspection
+Read-only inspection of the finance SECURITY DEFINER routines confirmed that:
+- Expense posting creates a draft header, inserts balanced lines, then updates the header to `posted`.
+- Payroll posting follows the same draft → lines → posted sequence.
+- Tax assessment posts a balanced journal when tax is positive; when calculated tax is zero, it deletes the draft header before returning.
+- COGS and inventory-writeoff triggers also create draft headers, insert lines, then post.
+- The inspected posting functions use an empty search_path and shop-owner checks where applicable. No header reversal routine was identified in this subset.
+
+The zero-tax draft deletion is a legitimate pre-posting cleanup path and must remain possible if a header guard is introduced. The guard should distinguish draft cleanup from edits/deletes of posted or reversed entries. Also verify all remaining functions and service-role workflows before designing the guard.
+
 ## Next safe step
-Continue read-only inspection of all functions that INSERT/UPDATE `private.finance_journal_entries`, including expense, payroll, tax, COGS, inventory writeoff, and reversal paths. Then present the proposed header immutability/state-transition rule for approval before any migration.
+Finish inventorying all routines and edge-function paths that can change journal headers, then present a narrowly scoped header immutability/state-transition proposal for approval before any migration.
 
 ## Change record
 No production data or schema was changed during this audit. No branch or paid Supabase resource was created.
