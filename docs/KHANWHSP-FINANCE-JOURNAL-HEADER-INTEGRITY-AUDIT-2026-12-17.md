@@ -47,3 +47,24 @@ Finish inventorying all routines and edge-function paths that can change journal
 
 ## Change record
 No production data or schema was changed during this audit. No branch or paid Supabase resource was created.
+
+
+## Edge Function and privilege-path audit
+- All 9 active Edge Functions were inspected for direct journal table references. None contains direct SQL/table references to `finance_journal_entries` or `finance_journal_lines`.
+- `whatsapp-webhook` is the only inspected Edge Function that invokes a finance posting RPC: `whatsapp_finance_record_expense`.
+- That RPC resolves the sender through `private.whatsapp_finance_owner_context`, which requires an active WhatsApp operator whose role is `owner`, whose user ID matches the shop owner, and whose shop is active.
+- The WhatsApp expense wrapper is SECURITY DEFINER, uses an empty search_path, and is executable by service_role only (not anon or authenticated).
+- The underlying private expense/payroll/tax implementation routines show authenticated EXECUTE grants, but the `private` schema has no USAGE grant for anon/authenticated/service_role in the inspected schema privilege view. Direct PostgREST exposure is therefore not indicated by these grants; retain this as a grant-review item rather than calling it publicly exploitable.
+- The public finance SQL wrappers are invoker functions and their private implementations are SECURITY DEFINER; the implementation routines call `finance_assert_shop_owner`, which requires a non-null authenticated user and exact shop ownership.
+- No journal reversal function was identified among the inspected routines. The current `reversed` status exists in constraints and read-only protection logic, but an approved reversal lifecycle is not yet evidenced.
+
+## Header guard design implications (not implemented)
+A future database guard must preserve the existing workflows:
+1. INSERT a new journal only as `draft`.
+2. Add lines only while the parent journal is `draft`.
+3. Permit the one-way `draft → posted` transition after deferred balancing succeeds.
+4. Permit deletion of an unposted draft where an existing workflow requires cleanup (e.g. zero-value tax assessment).
+5. Prevent UPDATE/DELETE of a `posted` or `reversed` header, including changing status back to `draft`, changing shop/currency/source/reference/date/description, or clearing `posted_at`.
+6. Do not invent a `posted → reversed` transition until the reversal-entry semantics, permissions, idempotency, and audit trail are defined. A reversal should be a separate balanced journal, not mutation of posted lines.
+
+No migration was applied because this guard affects all posting flows and requires a precise approved transition contract.
