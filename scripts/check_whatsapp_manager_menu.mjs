@@ -71,10 +71,10 @@ for (const item of [
   "KM_LANG_SW", "KM_LANG_EN",
 ]) has(item);
 
-// Order, payment, and delivery changes use server-side confirmation RPCs.
+// Order and delivery changes use server-side confirmation RPCs.
 for (const item of [
   "whatsapp_manager_prepare_order_status", "whatsapp_manager_confirm_order_status",
-  "whatsapp_record_order_cash_collection", "whatsapp_manager_prepare_fulfillment",
+  "whatsapp_manager_prepare_fulfillment",
   "whatsapp_manager_confirm_fulfillment",
 ]) has(item);
 
@@ -101,4 +101,5 @@ for (const item of [
 has("whole line labels/headings");
 has("line.startsWith(sw)");
 
-console.log("WhatsApp manager menus, routing, language, order, payment and security contract checks passed.");
+for (const removed of ["whatsapp_create_order_payment_intent","whatsapp_record_order_cash_collection","whatsapp_customer_credit_cash_payment","KHAN_PAY_COD_","POKEA TASLIMU","DENI LIPA","payment_status"]) assert.ok(!source.includes(removed), "Customer sale payment path remains: " + removed);
+console.log("WhatsApp manager menus, routing, language, payment-free order and security contract checks passed.");
