@@ -385,7 +385,7 @@ async function sendShopManagerMoreMenu(
     ? [
         { id: "KM_CATEGORIES", title: "Categories", description: "Organize products into categories." },
         { id: "KM_REORDER", title: "Smart reorder", description: "Review low stock and suggested purchases." },
-        { id: "KM_DEBTS", title: "Customer credit", description: "Review customer balances and record payments." },
+        { id: "KM_DEBTS", title: "Customer credit", description: "Review customer credit balances." },
         { id: "KM_REPORTS", title: "Reports", description: "Sales, orders and operating reports." },
         { id: "KM_INTELLIGENCE", title: "Business intelligence", description: "Review business performance insights." },
         { id: "KM_SUPPLIERS", title: "Suppliers", description: "Supplier directory and performance." },
@@ -397,7 +397,7 @@ async function sendShopManagerMoreMenu(
     : [
         { id: "KM_CATEGORIES", title: "Makundi", description: "Panga bidhaa kwenye makundi." },
         { id: "KM_REORDER", title: "Agiza tena", description: "Angalia stock ndogo na mapendekezo ya manunuzi." },
-        { id: "KM_DEBTS", title: "Madeni ya wateja", description: "Angalia salio na rekodi malipo." },
+        { id: "KM_DEBTS", title: "Madeni ya wateja", description: "Angalia salio la mkopo wa wateja." },
         { id: "KM_REPORTS", title: "Ripoti", description: "Ripoti za mauzo, oda na shughuli." },
         { id: "KM_INTELLIGENCE", title: "Akili ya biashara", description: "Tathmini mwenendo na utendaji wa biashara." },
         { id: "KM_SUPPLIERS", title: "Suppliers", description: "Orodha na utendaji wa wasambazaji." },
@@ -1057,7 +1057,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
     const history = Array.isArray(statement.history) ? statement.history : [];
     const balanceLines = balances.length
       ? balances.map((item: any) => String(item.points) + (customerLanguage === "en" ? " points · " : " pointi · ") + String(item.currency))
-      : [customerLanguage === "en" ? "You have no points yet. Earn points on paid and verified orders." : "Bado huna pointi. Pata pointi baada ya oda yako kulipwa na kuthibitishwa."];
+      : [customerLanguage === "en" ? "You have no points yet. Earn points on completed orders." : "Bado huna pointi. Pata pointi baada ya oda yako kukamilika."];
     const historyLines = history.slice(0, 5).map((item: any) =>
       (Number(item.points) > 0 ? "+" : "") + String(item.points) + (customerLanguage === "en" ? " points · " : " pointi · ") +
       String(item.note || item.entry_type) + " (" + String(item.currency) + ")"
@@ -1069,7 +1069,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
       customerLanguage === "en" ? "RECENT ACTIVITY" : "MIAMALA YA KARIBUNI",
       ...(historyLines.length ? historyLines : [customerLanguage === "en" ? "No transactions yet." : "Hakuna miamala bado."]),
       "",
-      customerLanguage === "en" ? "Points are awarded only for paid and verified orders. Balances in different currencies are tracked separately." : "Pointi hutolewa kwa oda zilizolipwa na kuthibitishwa pekee. Pointi za sarafu tofauti huhesabiwa tofauti.",
+      customerLanguage === "en" ? "Points are awarded for completed orders. Balances in different currencies are tracked separately." : "Pointi hutolewa kwa oda zilizokamilishwa. Pointi za sarafu tofauti huhesabiwa tofauti.",
       customerLanguage === "en" ? "Redeeming points or rewards is not available yet." : "Kwa sasa matumizi ya pointi/zawadi bado hayajafunguliwa.",
     ].join("\n"));
     return;
@@ -1382,7 +1382,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
     }
     const entries = Array.isArray(statement.entries) ? statement.entries : [];
     const history = entries.map((entry: any) =>
-      (entry.entry_type === "charge" ? (customerLanguage === "en" ? "Credit charge" : "Deni") : (customerLanguage === "en" ? "Cash payment" : "Malipo ya taslimu")) +
+      (entry.entry_type === "charge" ? (customerLanguage === "en" ? "Credit charge" : "Deni") : (customerLanguage === "en" ? "Historical adjustment" : "Marekebisho ya kihistoria")) +
       ": " + money(entry.amount, statement.currency)
     );
     const balance = Number(statement.outstanding || 0);
@@ -1883,8 +1883,6 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       "MUHTASARI WA FEDHA · " + String(operator.shop_name).toUpperCase(),
       "Matumizi yaliyorekodiwa: " + expenses.length,
       "Mizunguko ya mishahara: " + payroll.length,
-      "Malipo yaliyothibitishwa: " + payments.length,
-      "Maombi ya marejesho: " + refunds.length,
       "Mipangilio hai ya kodi: " + taxes.length,
       "Wafanyakazi: " + employees.length,
       expenses.length ? "MATUMIZI YA KARIBUNI\n" + expenses.slice(0,5).map((e:any) =>
@@ -2963,7 +2961,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       "FEDHA — muhtasari wa fedha (mmiliki pekee)",
       "RIPOTI FEDHA — ripoti ya siku 30 (mmiliki pekee)",
       "MATUMIZI kiasi | maelezo — rekodi matumizi (mmiliki pekee)",
-      "RIPOTI — takwimu za oda, malipo na madeni za siku 7 zilizopita",
+      "RIPOTI — takwimu za oda na shughuli za siku 7 zilizopita",
       "UJUMBE — hali ya taarifa za oda kwa wateja",
       "KAMPENI ANZA jina | ujumbe — hifadhi draft ya tangazo",
       "KAMPENI ORODHA — angalia kampeni zako",
@@ -3098,7 +3096,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     if (result.error) throw new Error("whatsapp_business_insights_failed");
     const insight = result.data || {};
     const salesRows = Array.isArray(insight.sales_by_shop_currency) ? insight.sales_by_shop_currency : [];
-    const top = Array.isArray(insight.top_products_by_verified_paid_orders) ? insight.top_products_by_verified_paid_orders : [];
+    const top = Array.isArray(insight.top_products_by_completed_orders) ? insight.top_products_by_completed_orders : [];
     const low = Array.isArray(insight.low_stock_products) ? insight.low_stock_products : [];
     const delayed = Array.isArray(insight.delayed_deliveries) ? insight.delayed_deliveries : [];
     const credit = Array.isArray(insight.customer_credit_outstanding_by_shop_currency) ? insight.customer_credit_outstanding_by_shop_currency : [];
@@ -3111,7 +3109,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
         " | Bado hayajalipwa: " + money(row.unpaid_total, row.currency)
       ),
       "",
-      "BIDHAA ZINAZOUZA ZAIDI (ODA ZILIZOLIPWA)",
+      "BIDHAA ZINAZOUZA ZAIDI (ODA ZILIZOKAMILIKA)",
       ...(top.length ? top.slice(0, 5).map((row: any, i: number) =>
         (i + 1) + ". " + row.product_name_snapshot + " — vipande " + row.units_sold
       ) : ["Bado hakuna mauzo yaliyothibitishwa ya kuonyesha."]),
@@ -3155,9 +3153,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       "Zilizokamilika: " + report.orders_completed,
       "Zilizoghairiwa: " + report.orders_cancelled,
       "",
-      "Thamani ya oda zilizothibitishwa/kukamilika: " + money(report.sales_total, currency),
-      "Malipo yaliyothibitishwa: " + money(report.paid_total, currency),
-      "Thamani ya oda ambazo bado hazijathibitishwa kulipwa: " + money(report.unpaid_total, currency),
+      "Thamani ya mauzo yaliyotokana na oda zilizokamilika: " + money(report.fulfilled_sales_value, currency),
       "Deni la wateja lililobaki (jumla): " + money(report.credit_outstanding, currency),
     ].join("\n");
   }
@@ -3213,9 +3209,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
         "BIASHARA · SIKU 7",
         "Oda zilizothibitishwa: " + Number(report.orders_confirmed || 0),
         "Oda zilizokamilika: " + Number(report.orders_completed || 0),
-        "Thamani ya oda zilizoendelea: " + money(report.sales_total, currency),
-        "Malipo yaliyothibitishwa: " + money(report.paid_total, currency),
-        "Oda ambazo bado hazijalipwa: " + money(report.unpaid_total, currency),
+        "Thamani ya oda zilizokamilika: " + money(report.fulfilled_sales_value, currency),
         "Deni la wateja lililobaki: " + money(report.credit_outstanding, currency),
       );
     }
