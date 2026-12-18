@@ -2951,6 +2951,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       "BEI jina la bidhaa | bei mpya — badilisha bei",
       "THIBITISHA ODA rejea — kubali oda",
       "KAMILISHA ODA rejea — kamilisha oda",
+      "UTIMIZAJI ODA rejea — angalia kiasi kilichotumwa, kilichoharibika, kilichopotea na kilichobaki",
       "GHAIRI ODA rejea — ghairi oda",
       "DENI — angalia madeni ya wateja",
       "DENI ONGEZA jina | simu | rejea | kiasi — sajili deni la oda",
@@ -3217,6 +3218,43 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       "Tuma THIBITISHA " + confirmationCode + " kutekeleza.",
       "Msimbo unaisha ndani ya dakika 5. Tuma GHAIRI " + confirmationCode + " kuacha."
     ].filter(Boolean).join("\n");
+  }
+
+  const fulfillmentProgressMatch = message.match(/^(?:UTIMIZAJI|FULFILLMENT|DISPATCH\s+PROGRESS)\s+ODA\s+([A-Za-z0-9_-]{3,80})$/i);
+  if (fulfillmentProgressMatch) {
+    const result = await admin.rpc("whatsapp_manager_fulfillment_progress", {
+      p_sender_hash: senderHash,
+      p_order_reference: fulfillmentProgressMatch[1],
+    });
+    if (result.error) {
+      const detail = String(result.error.message || "");
+      if (detail.includes("Permission denied")) return "Huduma hii inapatikana kwa mmiliki au meneja pekee.";
+      if (detail.includes("not found") || detail.includes("ambiguous")) return "Sijaipata oda hiyo. Hakikisha umetuma rejea sahihi ya oda.";
+      throw new Error("whatsapp_fulfillment_progress_failed");
+    }
+    const snapshot = result.data || {};
+    const items = Array.isArray(snapshot.items) ? snapshot.items : [];
+    if (!items.length) return "Oda " + snapshot.order_reference + " haina bidhaa zilizoorodheshwa.";
+    const rows = items.map((item: any) => {
+      const name = [item.product_name, item.variant_name].filter(Boolean).join(" / ");
+      return name + ": imetumwa " + Number(item.quantity_dispatched || 0) +
+        ", imeharibika " + Number(item.quantity_damaged || 0) +
+        ", imepotea " + Number(item.quantity_lost || 0) +
+        ", imebaki " + Number(item.quantity_remaining || 0) +
+        (item.inventory_tracked ? "" : " (haifuatiliwi kwa stock)");
+    });
+    return [
+      "UTIMIZAJI WA ODA " + snapshot.order_reference,
+      "Hali: " + statusText(String(snapshot.status || "")),
+      "Jumla: oda " + Number(snapshot.quantity_ordered || 0) +
+        " · imetumwa " + Number(snapshot.quantity_dispatched || 0) +
+        " · imeharibika " + Number(snapshot.quantity_damaged || 0) +
+        " · imepotea " + Number(snapshot.quantity_lost || 0),
+      "",
+      ...rows,
+      "",
+      "Taarifa hii ni ya ufuatiliaji tu; haipokei wala kuthibitisha malipo ya mteja.",
+    ].join("\n");
   }
 
   if (/^(ODA|ODA ZANGU|ORDERS)$/i.test(message)) {
