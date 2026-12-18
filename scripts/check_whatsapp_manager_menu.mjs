@@ -76,6 +76,12 @@ for (const item of [
 // Partial fulfillment visibility is available inside the WhatsApp manager command flow.
 for (const item of [
   "whatsapp_manager_fulfillment_progress",
+  "whatsapp_manager_prepare_partial_dispatch",
+  "whatsapp_manager_confirm_partial_dispatch",
+  "whatsapp_manager_apply_partial_dispatch",
+  "partialDispatchMatch",
+  "TUMA ODA rejea | namba ya bidhaa | kiasi",
+  "THIBITISHA UTUMAJI WA BIDHAA",
   "UTIMIZAJI ODA rejea",
   "fulfillmentProgressMatch",
   "quantity_dispatched",
