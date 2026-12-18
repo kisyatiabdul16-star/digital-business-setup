@@ -1634,7 +1634,6 @@ function localizeManagerResponse(text: string, language: "sw" | "en"): string {
     ["Oda zilizothibitishwa:","Confirmed orders:"],
     ["Oda zilizokamilika:","Completed orders:"],
     ["Thamani ya oda zilizoendelea:","Value of confirmed/completed orders:"],
-    ["Oda ambazo bado hazijalipwa:","Orders not yet paid:"]
   ];
   // Translate only whole line labels/headings. Never rewrite arbitrary substrings
   // inside merchant-entered product names, shop names, addresses or notes.
@@ -3103,8 +3102,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       ...salesRows.map((row: any) =>
         "Oda: " + row.orders_total + " | Zimekamilika: " + row.orders_completed +
         " | Zimeghairiwa: " + row.orders_cancelled +
-        "\nMalipo yaliyothibitishwa: " + money(row.verified_paid_total, row.currency) +
-        " | Bado hayajalipwa: " + money(row.unpaid_total, row.currency)
+        "\nThamani ya oda zilizokamilishwa: " + money(row.fulfilled_sales_value, row.currency)
       ),
       "",
       "BIDHAA ZINAZOUZA ZAIDI (ODA ZILIZOKAMILIKA)",
