@@ -1,30 +1,46 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const migration = await readFile(new URL("../supabase/migrations/20261213172744_whatsapp_payment_callback_integrity.sql", import.meta.url), "utf8");
-const foundation = await readFile(new URL("../supabase/migrations/20261213152600_whatsapp_order_payment_lifecycle_foundation.sql", import.meta.url), "utf8");
-const docs = await readFile(new URL("../docs/KHANWHSP-MASTER-STATUS.md", import.meta.url), "utf8");
+const webhook = await readFile(new URL("../supabase/functions/whatsapp-webhook/index.ts", import.meta.url), "utf8");
+const dashboard = await readFile(new URL("../dashboard.html", import.meta.url), "utf8");
+const finance = await readFile(new URL("../finance.html", import.meta.url), "utf8");
+const adminPage = await readFile(new URL("../platform-admin.html", import.meta.url), "utf8");
+const deactivation = await readFile(new URL("../supabase/migrations/20261218131020_remove_customer_sale_payment_workflows.sql", import.meta.url), "utf8");
+const financeMigration = await readFile(new URL("../supabase/migrations/20261218131543_remove_customer_sale_payments_from_finance_snapshots.sql", import.meta.url), "utf8");
 
 for (const token of [
-  "order_payment_provider_transaction_unique_idx",
-  "provider_callback_rejected",
-  "provider_not_eligible_for_automated_verification",
-  "another_payment_already_verified_for_order",
-  "order_not_payable",
-  "verified_intent_replayed_with_different_transaction",
-  "REVOKE ALL ON FUNCTION public.whatsapp_record_order_payment_result",
-  "GRANT EXECUTE ON FUNCTION public.whatsapp_record_order_payment_result",
-]) {
-  assert.ok(migration.includes(token), `Payment integrity migration missing: ${token}`);
+  "whatsapp_create_order_payment_intent",
+  "whatsapp_record_order_cash_collection",
+  "whatsapp_record_order_payment_result",
+  "whatsapp_customer_credit_cash_payment",
+  "KHAN_PAY_COD_",
+  "POKEA TASLIMU",
+  "DENI LIPA",
+  "whatsapp_complete_checkout_flow",
+  "payment_status",
+  "verified_paid_total",
+  "unpaid_total",
+]) assert.ok(!webhook.includes(token), "Webhook still contains customer sale payment path: " + token);
+
+for (const token of ["finance_request_refund","finance_approve_refund","refundForm","paymentSelect"]) {
+  assert.ok(!finance.includes(token), "Finance UI still contains sale refund workflow: " + token);
 }
-
-assert.match(migration, /v_intent\.provider\s*<>\s*'azampay'/);
-assert.match(migration, /v_order\.status\s+NOT IN\s*\('pending','confirmed'\)/);
-assert.match(migration, /v_intent\.provider_transaction_id\s*=\s*p_provider_transaction_id/);
-assert.match(foundation, /UNIQUE\(order_id,request_id\)/);
-assert.match(foundation, /p_amount\s+numeric/);
-assert.ok(docs.includes("Payment integrity QA passed"), "Payment integrity QA is not documented");
-assert.ok(docs.includes("run #340 passed"), "Latest payment CI run is not documented");
-assert.ok(!docs.includes("manual/COD auto-verification"), "Documentation must not imply manual/COD can be auto-verified");
-
-console.log("WhatsApp payment integrity contract checks passed.");
+assert.ok(!dashboard.includes("seller_verified_payment_trend"));
+for (const token of ["mPaidOrders","mPaymentIntents","mPaymentIntentsPending","paymentIntentsTotal"]) {
+  assert.ok(!adminPage.includes(token), "Platform admin still contains payment metric: " + token);
+}
+for (const token of [
+  "whatsapp_create_order_payment_intent",
+  "whatsapp_record_order_cash_collection",
+  "whatsapp_record_order_payment_result",
+  "whatsapp_customer_credit_cash_payment",
+  "finance_request_refund",
+  "finance_approve_refund",
+  "whatsapp_payment_reconciliation_snapshot",
+  "whatsapp_payment_recovery_queue",
+]) assert.ok(deactivation.includes("REVOKE ALL ON FUNCTION public."+token), "Missing server-side deactivation: " + token);
+assert.ok(financeMigration.includes("fulfilled_sales_value"));
+assert.ok(!financeMigration.includes("order_payment_intents"));
+assert.ok(!financeMigration.includes("order_payment_refunds"));
+assert.match(webhook,/whatsapp_begin_order_delivery_location/);
+console.log("Khan Digital customer-sale payments are removed from WhatsApp, dashboards, finance and admin contracts.");
