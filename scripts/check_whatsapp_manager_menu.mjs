@@ -62,6 +62,8 @@ for (const item of [
   'KM_PROFILE: "DUKA"',
 ]) has(item, `advanced menu route ${item}`);
 has('selectedId === "KM_MORE"');
+has("WHSP YAKO NDIO DUKA LAKO");
+has("YOUR WHSP IS YOUR STORE");
 has("connectedManagerPrompts[selectedId]");
 
 // Language preferences are stored independently for managers and customers.
