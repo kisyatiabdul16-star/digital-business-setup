@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const migration = await readFile(new URL("../supabase/migrations/20261214084500_whatsapp_smart_reorder_incoming_purchase_orders.sql", import.meta.url), "utf8");
+const paymentFree = await readFile(new URL("../supabase/migrations/20261218131248_remove_payment_dependencies_from_order_analytics_and_cogs.sql", import.meta.url), "utf8");
 const webhook = await readFile(new URL("../supabase/functions/whatsapp-webhook/index.ts", import.meta.url), "utf8");
 
 assert.match(migration, /whatsapp_smart_reorder_snapshot/);
-assert.doesNotMatch(migration, /payment_status/);
+assert.match(paymentFree, /whatsapp_smart_reorder_snapshot/);
+assert.match(paymentFree, /o\\.status='completed'/);
+assert.doesNotMatch(paymentFree, /payment_status/);
 assert.match(migration, /whatsapp_purchase_order_items/);
 assert.match(migration, /whatsapp_purchase_orders/);
 assert.match(migration, /po\.status IN \('submitted','partially_received'\)/);
