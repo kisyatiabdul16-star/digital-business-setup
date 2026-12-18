@@ -28,7 +28,7 @@ const mainMenu = functionBlock(
 );
 const moreMenu = functionBlock(
   "async function sendShopManagerMoreMenu(",
-  "async function sendShopCheckoutFlow("
+  "async function sendShopLocationRequest("
 );
 
 // WhatsApp interactive list messages have a maximum of ten rows per list.
