@@ -6,6 +6,7 @@ const webhook = await readFile(new URL("../supabase/functions/whatsapp-webhook/i
 const progressMigration = await readFile(new URL("../supabase/migrations/20261218144000_add_seller_order_fulfillment_progress_snapshot.sql", import.meta.url), "utf8");
 const dispatchMigration = await readFile(new URL("../supabase/migrations/20261218143000_add_partial_order_fulfillment_dispatch_ledger.sql", import.meta.url), "utf8");
 const hardeningMigration = await readFile(new URL("../supabase/migrations/20261218150000_harden_partial_fulfillment_completion.sql", import.meta.url), "utf8");
+const whatsappDispatchMigration = await readFile(new URL("../supabase/migrations/20261218153000_add_whatsapp_partial_order_dispatch.sql", import.meta.url), "utf8");
 const has = (source, fragment, label) => assert.ok(source.includes(fragment), label || ("Missing: " + fragment));
 
 for (const item of [
@@ -45,6 +46,21 @@ for (const item of [
   'Undispatched remainder released',
 ]) has(hardeningMigration, item, "Partial fulfillment hardening migration missing: " + item);
 
+for (const item of [
+  "whatsapp_manager_prepare_partial_dispatch",
+  "whatsapp_manager_confirm_partial_dispatch",
+  "whatsapp_manager_apply_partial_dispatch",
+  "Service role required",
+  "operator_role in ('owner','manager')",
+  "good units only",
+  "quantity_damaged",
+  "quantity_lost",
+  "whatsapp_command_audit",
+]) has(whatsappDispatchMigration, item, "WhatsApp partial dispatch migration missing: " + item);
+
+has(webhook, "whatsapp_manager_prepare_partial_dispatch", "WhatsApp command must prepare partial dispatch.");
+has(webhook, "whatsapp_manager_confirm_partial_dispatch", "WhatsApp command must confirm partial dispatch.");
+has(webhook, "TUMA ODA", "WhatsApp command must support partial order dispatch.");
 has(webhook, "WHSP YAKO NDIO DUKA LAKO", "WhatsApp menu must show the official Swahili slogan.");
 has(webhook, "YOUR WHSP IS YOUR STORE", "WhatsApp menu must show the English slogan.");
 console.log("Partial order fulfillment UI, inventory ledger and WHSP brand contract checks passed.");
