@@ -14,11 +14,11 @@ for (const item of [
   'seller_record_order_fulfillment_dispatch',
   'data-fulfillment',
   'data-qty',
-  'data-damaged',
-  'data-lost',
   'quantity_dispatched',
   'quantity_damaged',
   'quantity_lost',
+  'quantity_damaged:0',
+  'quantity_lost:0',
   'crypto.randomUUID()',
   'renderFulfillment(o,card)',
 ]) has(orders, item, "Seller order UI missing partial fulfillment contract: " + item);
