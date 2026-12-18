@@ -354,6 +354,8 @@ let metaConfig=null;
 let metaSignupSession=null;
 let metaAuthCode=null;
 let metaSignupChallenge=null;
+let metaSignupChallengeExpiresAt=0;
+let metaSignupPreparing=null;
 let metaCompleting=false;
 let metaCancelled=false;
 let currentCustomerLink="";
@@ -598,22 +600,51 @@ async function tryCompleteMetaSignup(){
   }
 }
 
-async function startEmbeddedSignup(){
-  showMetaMessage("");
-  if(!metaConfig||!metaConfig.configured){
-    showMetaMessage("Meta App ID, App Secret au Embedded Signup Config ID haijawekwa kwenye Supabase Edge Function Secrets.");
-    return;
-  }
-  $("connectMetaWhatsApp").disabled=true;
-  try{
+async function prepareMetaSignup(){
+  if(!metaConfig||!metaConfig.configured)return false;
+  if(metaSignupChallenge&&Date.now()<metaSignupChallengeExpiresAt-30000)return true;
+  if(metaSignupPreparing)return metaSignupPreparing;
+  metaSignupPreparing=(async()=>{
     await loadMetaSdk(metaConfig.appId,metaConfig.graphVersion||"v27.0");
-    metaSignupSession=null;metaAuthCode=null;metaSignupChallenge=null;metaCancelled=false;
     const prepared=await metaInvoke("prepare_signup");
     if(!prepared||typeof prepared.challenge!=="string"||prepared.challenge.length<40){
       throw new Error("Imeshindikana kuanzisha hatua ya usalama. Jaribu tena.");
     }
     metaSignupChallenge=prepared.challenge;
-    showMetaMessage("Fungua dirisha la Meta na ufuate hatua za kuunganisha namba ya biashara yako.");
+    metaSignupChallengeExpiresAt=Date.now()+Math.max(60,Number(prepared.expires_in_seconds)||600)*1000;
+    return true;
+  })().catch(error=>{
+    metaSignupChallenge=null;
+    metaSignupChallengeExpiresAt=0;
+    throw error;
+  }).finally(()=>{metaSignupPreparing=null;});
+  return metaSignupPreparing;
+}
+function startEmbeddedSignup(){
+  showMetaMessage("");
+  if(!metaConfig||!metaConfig.configured){
+    showMetaMessage("Meta App ID, App Secret au Embedded Signup Config ID haijawekwa kwenye Supabase Edge Function Secrets.");
+    return;
+  }
+  if(!window.FB||!metaSignupChallenge||Date.now()>=metaSignupChallengeExpiresAt-30000){
+    $("connectMetaWhatsApp").disabled=true;
+    showMetaMessage("Inaandaa dirisha salama la Meta. Subiri kidogo kisha bonyeza Unganisha tena.");
+    prepareMetaSignup().then(()=>{
+      $("connectMetaWhatsApp").disabled=false;
+      showMetaMessage("Meta iko tayari. Bonyeza Unganisha WhatsApp tena.");
+    }).catch(error=>{
+      $("connectMetaWhatsApp").disabled=false;
+      showMetaMessage(error.message||"Imeshindikana kuandaa Meta Embedded Signup.");
+    });
+    return;
+  }
+  const challenge=metaSignupChallenge;
+  metaSignupChallenge=null;
+  metaSignupChallengeExpiresAt=0;
+  metaSignupSession=null;metaAuthCode=null;metaCancelled=false;
+  $("connectMetaWhatsApp").disabled=true;
+  showMetaMessage("Fungua dirisha la Meta na ufuate hatua za kuunganisha namba ya biashara yako.");
+  try{
     window.FB.login(function(response){
       if(response&&response.authResponse&&response.authResponse.code){
         metaAuthCode=response.authResponse.code;
@@ -622,6 +653,7 @@ async function startEmbeddedSignup(){
         metaSignupChallenge=null;
         $("connectMetaWhatsApp").disabled=false;
         if(!metaCancelled)showMetaMessage("Meta haikurudisha authorization code. Hakiki Facebook Login for Business configuration kisha ujaribu tena.");
+        prepareMetaSignup().catch(()=>{});
       }
     },{
       config_id:metaConfig.configId,
@@ -629,10 +661,12 @@ async function startEmbeddedSignup(){
       override_default_response_type:true,
       extras:{version:"v5"}
     });
+    metaSignupChallenge=challenge;
   }catch(error){
     metaSignupChallenge=null;
     $("connectMetaWhatsApp").disabled=false;
     showMetaMessage(error.message||"Imeshindikana kufungua Meta Embedded Signup.");
+    prepareMetaSignup().catch(()=>{});
   }
 }
 
@@ -710,6 +744,16 @@ async function refreshMetaConnection(){
     showMetaMessage(error.message);
   }
 }
+$("connectMetaWhatsApp").addEventListener("pointerenter",()=>{
+  if(metaConfig&&metaConfig.configured&&(!metaSignupChallenge||Date.now()>=metaSignupChallengeExpiresAt-90000)){
+    prepareMetaSignup().catch(()=>{});
+  }
+});
+$("connectMetaWhatsApp").addEventListener("focus",()=>{
+  if(metaConfig&&metaConfig.configured&&(!metaSignupChallenge||Date.now()>=metaSignupChallengeExpiresAt-90000)){
+    prepareMetaSignup().catch(()=>{});
+  }
+});
 $("connectMetaWhatsApp").addEventListener("click",startEmbeddedSignup);
 $("refreshMetaStatus").addEventListener("click",refreshMetaConnection);
 $("useMetaCatalog").addEventListener("click",async()=>{
@@ -802,6 +846,11 @@ $("shareMetaCustomerLink").addEventListener("click",async()=>{
   await loadStatus().catch(error=>{showStatus("Imeshindikana kupakia akaunti.");showError(error.message);});
   await loadNotificationSnapshot().catch(error=>{$("notificationStatus").textContent=error.message;});
   await refreshMetaConnection();
+  if(metaConfig&&metaConfig.configured){
+    prepareMetaSignup().catch(error=>{
+      console.warn("Meta Embedded Signup preflight did not complete:",error.message);
+    });
+  }
 })();
 </script>
 </body></html>
