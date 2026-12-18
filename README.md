@@ -1,6 +1,8 @@
 # Khan Digital
 
-A WhatsApp-first business operating system for Tanzania, Africa and global markets. Customers discover products, order and follow up in WhatsApp; merchants progressively manage the complete business lifecycle—store setup, catalogue, stock, orders, customers, payments, delivery, staff and reporting—inside WhatsApp. Web tools are optional supporting surfaces, never the required day-to-day operating channel.
+**WHSP YAKO NDIO DUKA LAKO.**
+
+A WhatsApp-first business operating system for Tanzania, Africa and global markets. Customers discover products, place orders and follow up in WhatsApp; merchants progressively manage the complete business lifecycle—store setup, catalogue, stock, orders, customers, delivery, staff, suppliers, purchasing and reporting—inside WhatsApp. Customer-to-merchant sale payments are arranged directly between the customer and merchant outside Khan Digital. Khan Digital does not collect, hold, route, verify, settle or refund customer sale payments. Web tools are optional supporting surfaces, never the required day-to-day operating channel.
 
 **Live site:** https://kisyatiabdul16-star.github.io/digital-business-setup/
 
@@ -34,7 +36,7 @@ The shop URL uses a readable name prefix plus a 64-bit random suffix to reduce s
 
 ## V1 release readiness
 
-The V1 scope is frozen: prioritize reliability, security, real WhatsApp acceptance testing and launch readiness over new major modules. See [the V1 release checklist](docs/V1-RELEASE-CHECKLIST.md) for verified engineering status and launch gates. The platform is not ready for public launch until Meta/WABA onboarding, live WhatsApp acceptance tests, payment-provider verification and production account hardening are complete.
+The V1 scope is frozen: prioritize reliability, security, real WhatsApp acceptance testing and launch readiness over new major modules. See [the V1 release checklist](docs/V1-RELEASE-CHECKLIST.md) for verified engineering status and launch gates. The platform is not ready for public launch until Meta/WABA onboarding, live WhatsApp acceptance tests and production account hardening are complete.
 
 ## Current application
 
@@ -188,24 +190,24 @@ The public site includes a privacy policy and terms of use. The privacy page acc
 - Staff invitations, role-scoped management and confirmed revocation
 - Product availability controls, categories and WhatsApp product-image upload
 - Delivery fulfillment lifecycle, courier registration/assignment and courier status updates
-- Payment-intent and callback-integrity foundations with provider transaction uniqueness and strict verification gates
+- Merchant internal operations for supplier commitments, purchasing, expenses and payroll; these do not process customer sale payments
 - Kiswahili and English interface
 
 ### Not yet live or not yet implemented
 - A live multi-merchant WhatsApp Business Platform rollout: Meta approvals, credentials, central assistant activation, merchant WABA connections and real WhatsApp acceptance tests are still pending
 - Published WhatsApp Flows and a verified encrypted data-exchange endpoint
-- Live mobile-money/card checkout: AzamPay credentials, current provider contract, authenticated callback integration and sandbox acceptance are still pending
+- Customer-to-merchant sale payment processing, collection, verification, settlement and refunds are intentionally outside Khan Digital scope
 - Native WhatsApp-only seller account/shop onboarding; transitional web setup remains
 - Automated courier matching, GPS tracking, proof-of-delivery media and courier payout settlement
 - Approved-template customer notifications outside the WhatsApp service window
-- Returns/refunds workflow, supplier purchasing, expenses, payroll, tax accounting and multi-warehouse procurement
+- Advanced tax accounting and multi-warehouse procurement workflows
 - Subscription billing and native Android/iOS applications
 
 A deployed foundation is not a live service. Do not claim any of these workflows production-ready until real WhatsApp events, provider callbacks and end-to-end acceptance tests pass.
 
 ## Product direction
 
-The non-negotiable principle is **the whole business should be operable inside WhatsApp**. A merchant must not need a website to create a store, manage products and stock, handle orders, customers, payments, delivery, staff or reports. A customer must not need a website to discover a store, browse, order, pay and track. Use native WhatsApp interactive lists, reply buttons, product catalogues and WhatsApp Flows where supported; use conversational prompts only when they are clearer. Keep complex validation, permissions, inventory, payments, audit and orchestration behind the scenes. Web surfaces may provide optional advanced support, but may not be a mandatory step in the normal business journey. Each capability must have end-to-end WhatsApp acceptance tests before being called complete.
+The non-negotiable principle is **the whole business should be operable inside WhatsApp**. A merchant must not need a website to create a store, manage products and stock, handle orders, customers, delivery, staff, suppliers and reports. A customer must not need a website to discover a store, browse, order and track. Customer and merchant arrange sale payment directly outside Khan Digital. Use native WhatsApp interactive lists, reply buttons, product catalogues and WhatsApp Flows where supported; use conversational prompts only when they are clearer. Keep complex validation, permissions, inventory, payments, audit and orchestration behind the scenes. Web surfaces may provide optional advanced support, but may not be a mandatory step in the normal business journey. Each capability must have end-to-end WhatsApp acceptance tests before being called complete.
 
 ## Project status
 
