@@ -49,22 +49,6 @@
                 "required": false
               },
               {
-                "type": "Dropdown",
-                "name": "payment_preference",
-                "label": "Ungependa kulipaje?",
-                "data-source": [
-                  {
-                    "id": "mobile_money_prompt",
-                    "title": "Mobile Money (ombi la malipo)"
-                  },
-                  {
-                    "id": "cash_on_delivery",
-                    "title": "Taslimu wakati wa kupokea"
-                  }
-                ],
-                "required": true
-              },
-              {
                 "type": "TextBody",
                 "text": "Usiweke PIN, OTP au nenosiri la simu kwenye fomu hii."
               },
@@ -77,8 +61,7 @@
                     "customer_name": "${form.customer_name}",
                     "delivery_area": "${form.delivery_area}",
                     "delivery_address": "${form.delivery_address}",
-                    "delivery_note": "${form.delivery_note}",
-                    "payment_preference": "${form.payment_preference}"
+                    "delivery_note": "${form.delivery_note}"
                   }
                 }
               }
