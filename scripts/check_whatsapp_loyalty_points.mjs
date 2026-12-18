@@ -6,7 +6,7 @@ const foundation = await readFile(new URL("../supabase/migrations/20261214130000
 const webhook = await readFile(new URL("../supabase/functions/whatsapp-webhook/index.ts", import.meta.url), "utf8");
 assert.match(migration,/whatsapp_loyalty_customer_statement/);
 assert.match(migration,/whatsapp_loyalty_ledger/);
-assert.match(foundation,/UNIQUE \(shop_id,order_id,entry_type\)/);
+assert.match(foundation,/UNIQUE \(shop_id, order_id, entry_type\)/);
 assert.match(migration,/AND o\.status='completed'/);
 assert.doesNotMatch(migration,/payment_status|paid and verified/);
 assert.match(migration,/Pointi za oda iliyokamilishwa/);
