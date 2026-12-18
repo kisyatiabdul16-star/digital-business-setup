@@ -438,55 +438,6 @@ async function sendShopManagerMoreMenu(
   }
 }
 
-async function sendShopCheckoutFlow(
-  phoneNumberId: string,
-  token: string,
-  recipient: string,
-  shopName: string,
-  flowId: string,
-  flowToken: string,
-): Promise<void> {
-  if (!flowId || !/^[0-9]{5,40}$/.test(phoneNumberId) || !/^[0-9]{5,40}$/.test(flowId)) {
-    throw new Error("whatsapp_checkout_flow_not_configured");
-  }
-  const response = await fetch(
-    await graphRequestUrl(graphVersion + "/" + phoneNumberId + "/messages", token),
-    {
-      method: "POST",
-      headers: {
-        "Authorization": "Bearer " + token,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        recipient_type: "individual",
-        to: recipient,
-        type: "interactive",
-        interactive: {
-          type: "flow",
-          body: { text: "Kamilisha taarifa za oda yako ya " + shopName + " hapa ndani ya WhatsApp." },
-          action: {
-            name: "flow",
-            parameters: {
-              flow_message_version: "3",
-              flow_token: flowToken,
-              flow_id: flowId,
-              flow_cta: "Kamilisha oda",
-              flow_action: "navigate",
-              flow_action_payload: { screen: "CHECKOUT_DETAILS" },
-            },
-          },
-        },
-      }),
-      signal: AbortSignal.timeout(20000),
-    },
-  );
-  if (!response.ok) {
-    await handleMerchantGraphFailure(phoneNumberId, response, "WhatsApp checkout Flow send failed:");
-    throw new Error("merchant_whatsapp_checkout_flow_send_failed");
-  }
-}
-
 async function sendShopLocationRequest(
   phoneNumberId: string,
   token: string,
@@ -1215,36 +1166,6 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
     const orderResult = await createOrderFromWhatsApp(message, value, connection, customerLanguage);
     await sendShopText(phoneNumberId, connection.token, String(message.from), orderResult.text);
     if (orderResult.orderId) {
-      let flowSent = false;
-      if (false && connection.checkout_flow_id) {
-        const flowSession = await admin.rpc("whatsapp_create_checkout_flow_session", {
-          p_phone_number_id: phoneNumberId,
-          p_sender_hash: senderHash,
-          p_order_id: orderResult.orderId,
-        });
-        if (!flowSession.error) {
-          const flowData = Array.isArray(flowSession.data) ? flowSession.data[0] : flowSession.data;
-          if (flowData?.flow_token) {
-            try {
-              await sendShopCheckoutFlow(phoneNumberId, connection.token, String(message.from), connection.shop_name, String(connection.checkout_flow_id), String(flowData.flow_token));
-              flowSent = true;
-            } catch (error) {
-              console.error("WhatsApp checkout Flow could not be sent:", String(error));
-              const expired = await admin.rpc("whatsapp_expire_checkout_flow_session", {
-                p_phone_number_id: phoneNumberId,
-                p_sender_hash: senderHash,
-                p_flow_token: String(flowData.flow_token),
-              });
-              if (expired.error) {
-                console.error("Failed checkout Flow session cleanup failed:", expired.error.message);
-              }
-            }
-          }
-        } else {
-          console.error("WhatsApp checkout Flow session failed:", flowSession.error.message);
-        }
-      }
-      if (!flowSent) {
         const locationSession = await admin.rpc("whatsapp_begin_order_delivery_location", {
           p_shop_id: connection.shop_id,
           p_order_id: orderResult.orderId,
@@ -1264,7 +1185,6 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
               customerLanguage === "en" ? "Your order was saved, but the location request failed. Please message the shop to arrange delivery." : "Oda yako imehifadhiwa. Ombi la kutuma eneo halijafanikiwa; tafadhali tuma ujumbe kwa duka ili kupanga delivery.");
           }
         }
-      }
     }
     await sendShopButtons(phoneNumberId, connection.token, String(message.from), (customerLanguage === "en" ? "What would you like to do next?" : "Ungependa kuendelea na nini?"), [
       { id: "KHAN_TRACK_ORDERS", title: customerLanguage === "en" ? "Track orders" : "Fuatilia oda" },
