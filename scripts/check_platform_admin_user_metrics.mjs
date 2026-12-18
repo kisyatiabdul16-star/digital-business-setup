@@ -7,13 +7,12 @@ const whatsappMigration = await readFile(new URL("../supabase/migrations/2026121
 
 for (const id of [
   "mRegisteredUsers", "mActiveUsers", "mMerchantUsers", "mOrderCustomers",
-  "mWhatsappCustomers", "mWhatsappActive", "mPaymentIntents", "mPaymentIntentsPending",
+  "mWhatsappCustomers", "mWhatsappActive",
 ]) assert.ok(page.includes(id), `Admin UI is missing metric ${id}`);
 
 for (const field of [
   "registeredAccounts", "accountsActiveLast30Days", "merchantAccounts",
-  "customersWithOrders", "whatsappCustomerProfiles", "whatsappCustomersActiveLast30Days", "paymentIntentsTotal",
-  "paymentIntentsPending",
+  "customersWithOrders", "whatsappCustomerProfiles", "whatsappCustomersActiveLast30Days",
 ]) assert.ok(api.includes(field), `Admin API is missing aggregate ${field}`);
 
 assert.match(api, /server\.auth\.getUser\(bearer\)/);
@@ -26,7 +25,6 @@ assert.match(whatsappMigration, /FROM auth\.users/);
 assert.match(whatsappMigration, /deleted_at IS NULL/);
 assert.match(whatsappMigration, /coalesce\(is_anonymous, false\) = false/);
 assert.match(whatsappMigration, /last_sign_in_at >= now\(\) - interval '30 days'/);
-assert.match(whatsappMigration, /FROM private\.order_payment_intents/);
 assert.match(whatsappMigration, /FROM private\.whatsapp_webhook_events/);
 assert.match(whatsappMigration, /phone_number_id IS NOT NULL/);
 assert.match(whatsappMigration, /received_at >= now\(\) - interval '30 days'/);
@@ -35,4 +33,5 @@ assert.match(whatsappMigration, /GRANT EXECUTE ON FUNCTION public\.platform_admi
 
 assert.match(page, /noindex,nofollow/);
 assert.match(page, /hakuna namba au majina binafsi yanayoonyeshwa/i);
-console.log("Platform admin user and payment aggregate metrics checks passed.");
+assert.ok(!page.includes("mPaymentIntents") && !api.includes("paymentIntentsTotal"));
+console.log("Platform admin user and operational metrics checks passed.");
