@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const orders = await readFile(new URL("../orders.html", import.meta.url), "utf8");
+const webhook = await readFile(new URL("../supabase/functions/whatsapp-webhook/index.ts", import.meta.url), "utf8");
+const progressMigration = await readFile(new URL("../supabase/migrations/20261218144000_add_seller_order_fulfillment_progress_snapshot.sql", import.meta.url), "utf8");
+const dispatchMigration = await readFile(new URL("../supabase/migrations/20261218143000_add_partial_order_fulfillment_dispatch_ledger.sql", import.meta.url), "utf8");
+const has = (source, fragment, label) => assert.ok(source.includes(fragment), label || ("Missing: " + fragment));
+
+for (const item of [
+  'seller_order_fulfillment_progress',
+  'seller_record_order_fulfillment_dispatch',
+  'data-fulfillment',
+  'data-qty',
+  'data-damaged',
+  'data-lost',
+  'quantity_dispatched',
+  'quantity_damaged',
+  'quantity_lost',
+  'crypto.randomUUID()',
+  'renderFulfillment(o,card)',
+]) has(orders, item, "Seller order UI missing partial fulfillment contract: " + item);
+
+for (const item of [
+  'inventory_tracked',
+  'quantity_remaining',
+  'quantity_dispatched',
+  'quantity_damaged',
+  'quantity_lost',
+  'auth.uid() IS NULL',
+  's.owner_id=auth.uid()',
+]) has(progressMigration, item, "Progress snapshot migration missing: " + item);
+
+for (const item of [
+  'order_fulfillment_item_events',
+  'sale_commit',
+  'quantity_damaged',
+  'quantity_lost',
+  'request_id',
+  'Duplicate order_item_id',
+]) has(dispatchMigration, item, "Dispatch ledger migration missing: " + item);
+
+has(webhook, "WHSP YAKO NDIO DUKA LAKO", "WhatsApp menu must show the official Swahili slogan.");
+has(webhook, "YOUR WHSP IS YOUR STORE", "WhatsApp menu must show the English slogan.");
+console.log("Partial order fulfillment UI, inventory ledger and WHSP brand contract checks passed.");
