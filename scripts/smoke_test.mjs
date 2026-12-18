@@ -122,10 +122,13 @@ try {
   assert(financeResponse.ok(), "Finance workspace page is not publicly reachable.");
   const financeHtml = await financeResponse.text();
   assert(/name="robots" content="noindex,follow"/i.test(financeHtml), "Finance workspace must not be indexed.");
-  for (const section of ["Matumizi", "Wafanyakazi", "Mishahara", "Kodi", "Refunds"]) {
+  for (const section of ["Matumizi", "Wafanyakazi", "Mishahara", "Kodi"]) {
     assert(financeHtml.includes(section), "Finance workspace is missing the " + section + " module.");
   }
   assert(financeHtml.includes('finance_workspace_snapshot'), "Finance workspace is not connected to its owner-scoped snapshot RPC.");
+  for (const removed of ["Refunds", "refundForm", "finance_request_refund", "finance_approve_refund", "paymentSelect"]) {
+    assert(!financeHtml.includes(removed), "Finance workspace still exposes customer-sale payment/refund control: " + removed);
+  }
   await page.goto(liveUrl("/finance.html"), { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(1500);
   assert(page.url().includes("/login.html"), "Unauthenticated finance access did not redirect to login.");
