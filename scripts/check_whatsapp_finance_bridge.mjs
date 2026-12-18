@@ -32,7 +32,7 @@ assert.match(webhook, /whatsapp_finance_record_expense/);
 assert.match(webhook, /isFinanceOwner/);
 assert.match(webhook, /crypto\.randomUUID\(\)/);
 
-assert.ok(webhook.includes('handleCommand(senderHash, command, String(message.id || ""))'));
-assert.ok(webhook.includes('handleCommand(senderHash,command,String(message.id || ""))'));
+assert.ok(webhook.includes('handleCommand(senderHash, command, String(message.id || ""), sender)'));
+assert.ok(webhook.includes('handleCommand(senderHash,incomingText,String(message.id || ""),sender)'));
 
 console.log("KhanWHSP WhatsApp finance bridge checks passed.");
