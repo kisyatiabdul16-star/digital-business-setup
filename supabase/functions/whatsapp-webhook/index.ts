@@ -2952,6 +2952,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       "THIBITISHA ODA rejea — kubali oda",
       "KAMILISHA ODA rejea — kamilisha oda",
       "UTIMIZAJI ODA rejea — angalia kiasi kilichotumwa, kilichoharibika, kilichopotea na kilichobaki",
+      "TUMA ODA rejea | namba ya bidhaa | kiasi — tuma bidhaa kwa awamu baada ya kuthibitisha",
       "GHAIRI ODA rejea — ghairi oda",
       "DENI — angalia madeni ya wateja",
       "DENI ONGEZA jina | simu | rejea | kiasi — sajili deni la oda",
@@ -3220,6 +3221,69 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     ].filter(Boolean).join("\n");
   }
 
+  const partialDispatchMatch = message.match(/^TUMA\s+ODA\s+([A-Za-z0-9_-]{3,80})\s*\|\s*([0-9]{1,2})\s*\|\s*([1-9][0-9]{0,8})(?:\s*\|\s*(.{1,300}))?$/i);
+  if (partialDispatchMatch) {
+    const orderReference = partialDispatchMatch[1];
+    const itemNumber = Number(partialDispatchMatch[2]);
+    const quantity = Number(partialDispatchMatch[3]);
+    if (!Number.isSafeInteger(itemNumber) || itemNumber < 1 ||
+        !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000000) {
+      return "Muundo si sahihi. Mfano: TUMA ODA KD-12345 | 1 | 2";
+    }
+    const progress = await admin.rpc("whatsapp_manager_fulfillment_progress", {
+      p_sender_hash: senderHash,
+      p_order_reference: orderReference,
+    });
+    if (progress.error) {
+      const detail = String(progress.error.message || "");
+      if (detail.includes("Permission denied")) return "Mmiliki au meneja pekee ndiye anayeweza kutuma bidhaa.";
+      if (detail.includes("not found") || detail.includes("ambiguous")) return "Sijaipata oda hiyo. Angalia rejea ya oda.";
+      throw new Error("whatsapp_partial_dispatch_progress_failed");
+    }
+    const snapshot = progress.data || {};
+    if (String(snapshot.status || "") !== "confirmed") {
+      return "Oda lazima iwe imethibitishwa kabla ya kutuma bidhaa kwa awamu.";
+    }
+    const items = Array.isArray(snapshot.items) ? snapshot.items : [];
+    const selected = items[itemNumber - 1];
+    if (!selected) return "Namba ya bidhaa haipo. Tuma UTIMIZAJI ODA " + orderReference + " kuona orodha.";
+    if (!selected.inventory_tracked) return "Bidhaa hii haifuatiliwi kwa stock; haiwezi kutumwa kupitia dispatch ya stock.";
+    const remaining = Number(selected.quantity_remaining || 0);
+    if (quantity > remaining) return "Kiasi kimezidi kilichobaki. Kiasi kinachoweza kutumwa: " + remaining + ".";
+    const confirmationCode = randomNumericCode(8);
+    const confirmationHash = await sha256(confirmationCode);
+    const prepared = await admin.rpc("whatsapp_manager_prepare_partial_dispatch", {
+      p_sender_hash: senderHash,
+      p_order_reference: orderReference,
+      p_items: [{
+        order_item_id: selected.order_item_id,
+        quantity_dispatched: quantity,
+        quantity_damaged: 0,
+        quantity_lost: 0,
+      }],
+      p_note: partialDispatchMatch[4] || null,
+      p_confirmation_hash: confirmationHash,
+    });
+    if (prepared.error) {
+      const detail = String(prepared.error.message || "");
+      if (detail.includes("Permission denied")) return "Mmiliki au meneja pekee ndiye anayeweza kutuma bidhaa.";
+      if (detail.includes("not found") || detail.includes("Confirmed order")) return "Oda haipo au haijathibitishwa.";
+      if (detail.includes("good units only")) return "Kwa sasa amri hii inaruhusu bidhaa nzuri tu. Rekodi uharibifu au upotevu kupitia utaratibu wa exception.";
+      throw new Error("whatsapp_partial_dispatch_prepare_failed");
+    }
+    return [
+      "THIBITISHA UTUMAJI WA BIDHAA",
+      "Oda: " + snapshot.order_reference,
+      "Bidhaa: " + [selected.product_name, selected.variant_name].filter(Boolean).join(" / "),
+      "Kiasi cha kutuma: " + quantity,
+      "Kiasi kitakachobaki: " + (remaining - quantity),
+      partialDispatchMatch[4] ? "Maelezo: " + partialDispatchMatch[4] : "",
+      "",
+      "Tuma THIBITISHA " + confirmationCode + " kutekeleza.",
+      "Msimbo unaisha ndani ya dakika 5. Tuma GHAIRI " + confirmationCode + " kuacha.",
+    ].filter(Boolean).join("\n");
+  }
+
   const fulfillmentProgressMatch = message.match(/^(?:UTIMIZAJI|FULFILLMENT|DISPATCH\s+PROGRESS)\s+ODA\s+([A-Za-z0-9_-]{3,80})$/i);
   if (fulfillmentProgressMatch) {
     const result = await admin.rpc("whatsapp_manager_fulfillment_progress", {
@@ -3235,9 +3299,10 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     const snapshot = result.data || {};
     const items = Array.isArray(snapshot.items) ? snapshot.items : [];
     if (!items.length) return "Oda " + snapshot.order_reference + " haina bidhaa zilizoorodheshwa.";
-    const rows = items.map((item: any) => {
+    const rows = items.map((item: any, index: number) => {
       const name = [item.product_name, item.variant_name].filter(Boolean).join(" / ");
-      return name + ": imetumwa " + Number(item.quantity_dispatched || 0) +
+      return (index + 1) + ". " + name + ": oda " + Number(item.quantity_ordered || 0) +
+        ", imetumwa " + Number(item.quantity_dispatched || 0) +
         ", imeharibika " + Number(item.quantity_damaged || 0) +
         ", imepotea " + Number(item.quantity_lost || 0) +
         ", imebaki " + Number(item.quantity_remaining || 0) +
@@ -3648,6 +3713,21 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       if (priceReason === "product_changed") return "Bidhaa imebadilishwa sehemu nyingine. Angalia bei ya sasa kisha anzisha ombi jipya.";
       return "Mabadiliko ya bei hayakutekelezwa.";
     }
+
+    const partialDispatchResult = await admin.rpc("whatsapp_manager_confirm_partial_dispatch", {
+      p_sender_hash: senderHash,
+      p_confirmation_hash: confirmationHash,
+    });
+    if (partialDispatchResult.error) throw new Error("whatsapp_partial_dispatch_confirm_failed");
+    if (partialDispatchResult.data?.success === true) {
+      const dispatch = partialDispatchResult.data.dispatch || {};
+      return "BIDHAA IMETUMWA\nOda: " + partialDispatchResult.data.order_reference +
+        "\nKiasi kilichotumwa: " + Number(dispatch.quantity_committed || 0) +
+        "\nStock imepunguzwa kwa kiasi kilichotumwa pekee. Tuma UTIMIZAJI ODA " +
+        partialDispatchResult.data.order_reference + " kuona maendeleo.";
+    }
+    if (partialDispatchResult.data?.reason === "confirmation_expired") return "Muda wa uthibitisho umeisha. Anzisha ombi jipya.";
+    if (partialDispatchResult.data?.reason === "permission_denied") return "Ruhusa yako imeondolewa. Wasiliana na mmiliki wa duka.";
 
     const fulfillmentResult = await admin.rpc("whatsapp_manager_confirm_fulfillment", {
       p_sender_hash: senderHash,
