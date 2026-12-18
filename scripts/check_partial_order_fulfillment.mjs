@@ -5,6 +5,7 @@ const orders = await readFile(new URL("../orders.html", import.meta.url), "utf8"
 const webhook = await readFile(new URL("../supabase/functions/whatsapp-webhook/index.ts", import.meta.url), "utf8");
 const progressMigration = await readFile(new URL("../supabase/migrations/20261218144000_add_seller_order_fulfillment_progress_snapshot.sql", import.meta.url), "utf8");
 const dispatchMigration = await readFile(new URL("../supabase/migrations/20261218143000_add_partial_order_fulfillment_dispatch_ledger.sql", import.meta.url), "utf8");
+const hardeningMigration = await readFile(new URL("../supabase/migrations/20261218150000_harden_partial_fulfillment_completion.sql", import.meta.url), "utf8");
 const has = (source, fragment, label) => assert.ok(source.includes(fragment), label || ("Missing: " + fragment));
 
 for (const item of [
@@ -37,8 +38,12 @@ for (const item of [
   'quantity_damaged',
   'quantity_lost',
   'request_id',
+ ]) has(dispatchMigration, item, "Dispatch ledger migration missing: " + item);
+for (const item of [
+  'p_items IS NULL',
   'Duplicate order_item_id',
-]) has(dispatchMigration, item, "Dispatch ledger migration missing: " + item);
+  'Undispatched remainder released',
+]) has(hardeningMigration, item, "Partial fulfillment hardening migration missing: " + item);
 
 has(webhook, "WHSP YAKO NDIO DUKA LAKO", "WhatsApp menu must show the official Swahili slogan.");
 has(webhook, "YOUR WHSP IS YOUR STORE", "WhatsApp menu must show the English slogan.");
