@@ -30,7 +30,7 @@ jobs:
         run: node scripts/check_whatsapp_customer_credit_self_service.mjs
       - name: Check WhatsApp seven-day business report
         run: node scripts/check_whatsapp_manager_report.mjs
-      - name: Check WhatsApp payment integrity
+      - name: Check no customer sale payment handling
         run: node scripts/check_whatsapp_payment_integrity.mjs
       - name: Check WhatsApp product categories
         run: node scripts/check_whatsapp_product_categories.mjs
@@ -48,24 +48,10 @@ jobs:
         run: node scripts/check_whatsapp_store_share.mjs
       - name: Check WhatsApp store QR
         run: node scripts/check_whatsapp_store_qr.mjs
-      - name: Check WhatsApp checkout Flow draft
-        run: node scripts/check_whatsapp_checkout_flow_draft.mjs
-      - name: Check WhatsApp checkout Flow webhook
-        run: node scripts/check_whatsapp_checkout_flow_webhook.mjs
-      - name: Check WhatsApp payment reconciliation
-        run: node scripts/check_whatsapp_payment_reconciliation.mjs
-      - name: Check WhatsApp payment recovery queue
-        run: node scripts/check_whatsapp_payment_recovery_queue.mjs
       - name: Check WhatsApp inventory reconciliation
         run: node scripts/check_whatsapp_inventory_reconciliation.mjs
       - name: Check order inventory reservation allocation
         run: node scripts/check_order_inventory_reservation_allocation.mjs
-      - name: Check WhatsApp COD cash collection
-        run: node scripts/check_whatsapp_cod_cash_collection.mjs
-      - name: Check WhatsApp payment refund ledger
-        run: node scripts/check_whatsapp_payment_refund_ledger.mjs
-      - name: Check completed unpaid order exception queue
-        run: node scripts/check_whatsapp_completed_unpaid_exception.mjs
       - name: Check WhatsApp delivery lifecycle
         run: node scripts/check_whatsapp_delivery_lifecycle.mjs
       - name: Check WhatsApp order exception queue
