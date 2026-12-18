@@ -78,14 +78,14 @@ if(!tracked.length)return;
 panel.hidden=false;
 const rows=tracked.map(i=>{
 const remaining=Number(i.quantity_remaining||0);
-return '<div class="fulfillment-row" data-item="'+safe(i.order_item_id)+'"><div><strong>'+safe(i.product_name||"Product")+'</strong><br><small>'+t("remaining")+': '+remaining+' · '+t("dispatched")+': '+Number(i.quantity_dispatched||0)+'</small></div><input type="number" min="0" max="'+remaining+'" step="1" value="0" aria-label="'+t("dispatch")+'" data-qty '+(remaining===0?'disabled':'')+'><input type="number" min="0" max="'+remaining+'" step="1" value="0" aria-label="'+t("damaged")+'" data-damaged '+(remaining===0?'disabled':'')+'><input type="number" min="0" max="'+remaining+'" step="1" value="0" aria-label="'+t("lost")+'" data-lost '+(remaining===0?'disabled':'')+'></div>';
+return '<div class="fulfillment-row" data-item="'+safe(i.order_item_id)+'"><div><strong>'+safe(i.product_name||"Product")+'</strong><br><small>'+t("remaining")+': '+remaining+' · '+t("dispatched")+': '+Number(i.quantity_dispatched||0)+'</small></div><input type="number" min="0" max="'+remaining+'" step="1" value="0" aria-label="'+t("dispatch")+'" data-qty '+(remaining===0?'disabled':'')+'></div>';
 }).join("");
-panel.innerHTML='<h3>'+t("fulfillment")+'</h3><small>'+t("trackedOnly")+'</small><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:9px"><small>'+t("dispatch")+'</small><small>'+t("damaged")+'</small><small>'+t("lost")+'</small></div>'+rows+'<input type="text" maxlength="500" data-note placeholder="'+t("note")+'" style="width:100%;margin-top:9px"><div class="fulfillment-actions"><button type="button" data-record>'+t("dispatch")+'</button></div><p class="muted" data-feedback role="status" aria-live="polite"></p>';
+panel.innerHTML='<h3>'+t("fulfillment")+'</h3><small>'+t("trackedOnly")+'</small><small style="display:block;margin-top:6px">Kwa sasa rekodi bidhaa nzuri zilizotumwa tu. Bidhaa zilizoharibika au kupotea zitakuwa na utaratibu tofauti wa ukaguzi.</small>'+rows+'<input type="text" maxlength="500" data-note placeholder="'+t("note")+'" style="width:100%;margin-top:9px"><div class="fulfillment-actions"><button type="button" data-record>'+t("dispatch")+'</button></div><p class="muted" data-feedback role="status" aria-live="polite"></p>';
 panel.querySelector("[data-record]").addEventListener("click",async()=>{
-const items=[...panel.querySelectorAll(".fulfillment-row")].map(row=>({order_item_id:row.dataset.item,quantity_dispatched:Number(row.querySelector("[data-qty]").value||0),quantity_damaged:Number(row.querySelector("[data-damaged]").value||0),quantity_lost:Number(row.querySelector("[data-lost]").value||0)})).filter(i=>i.quantity_dispatched>0);
+const items=[...panel.querySelectorAll(".fulfillment-row")].map(row=>({order_item_id:row.dataset.item,quantity_dispatched:Number(row.querySelector("[data-qty]").value||0),quantity_damaged:0,quantity_lost:0})).filter(i=>i.quantity_dispatched>0);
 const feedback=panel.querySelector("[data-feedback]"),button=panel.querySelector("[data-record]");
 if(!items.length){feedback.textContent=t("dispatch")+" — 0";return;}
-if(items.some(i=>i.quantity_damaged+i.quantity_lost>i.quantity_dispatched)){feedback.textContent=t("dispatchError")+" damaged/lost cannot exceed dispatched.";return;}
+
 button.disabled=true;button.textContent=t("dispatching");
 try{
 const {error:dispatchError}=await db.rpc("seller_record_order_fulfillment_dispatch",{p_order_id:order.id,p_request_id:crypto.randomUUID(),p_items:items,p_note:panel.querySelector("[data-note]").value||null});
