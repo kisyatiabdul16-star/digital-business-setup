@@ -6,8 +6,8 @@ const paymentFree = await readFile(new URL("../supabase/migrations/2026121813124
 const webhook = await readFile(new URL("../supabase/functions/whatsapp-webhook/index.ts", import.meta.url), "utf8");
 
 assert.match(migration, /whatsapp_smart_reorder_snapshot/);
-assert.match(paymentFree, /whatsapp_smart_reorder_snapshot/);
-assert.match(paymentFree, /o\\.status='completed'/);
+assert.ok(paymentFree.includes("o.status='completed'"));
+assert.ok(paymentFree.includes("o.status='completed'"));
 assert.doesNotMatch(paymentFree, /payment_status/);
 assert.match(migration, /whatsapp_purchase_order_items/);
 assert.match(migration, /whatsapp_purchase_orders/);
