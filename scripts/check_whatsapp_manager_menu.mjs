@@ -90,11 +90,11 @@ for (const item of [
 
 // English manager command prefixes must match real whitespace, not a literal backslash.
 for (const item of [
-  "/^ADD\s+PRODUCT\s+/i",
-  "/^(?:CHANGE\s+PRICE|PRICE)\s+/i",
-  "/^CONFIRM\s+ORDER\s+/i",
-  "/^COMPLETE\s+ORDER\s+/i",
-  "/^CANCEL\s+ORDER\s+/i",
+  "/^ADD\\s+PRODUCT\\s+/i",
+  "/^(?:CHANGE\\s+PRICE|PRICE)\\s+/i",
+  "/^CONFIRM\\s+ORDER\\s+/i",
+  "/^COMPLETE\\s+ORDER\\s+/i",
+  "/^CANCEL\\s+ORDER\\s+/i",
 ]) has(item, "working English command prefix " + item);
 
 // English localization must not rewrite merchant-entered product/shop names.
