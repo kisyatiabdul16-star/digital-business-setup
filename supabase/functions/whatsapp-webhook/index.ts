@@ -353,10 +353,10 @@ async function sendShopManagerMenu(
           header: { type: "text", text: "KHAN DIGITAL" },
           body: {
             text: en
-              ? "Manage " + String(shopName).slice(0, 100) + " directly in WhatsApp. Choose a service below."
-              : "Simamia " + String(shopName).slice(0, 100) + " moja kwa moja ndani ya WhatsApp. Chagua huduma hapa chini.",
+              ? "YOUR WHSP IS YOUR STORE — Manage " + String(shopName).slice(0, 100) + " directly in WhatsApp. Choose a service below."
+              : "WHSP YAKO NDIO DUKA LAKO — Simamia " + String(shopName).slice(0, 100) + " moja kwa moja ndani ya WhatsApp. Chagua huduma hapa chini.",
           },
-          footer: { text: "WhatsApp Business Manager" },
+          footer: { text: "WHSP YAKO NDIO DUKA LAKO" },
           action: {
             button: en ? "Open menu" : "Fungua menyu",
             sections: [{ title: en ? "Business services" : "Huduma za biashara", rows: visibleRows }],
