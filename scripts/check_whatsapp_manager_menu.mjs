@@ -73,6 +73,17 @@ for (const item of [
   "KM_LANG_SW", "KM_LANG_EN",
 ]) has(item);
 
+// Partial fulfillment visibility is available inside the WhatsApp manager command flow.
+for (const item of [
+  "whatsapp_manager_fulfillment_progress",
+  "UTIMIZAJI ODA rejea",
+  "fulfillmentProgressMatch",
+  "quantity_dispatched",
+  "quantity_damaged",
+  "quantity_lost",
+  "quantity_remaining",
+]) has(item, "WhatsApp partial fulfillment progress " + item);
+
 // Order and delivery changes use server-side confirmation RPCs.
 for (const item of [
   "whatsapp_manager_prepare_order_status", "whatsapp_manager_confirm_order_status",
