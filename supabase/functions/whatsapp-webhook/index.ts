@@ -96,6 +96,51 @@ const senderHashSecret = Deno.env.get("WHATSAPP_SENDER_HASH_SECRET") || "";
 const graphVersion = Deno.env.get("META_GRAPH_API_VERSION") || Deno.env.get("WHATSAPP_GRAPH_API_VERSION") || "v27.0";
 const assistantDisplayNumber = Deno.env.get("WHATSAPP_ASSISTANT_DISPLAY_NUMBER") || "";
 
+
+async function handleMerchantGraphFailure(phoneNumberId: string, response: Response, label: string): Promise<void> {
+  const detail = await response.text().catch(() => "");
+  let metaErrorCode = "";
+  try {
+    const parsed = JSON.parse(detail);
+    metaErrorCode = String(parsed?.error?.code ?? "");
+  } catch {
+    // Only structured Meta error codes are trusted.
+  }
+  if (metaErrorCode === "190") {
+    try {
+      const connectionResult = await admin.rpc("whatsapp_get_meta_webhook_connection", {
+        p_phone_number_id: phoneNumberId,
+      });
+      const shopId = connectionResult.data?.shop_id;
+      if (!connectionResult.error && shopId) {
+        const invalidated = await admin.rpc("whatsapp_meta_mark_token_invalid", {
+          p_shop_id: shopId,
+          p_error_code: "190",
+        });
+        if (invalidated.error) console.error("WhatsApp token invalidation failed:", invalidated.error.message);
+      }
+    } catch (error) {
+      console.error("WhatsApp token invalidation attempt failed:", String(error));
+    }
+  }
+  console.error(label + ":", response.status, "meta_error_code=" + (metaErrorCode || "unknown"));
+}
+
+async function graphRequestUrl(path: string, token: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(appSecret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(token));
+  const proof = hex(new Uint8Array(signature));
+  const url = new URL("https://graph.facebook.com/" + path.replace(/^\/+/, ""));
+  url.searchParams.set("appsecret_proof", proof);
+  return url.toString();
+}
+
 async function sendText(recipient: string, body: string): Promise<void> {
   if (!accessToken || !assistantPhoneNumberId || !/^v[0-9]+\.[0-9]+$/.test(graphVersion)) {
     throw new Error("whatsapp_sender_not_configured");
@@ -123,7 +168,7 @@ async function sendText(recipient: string, body: string): Promise<void> {
 
   for (const chunk of chunks) {
     const response = await fetch(
-      "https://graph.facebook.com/" + graphVersion + "/" + assistantPhoneNumberId + "/messages",
+      await graphRequestUrl(graphVersion + "/" + assistantPhoneNumberId + "/messages", accessToken),
       {
         method: "POST",
         headers: {
@@ -186,7 +231,7 @@ async function triggerCatalogSync(shopId: string): Promise<void> {
 
 async function sendShopText(phoneNumberId: string, token: string, recipient: string, body: string): Promise<void> {
   const response = await fetch(
-    "https://graph.facebook.com/" + graphVersion + "/" + phoneNumberId + "/messages",
+    await graphRequestUrl(graphVersion + "/" + phoneNumberId + "/messages", token),
     {
       method: "POST",
       headers: {
@@ -204,8 +249,7 @@ async function sendShopText(phoneNumberId: string, token: string, recipient: str
     },
   );
   if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    console.error("Merchant WhatsApp text response failed:", response.status, detail.slice(0, 400));
+    await handleMerchantGraphFailure(phoneNumberId, response, "Merchant WhatsApp text response failed:");
     throw new Error("merchant_whatsapp_send_failed");
   }
 }
@@ -222,7 +266,7 @@ async function sendShopButtons(
   );
   if (safeButtons.length === 0) return;
   const response = await fetch(
-    "https://graph.facebook.com/" + graphVersion + "/" + phoneNumberId + "/messages",
+    await graphRequestUrl(graphVersion + "/" + phoneNumberId + "/messages", token),
     {
       method: "POST",
       headers: {
@@ -249,8 +293,7 @@ async function sendShopButtons(
     },
   );
   if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    console.error("Merchant WhatsApp quick replies failed:", response.status, detail.slice(0, 400));
+    await handleMerchantGraphFailure(phoneNumberId, response, "Merchant WhatsApp quick replies failed:");
     throw new Error("merchant_whatsapp_buttons_send_failed");
   }
 }
@@ -261,6 +304,7 @@ async function sendShopManagerMenu(
   recipient: string,
   shopName: string,
   language: "sw" | "en" = "sw",
+  role: "owner" | "manager" | "staff" = "owner",
 ): Promise<void> {
   const en = language === "en";
   const rows = en
@@ -288,8 +332,11 @@ async function sendShopManagerMenu(
         { id: "KM_PURCHASES", title: "Manunuzi", description: "Suppliers na oda za manunuzi." },
         { id: "KM_MORE", title: "Huduma zaidi", description: "Ripoti, madeni, matawi na mipangilio." },
       ];
+  const visibleRows = role === "staff"
+    ? rows.filter((row) => ["KM_SUMMARY", "KM_PRODUCTS", "KM_ORDERS", "KM_STOCK"].includes(row.id))
+    : rows;
   const response = await fetch(
-    "https://graph.facebook.com/" + graphVersion + "/" + phoneNumberId + "/messages",
+    await graphRequestUrl(graphVersion + "/" + phoneNumberId + "/messages", token),
     {
       method: "POST",
       headers: {
@@ -312,7 +359,7 @@ async function sendShopManagerMenu(
           footer: { text: "WhatsApp Business Manager" },
           action: {
             button: en ? "Open menu" : "Fungua menyu",
-            sections: [{ title: en ? "Business services" : "Huduma za biashara", rows }],
+            sections: [{ title: en ? "Business services" : "Huduma za biashara", rows: visibleRows }],
           },
         },
       }),
@@ -320,8 +367,7 @@ async function sendShopManagerMenu(
     },
   );
   if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    console.error("Connected shop manager menu failed:", response.status, detail.slice(0, 400));
+    await handleMerchantGraphFailure(phoneNumberId, response, "Connected shop manager menu failed:");
     throw new Error("connected_shop_manager_menu_failed");
   }
 }
@@ -361,7 +407,7 @@ async function sendShopManagerMoreMenu(
         { id: "KM_PROFILE", title: "Taarifa za duka", description: "Angalia na badili taarifa za duka." },
       ];
   const response = await fetch(
-    "https://graph.facebook.com/" + graphVersion + "/" + phoneNumberId + "/messages",
+    await graphRequestUrl(graphVersion + "/" + phoneNumberId + "/messages", token),
     {
       method: "POST",
       headers: { "Authorization": "Bearer " + token, "Content-Type": "application/json" },
@@ -387,8 +433,7 @@ async function sendShopManagerMoreMenu(
     },
   );
   if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    console.error("Connected shop manager more menu failed:", response.status, detail.slice(0, 400));
+    await handleMerchantGraphFailure(phoneNumberId, response, "Connected shop manager more menu failed:");
     throw new Error("connected_shop_manager_more_menu_failed");
   }
 }
@@ -405,7 +450,7 @@ async function sendShopCheckoutFlow(
     throw new Error("whatsapp_checkout_flow_not_configured");
   }
   const response = await fetch(
-    "https://graph.facebook.com/" + graphVersion + "/" + phoneNumberId + "/messages",
+    await graphRequestUrl(graphVersion + "/" + phoneNumberId + "/messages", token),
     {
       method: "POST",
       headers: {
@@ -437,8 +482,7 @@ async function sendShopCheckoutFlow(
     },
   );
   if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    console.error("WhatsApp checkout Flow send failed:", response.status, detail.slice(0, 400));
+    await handleMerchantGraphFailure(phoneNumberId, response, "WhatsApp checkout Flow send failed:");
     throw new Error("merchant_whatsapp_checkout_flow_send_failed");
   }
 }
@@ -451,7 +495,7 @@ async function sendShopLocationRequest(
   language: "sw" | "en" = "sw",
 ): Promise<void> {
   const response = await fetch(
-    "https://graph.facebook.com/" + graphVersion + "/" + phoneNumberId + "/messages",
+    await graphRequestUrl(graphVersion + "/" + phoneNumberId + "/messages", token),
     {
       method: "POST",
       headers: {
@@ -478,8 +522,7 @@ async function sendShopLocationRequest(
     },
   );
   if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    console.error("WhatsApp delivery location request failed:", response.status, detail.slice(0, 400));
+    await handleMerchantGraphFailure(phoneNumberId, response, "WhatsApp delivery location request failed:");
     throw new Error("merchant_whatsapp_location_request_failed");
   }
 }
@@ -493,7 +536,7 @@ async function sendShopCustomerMenu(
 ): Promise<void> {
   const en = language === "en";
   const response = await fetch(
-    "https://graph.facebook.com/" + graphVersion + "/" + phoneNumberId + "/messages",
+    await graphRequestUrl(graphVersion + "/" + phoneNumberId + "/messages", token),
     {
       method: "POST",
       headers: {
@@ -531,8 +574,7 @@ async function sendShopCustomerMenu(
     },
   );
   if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    console.error("WhatsApp customer dashboard menu failed:", response.status, detail.slice(0, 400));
+    await handleMerchantGraphFailure(phoneNumberId, response, "WhatsApp customer dashboard menu failed:");
     throw new Error("merchant_whatsapp_customer_menu_send_failed");
   }
 }
@@ -591,7 +633,7 @@ async function sendShopCatalog(
 
   if (!mappingError && retailerIds.length > 0) {
     const productListResponse = await fetch(
-      "https://graph.facebook.com/" + graphVersion + "/" + phoneNumberId + "/messages",
+      await graphRequestUrl(graphVersion + "/" + phoneNumberId + "/messages", token),
       {
         method: "POST",
         headers: {
@@ -636,7 +678,7 @@ async function sendShopCatalog(
 
   // Safe fallback: opens the complete connected Meta catalogue in WhatsApp.
   const response = await fetch(
-    "https://graph.facebook.com/" + graphVersion + "/" + phoneNumberId + "/messages",
+    await graphRequestUrl(graphVersion + "/" + phoneNumberId + "/messages", token),
     {
       method: "POST",
       headers: {
@@ -662,8 +704,7 @@ async function sendShopCatalog(
     },
   );
   if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    console.error("Merchant WhatsApp catalogue response failed:", response.status, detail.slice(0, 400));
+    await handleMerchantGraphFailure(phoneNumberId, response, "Merchant WhatsApp catalogue response failed:");
     throw new Error("merchant_whatsapp_catalog_send_failed");
   }
 }
@@ -806,6 +847,11 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
     ? managerContextResult.data
     : (managerContextResult.data ? [managerContextResult.data] : []);
   const connectedNumberManager = managerRows[0];
+  const managerRoleValue = String(connectedNumberManager?.operator_role || "").toLowerCase();
+  const managerRole: "owner" | "manager" | "staff" =
+    managerRoleValue === "owner" || managerRoleValue === "manager" || managerRoleValue === "staff"
+      ? managerRoleValue
+      : "staff";
 
   if (connectedNumberManager?.shop_id &&
       String(connectedNumberManager.shop_id) === String(connection.shop_id)) {
@@ -823,7 +869,6 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
 
     const connectedManagerCommands: Record<string, string> = {
       KM_SUMMARY: "MUHTASARI",
-      KM_PRODUCTS: "BIDHAA",
       KM_ORDERS: "ODA",
       KM_STOCK: "STOCK",
       KM_DELIVERY: "DELIVERY RIPOTI",
@@ -841,13 +886,22 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
       KM_PROFILE: "DUKA",
     };
     const connectedManagerPrompts: Record<string, string> = {
+      KM_PRODUCTS: managerLanguage === "en"
+        ? "PRODUCTS & VARIANTS\nList products: BIDHAA\nList variants: VARIANT ORODHA Product name\nAdd variant: VARIANT ONGEZA Product | Variant | size=Large,color=Blue | SKU | Price\nEdit variant: VARIANT BADILI Product | Old variant | New variant | size=Large,color=Blue | SKU | Price\nDisable: VARIANT ZIMA Product | Variant\nEnable: VARIANT WASHA Product | Variant\nExample: VARIANT ONGEZA T-Shirt | Blue / Large | size=Large,color=Blue | TS-BL | 25000\nOnly the shop owner or manager can add, edit or activate variants."
+        : "BIDHAA NA VARIANTS\nOrodha ya bidhaa: BIDHAA\nOrodha ya variants: VARIANT ORODHA Jina la bidhaa\nOngeza variant: VARIANT ONGEZA Bidhaa | Variant | size=Large,color=Blue | SKU | Bei\nBadili variant: VARIANT BADILI Bidhaa | Jina la zamani | Jina jipya | size=Large,color=Blue | SKU | Bei\nZima: VARIANT ZIMA Bidhaa | Variant\nWasha: VARIANT WASHA Bidhaa | Variant\nMfano: VARIANT ONGEZA T-Shirt | Blue / Large | size=Large,color=Blue | TS-BL | 25000\nMmiliki au meneja pekee ndiye anayeweza kuongeza, kubadili au kuwasha variants.",
       KM_ADD_PRODUCT: managerLanguage === "en"
-        ? "Add a product: ONGEZA Product name | Price\\nExample: ONGEZA Sugar 1kg | 3000\\nAfter confirmation, send the product photo here."
-        : "Ongeza bidhaa: ONGEZA Jina la bidhaa | Bei\\nMfano: ONGEZA Sukari 1kg | 3000\\nBaada ya kuthibitisha, tuma picha ya bidhaa hapa.",
+        ? "Add a product: ONGEZA Product name | Price\nExample: ONGEZA Sugar 1kg | 3000\nAfter confirmation, send the product photo here."
+        : "Ongeza bidhaa: ONGEZA Jina la bidhaa | Bei\nMfano: ONGEZA Sukari 1kg | 3000\nBaada ya kuthibitisha, tuma picha ya bidhaa hapa.",
       KM_CHANGE_PRICE: managerLanguage === "en"
-        ? "Change price: BEI Product name | New price\\nExample: BEI Sugar 1kg | 3500"
-        : "Badili bei: BEI Jina la bidhaa | Bei mpya\\nMfano: BEI Sukari 1kg | 3500",
+        ? "Change price: BEI Product name | New price\nExample: BEI Sugar 1kg | 3500"
+        : "Badili bei: BEI Jina la bidhaa | Bei mpya\nMfano: BEI Sukari 1kg | 3500",
     };
+
+    if (managerRole === "staff") {
+      connectedManagerPrompts.KM_PRODUCTS = managerLanguage === "en"
+        ? "PRODUCTS\nList products: BIDHAA\nView stock: STOCK"
+        : "BIDHAA\nOrodha ya bidhaa: BIDHAA\nKuangalia stock: STOCK";
+    }
 
     if (message.type === "text" && /^(LUGHA|LANGUAGE)$/i.test(incomingText)) {
       await sendShopButtons(
@@ -878,9 +932,16 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
           : "Lugha ya usimamizi sasa ni Kiswahili. Tuma MENYU kuona huduma za biashara.",
       );
     } else if (message.type === "text" && /^(MENYU|MENU|MSAADA|HELP)$/i.test(incomingText)) {
-      await sendShopManagerMenu(phoneNumberId, connection.token, String(message.from), connection.shop_name, managerLanguage);
+      await sendShopManagerMenu(phoneNumberId, connection.token, String(message.from), connection.shop_name, managerLanguage, managerRole);
     } else if (selectedId === "KM_MORE") {
-      await sendShopManagerMoreMenu(phoneNumberId, connection.token, String(message.from), connection.shop_name, managerLanguage);
+      if (managerRole === "staff") {
+        await sendShopText(phoneNumberId, connection.token, String(message.from),
+          managerLanguage === "en"
+            ? "More business services are available to the shop owner or manager. Contact them if you need access."
+            : "Huduma nyingine za biashara zinapatikana kwa mmiliki au meneja. Wasiliana nao ikiwa unahitaji ruhusa.");
+      } else {
+        await sendShopManagerMoreMenu(phoneNumberId, connection.token, String(message.from), connection.shop_name, managerLanguage);
+      }
     } else if (message.type === "image") {
       await sendShopText(
         phoneNumberId,
@@ -913,6 +974,9 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
         REPORTS: "RIPOTI",
         INTELLIGENCE: "INTEL",
         "BUSINESS INTELLIGENCE": "INTEL",
+        COSTS: "GHARAMA",
+        PROFIT: "GHARAMA",
+        "STOCK VALUE": "GHARAMA",
         CAMPAIGNS: "KAMPENI",
         "SHOP PROFILE": "DUKA",
         TRANSFERS: "OMBI UGAVI",
@@ -935,7 +999,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
         [/^START\s+VARIANT\s+TRANSFER\s+/i, "UGAVI ANZA VARIANT "],
         [/^DISPATCH\s+VARIANT\s+TRANSFER\s+/i, "UGAVI TUMA VARIANT "],
         [/^RECEIVE\s+VARIANT\s+TRANSFER\s+/i, "UGAVI POKEA VARIANT "],
-        [/^ADD\\s+PRODUCT\\s+/i, "ONGEZA "],
+        [/^ADD\s+PRODUCT\s+/i, "ONGEZA "],
         [/^(?:CHANGE\\s+PRICE|PRICE)\\s+/i, "BEI "],
         [/^CONFIRM\\s+ORDER\\s+/i, "THIBITISHA ODA "],
         [/^COMPLETE\\s+ORDER\\s+/i, "KAMILISHA ODA "],
@@ -955,7 +1019,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
         }
       }
       const answer = command
-        ? await handleCommand(senderHash, command, String(message.id || ""))
+        ? await handleCommand(senderHash, command, String(message.id || ""), sender)
         : (managerLanguage === "en"
           ? "Send MENU to see your shop services, or type a command such as SUMMARY, PRODUCTS, ORDERS or STOCK."
           : "Tuma MENYU kuona huduma za duka lako, au andika amri kama MUHTASARI, BIDHAA, ODA au STOCK.");
@@ -1112,7 +1176,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
       const update = incomingText.match(/^(NIMECHUKUA|NIKO\s+NJIANI|NIMEFIKISHA|IMESHINDIKANA)\s+([A-Z0-9_-]{3,80})$/i);
       if (accept) {
         const result = await admin.rpc("whatsapp_courier_accept_job", {
-          p_sender_hash: senderHash,p_order_reference: accept[2],p_request_id: crypto.randomUUID(),
+          p_sender_hash: senderHash,p_order_reference: accept[2],p_request_id: await whatsappMessageRequestId(senderHash, String(message.id || ""), "courier-accept"),
         });
         courierReply = result.error ? "Sijaweza kukubali kazi hiyo. Hakikisha umepewa oda hiyo." :
           "Umekubali delivery " + accept[2] + ". Tuma NIMECHUKUA " + accept[2] + " utakapoichukua.";
@@ -1122,7 +1186,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
           action === "NIKO NJIANI" ? "in_transit" :
           action === "NIMEFIKISHA" ? "delivered" : "failed";
         const result = await admin.rpc("whatsapp_courier_update_status", {
-          p_sender_hash: senderHash,p_order_reference: update[2],p_new_status: next,p_request_id: crypto.randomUUID(),
+          p_sender_hash: senderHash,p_order_reference: update[2],p_new_status: next,p_request_id: await whatsappMessageRequestId(senderHash, String(message.id || ""), "courier-status:" + next),
         });
         courierReply = result.error ? "Mabadiliko hayakukubaliwa. Hakikisha hatua ya awali imekamilika na oda imepangiwa wewe." :
           "Delivery " + update[2] + " imesasishwa: " + next + ".";
@@ -1140,125 +1204,19 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
   const eventType = String(message.type || "unknown");
   let responseText = "";
   if (eventType === "interactive" && String(message.interactive?.type || "") === "nfm_reply") {
-    let submitted: any;
-    try {
-      submitted = JSON.parse(String(message.interactive?.nfm_reply?.response_json || ""));
-    } catch {
-      await sendShopText(phoneNumberId, connection.token, String(message.from),
-        customerLanguage === "en" ? "We could not read the form response. Please reopen the order checkout step." : "Majibu ya fomu hayakusomeka. Tafadhali fungua tena hatua ya kukamilisha oda.");
-      return;
-    }
-    const flowToken = String(submitted?.flow_token || "");
-    const customerName = String(submitted?.customer_name || "").trim();
-    const deliveryArea = String(submitted?.delivery_area || "").trim();
-    const deliveryAddress = String(submitted?.delivery_address || "").trim();
-    const deliveryNote = String(submitted?.delivery_note || "").trim();
-    const paymentPreference = String(submitted?.payment_preference || "");
-    if (!flowToken || customerName.length < 2 || customerName.length > 100 ||
-        deliveryArea.length < 2 || deliveryArea.length > 120 ||
-        deliveryAddress.length < 3 || deliveryAddress.length > 300 ||
-        deliveryNote.length > 150 ||
-        !["mobile_money_prompt", "cash_on_delivery"].includes(paymentPreference)) {
-      await sendShopText(phoneNumberId, connection.token, String(message.from),
-        customerLanguage === "en" ? "The form is incomplete or contains invalid details. Please submit it again." : "Taarifa za fomu hazijakamilika au si sahihi. Tafadhali wasilisha fomu tena.");
-      return;
-    }
-    const completed = await admin.rpc("whatsapp_complete_checkout_flow", {
-      p_phone_number_id: phoneNumberId,
-      p_sender_hash: senderHash,
-      p_flow_token: flowToken,
-      p_customer_name: customerName,
-      p_delivery_area: deliveryArea,
-      p_delivery_address: deliveryAddress,
-      p_delivery_note: deliveryNote || null,
-      p_payment_preference: paymentPreference,
-    });
-    if (completed.error) {
-      console.error("WhatsApp checkout Flow completion rejected:", completed.error.message);
-      await sendShopText(phoneNumberId, connection.token, String(message.from),
-        customerLanguage === "en" ? "This form has expired, has already been used, or is not linked to your order. Please ask the shop to send a new checkout step." : "Fomu hii imeisha muda wake, tayari imetumika au haihusiani na oda yako. Tafadhali omba duka likutumie hatua mpya ya checkout.");
-      return;
-    }
-    const checkout = Array.isArray(completed.data) ? completed.data[0] : completed.data;
     await sendShopText(phoneNumberId, connection.token, String(message.from),
-      (customerLanguage === "en" ? "ORDER DETAILS SAVED\nOrder: " : "TAARIFA ZA ODA ZIMEHIFADHIWA\nOda: ") + String(checkout?.order_reference || "") +
-      (customerLanguage === "en" ? "\nName: " : "\nJina: ") + customerName +
-      (customerLanguage === "en" ? "\nArea: " : "\nEneo: ") + deliveryArea +
-      (customerLanguage === "en" ? "\nPayment: " : "\nMalipo: ") + (paymentPreference === "cash_on_delivery"
-        ? (customerLanguage === "en" ? "Cash on delivery" : "Taslimu wakati wa kupokea")
-        : (customerLanguage === "en" ? "You selected Mobile Money, but mobile payments are not enabled yet. Do not send money until the shop provides an official payment method." : "Umechagua Mobile Money, lakini malipo ya simu bado hayajawezeshwa. Usitume fedha mpaka duka likupe njia rasmi.")) +
-      (customerLanguage === "en" ? "\n\nShare your map location using the next WhatsApp button to help arrange delivery." : "\n\nTuma eneo lako la ramani kwa kitufe kitakachofuata ili kurahisisha delivery."));
-    const locationSession = await admin.rpc("whatsapp_begin_order_delivery_location", {
-      p_shop_id: connection.shop_id,
-      p_order_id: String(checkout?.order_id || ""),
-      p_phone_number_id: phoneNumberId,
-      p_sender_hash: senderHash,
-    });
-    if (locationSession.error) {
-      console.warn("Post-checkout delivery location session was not opened:", locationSession.error.message);
-    } else {
-      try {
-        await sendShopLocationRequest(phoneNumberId, connection.token, String(message.from), connection.shop_name, customerLanguage);
-      } catch (error) {
-        console.warn("Post-checkout location request failed:", String(error));
-      }
-    }
-    return;
-  }
-
-  const cashOnDeliveryChoice = interactiveReplyId.match(/^KHAN_PAY_COD_([A-Z0-9_-]{3,80})$/i);
-  if (cashOnDeliveryChoice) {
-    const orderReference = cashOnDeliveryChoice[1].toUpperCase();
-    const paymentIntent = await admin.rpc("whatsapp_create_order_payment_intent", {
-      p_phone_number_id: phoneNumberId,
-      p_customer_phone: String(message.from),
-      p_order_reference: orderReference,
-      p_request_id: await deterministicUuid("whatsapp-cod-payment:" + phoneNumberId + ":" + senderHash + ":" + orderReference),
-      p_method: "cash_on_delivery",
-      p_payer_phone: null,
-    });
-    if (paymentIntent.error) {
-      const detail = paymentIntent.error.message || "";
-      if (detail.includes("Order not found")) {
-        await sendShopText(phoneNumberId, connection.token, String(message.from),
-          customerLanguage === "en" ? "I could not match that order to your WhatsApp number. Please contact the shop." : "Sijaweza kuoanisha oda hiyo na namba yako ya WhatsApp. Tafadhali wasiliana na duka.");
-      } else {
-        console.error("Cash-on-delivery intent creation failed:", detail);
-        await sendShopText(phoneNumberId, connection.token, String(message.from),
-          customerLanguage === "en" ? "Cash on delivery could not be selected right now. Please contact the shop." : "Chaguo la kulipa ukipokea halijafanikiwa kwa sasa. Tafadhali wasiliana na duka.");
-      }
-      return;
-    }
-    const intent = Array.isArray(paymentIntent.data) ? paymentIntent.data[0] : paymentIntent.data;
-    await sendShopText(phoneNumberId, connection.token, String(message.from), [
-      customerLanguage === "en" ? "CASH ON DELIVERY SELECTED ✓" : "UMCHAGUA KULIPA UKIPOKEA ✓",
-      (customerLanguage === "en" ? "Order: " : "Oda: ") + orderReference,
-      (customerLanguage === "en" ? "Amount due: " : "Kiasi cha kulipa: ") + money(intent?.amount, intent?.currency || "TZS"),
       customerLanguage === "en"
-        ? "Pay the courier when your order arrives. The shop will confirm collection in its WhatsApp manager."
-        : "Lipa kwa courier bidhaa zitakapofika. Duka litathibitisha kupokea fedha kupitia WhatsApp Manager yake.",
-    ].join("\n"));
+        ? "This checkout form is no longer used. Please send your order again; payment is arranged directly with the shop."
+        : "Fomu hii ya zamani haitumiki tena. Tafadhali tuma oda yako upya; malipo mnakubaliana moja kwa moja na duka.");
     return;
   }
 
   if (eventType === "order") {
     const orderResult = await createOrderFromWhatsApp(message, value, connection, customerLanguage);
     await sendShopText(phoneNumberId, connection.token, String(message.from), orderResult.text);
-    if (orderResult.orderReference) {
-      await sendShopButtons(
-        phoneNumberId,
-        connection.token,
-        String(message.from),
-        customerLanguage === "en" ? "Choose an available payment method." : "Chagua njia ya malipo inayopatikana.",
-        [{
-          id: "KHAN_PAY_COD_" + orderResult.orderReference,
-          title: customerLanguage === "en" ? "Cash on delivery" : "Lipa ukipokea",
-        }],
-      );
-    }
     if (orderResult.orderId) {
       let flowSent = false;
-      if (connection.checkout_flow_id) {
+      if (false && connection.checkout_flow_id) {
         const flowSession = await admin.rpc("whatsapp_create_checkout_flow_session", {
           p_phone_number_id: phoneNumberId,
           p_sender_hash: senderHash,
@@ -1528,13 +1486,28 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
   }
 }
 
-async function sendManagerMenu(recipient: string, language: "sw" | "en" = "sw"): Promise<void> {
+async function sendManagerMenu(recipient: string, language: "sw" | "en" = "sw", role: "owner" | "manager" | "staff" = "owner"): Promise<void> {
   if (!accessToken || !assistantPhoneNumberId || !/^v[0-9]+\\.[0-9]+$/.test(graphVersion)) {
     throw new Error("whatsapp_manager_menu_sender_not_configured");
   }
   const en = language === "en";
+  const rows = [
+    { id: "KM_SUMMARY", title: en ? "Overview" : "Muhtasari", description: en ? "Sales, orders and business status." : "Mauzo, oda na hali ya biashara." },
+    { id: "KM_PRODUCTS", title: en ? "My products" : "Bidhaa zangu", description: en ? "Product list and categories." : "Orodha ya bidhaa na makundi." },
+    { id: "KM_ORDERS", title: en ? "Orders" : "Oda", description: en ? "Recent orders and their status." : "Oda za karibuni na hali zake." },
+    { id: "KM_STOCK", title: "Stock", description: en ? "On-hand, reserved and available stock." : "Stock iliyopo, iliyohifadhiwa na inayopatikana." },
+    { id: "KM_ADD_PRODUCT", title: en ? "Add product" : "Ongeza bidhaa", description: en ? "Add a name, price and product image." : "Weka jina, bei na picha ya bidhaa." },
+    { id: "KM_CHANGE_PRICE", title: en ? "Change price" : "Badili bei", description: en ? "Update a price with secure confirmation." : "Sasisha bei kwa uthibitisho salama." },
+    { id: "KM_DELIVERY", title: "Delivery", description: en ? "Assign a courier and track deliveries." : "Panga courier na fuatilia usafirishaji." },
+    { id: "KM_STAFF", title: en ? "Staff" : "Wafanyakazi", description: en ? "Manage your team and shop permissions." : "Dhibiti timu na ruhusa za duka." },
+    { id: "KM_PURCHASES", title: en ? "Purchases" : "Manunuzi", description: en ? "Suppliers, purchase orders and stock." : "Suppliers, oda za manunuzi na stoo." },
+    { id: "KM_MORE", title: en ? "More services" : "Huduma zaidi", description: en ? "Credit, reports, branches, campaigns and settings." : "Madeni, ripoti, matawi, kampeni na mipangilio." },
+  ];
+  const visibleRows = role === "staff"
+    ? rows.filter((row) => ["KM_SUMMARY", "KM_PRODUCTS", "KM_ORDERS", "KM_STOCK"].includes(row.id))
+    : rows;
   const response = await fetch(
-    "https://graph.facebook.com/" + graphVersion + "/" + assistantPhoneNumberId + "/messages",
+    await graphRequestUrl(graphVersion + "/" + assistantPhoneNumberId + "/messages", accessToken),
     {
       method: "POST",
       headers: { "Authorization": "Bearer " + accessToken, "Content-Type": "application/json" },
@@ -1551,18 +1524,7 @@ async function sendManagerMenu(recipient: string, language: "sw" | "en" = "sw"):
             button: en ? "Open menu" : "Fungua menyu",
             sections: [{
               title: en ? "Shop services" : "Huduma za duka",
-              rows: [
-                { id: "KM_SUMMARY", title: en ? "Overview" : "Muhtasari", description: en ? "Sales, orders and business status." : "Mauzo, oda na hali ya biashara." },
-                { id: "KM_PRODUCTS", title: en ? "My products" : "Bidhaa zangu", description: en ? "Product list and categories." : "Orodha ya bidhaa na makundi." },
-                { id: "KM_ORDERS", title: en ? "Orders" : "Oda", description: en ? "Recent orders and their status." : "Oda za karibuni na hali zake." },
-                { id: "KM_STOCK", title: "Stock", description: en ? "On-hand, reserved and available stock." : "Stock iliyopo, iliyohifadhiwa na inayopatikana." },
-                { id: "KM_ADD_PRODUCT", title: en ? "Add product" : "Ongeza bidhaa", description: en ? "Add a name, price and product image." : "Weka jina, bei na picha ya bidhaa." },
-                { id: "KM_CHANGE_PRICE", title: en ? "Change price" : "Badili bei", description: en ? "Update a price with secure confirmation." : "Sasisha bei kwa uthibitisho salama." },
-                { id: "KM_DELIVERY", title: "Delivery", description: en ? "Assign a courier and track deliveries." : "Panga courier na fuatilia usafirishaji." },
-                { id: "KM_STAFF", title: en ? "Staff" : "Wafanyakazi", description: en ? "Manage your team and shop permissions." : "Dhibiti timu na ruhusa za duka." },
-                { id: "KM_PURCHASES", title: en ? "Purchases" : "Manunuzi", description: en ? "Suppliers, purchase orders and stock." : "Suppliers, oda za manunuzi na stoo." },
-                { id: "KM_MORE", title: en ? "More services" : "Huduma zaidi", description: en ? "Credit, reports, branches, campaigns and settings." : "Madeni, ripoti, matawi, kampeni na mipangilio." },
-              ],
+              rows: visibleRows,
             }],
           },
         },
@@ -1571,8 +1533,7 @@ async function sendManagerMenu(recipient: string, language: "sw" | "en" = "sw"):
     },
   );
   if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    console.error("WhatsApp merchant manager menu failed:", response.status, detail.slice(0, 400));
+    await handleMerchantGraphFailure(phoneNumberId, response, "WhatsApp merchant manager menu failed:");
     throw new Error("whatsapp_manager_menu_send_failed");
   }
 }
@@ -1587,7 +1548,7 @@ async function handleAssistantProductImage(senderHash: string, message: any, med
   const mediaId = String(message.image?.id || "");
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(mediaId)) return "Picha haikutambulika. Tafadhali itume tena kama picha ya kawaida.";
   const metadataResponse = await fetch(
-    "https://graph.facebook.com/" + graphVersion + "/" + encodeURIComponent(mediaId),
+    await graphRequestUrl(graphVersion + "/" + encodeURIComponent(mediaId), mediaAccessToken),
     { headers: { Authorization: "Bearer " + mediaAccessToken }, signal: AbortSignal.timeout(20000) },
   );
   if (!metadataResponse.ok) throw new Error("whatsapp_product_media_metadata_failed");
@@ -1661,7 +1622,19 @@ function localizeManagerResponse(text: string, language: "sw" | "en"): string {
     ["Makadirio:","Estimate:"],["Iliyobaki:","Remaining:"],["Stock iliyopo:","Current stock:"],
     ["Hakuna wafanyakazi waliounganishwa.","No staff members are linked yet."],
     ["TIMU YA DUKA","SHOP TEAM"],["Bado hujaongeza bidhaa kwenye duka lako.","You have not added any products to your shop yet."],
-    ["Hakuna ombi lililo wazi.","There are no open requests."]
+    ["Hakuna ombi lililo wazi.","There are no open requests."],
+    ["BIASHARA · SIKU 7","BUSINESS · LAST 7 DAYS"],
+    ["Bidhaa zinazofuatiliwa:","Tracked products:"],
+    ["Iliyopo:","On hand:"],
+    ["Imehifadhiwa kwa oda:","Reserved for orders:"],
+    ["Inayopatikana:","Available:"],
+    ["Stock ndogo:","Low stock:"],
+    ["Imeisha:","Out of stock:"],
+    ["STOCK: Mmiliki hajakupa ruhusa ya eneo la stock.","STOCK: The owner has not assigned you a stock location."],
+    ["Oda zilizothibitishwa:","Confirmed orders:"],
+    ["Oda zilizokamilika:","Completed orders:"],
+    ["Thamani ya oda zilizoendelea:","Value of confirmed/completed orders:"],
+    ["Oda ambazo bado hazijalipwa:","Orders not yet paid:"]
   ];
   // Translate only whole line labels/headings. Never rewrite arbitrary substrings
   // inside merchant-entered product names, shop names, addresses or notes.
@@ -1677,8 +1650,60 @@ function localizeManagerResponse(text: string, language: "sw" | "en"): string {
   return output;
 }
 
-async function handleCommand(senderHash: string, input: string, idempotencyKey = ""): Promise<string> {
+async function saveEncryptedMerchantContact(shopId: string, senderHash: string, senderPhone: string): Promise<boolean> {
+  const encodedKey = Deno.env.get("WHATSAPP_RECIPIENT_ENCRYPTION_KEY") || "";
+  if (!encodedKey) return false;
+  const normalizedPhone = String(senderPhone || "").replace(/\\D/g, "");
+  if (!/^[0-9]{8,15}$/.test(normalizedPhone)) return false;
+  let rawKey: Uint8Array;
+  try { const binary = atob(encodedKey); rawKey = Uint8Array.from(binary, (c) => c.charCodeAt(0)); }
+  catch { throw new Error("merchant_contact_encryption_key_invalid"); }
+  if (rawKey.length !== 32) throw new Error("merchant_contact_encryption_key_invalid");
+  const nonce = crypto.getRandomValues(new Uint8Array(12));
+  const key = await crypto.subtle.importKey("raw", rawKey, { name: "AES-GCM" }, false, ["encrypt"]);
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv: nonce, additionalData: new TextEncoder().encode("khan-digital-merchant-contact:v1") },
+    key, new TextEncoder().encode(normalizedPhone),
+  ));
+  const saved = await admin.schema("private").rpc("whatsapp_save_merchant_contact_ciphertext", {
+    p_shop_id: shopId, p_sender_hash: senderHash,
+    p_phone_ciphertext: "\\\\x" + Array.from(ciphertext).map((b) => b.toString(16).padStart(2, "0")).join(""),
+    p_phone_nonce: "\\\\x" + Array.from(nonce).map((b) => b.toString(16).padStart(2, "0")).join(""),
+    p_key_version: Deno.env.get("WHATSAPP_RECIPIENT_ENCRYPTION_KEY_VERSION") || "v1",
+  });
+  if (saved.error) throw new Error("merchant_contact_secure_save_failed");
+  return saved.data?.success === true;
+}
+
+async function whatsappMessageRequestId(senderHash: string, idempotencyKey: string, scope: string): Promise<string> {
+  const digest = await sha256(senderHash + ":" + scope + ":" + (idempotencyKey || crypto.randomUUID()));
+  const hex = digest.slice(0, 32);
+  return hex.slice(0, 12) + "4" + hex.slice(13, 16) + "a" + hex.slice(17, 32);
+}
+
+async function handleCommand(senderHash: string, input: string, idempotencyKey = "", senderPhone = ""): Promise<string> {
   const message = cleanText(input);
+  if (/^(STOP|STOP ALERTS|ACHA ARIFA|ZIMA ARIFA)$/i.test(message)) {
+    const consent = await admin.schema("private").rpc("whatsapp_set_merchant_alert_consent", {
+      p_sender_hash: senderHash, p_enabled: false,
+    });
+    if (consent.error) throw new Error("merchant_alert_consent_opt_out_failed");
+    return consent.data?.success
+      ? "Taarifa za oda mpya zimesitishwa kwenye WhatsApp hii. Unaweza kujiunga tena kwa kutuma ARIFA ODA ON."
+      : "Hakuna ruhusa hai ya kupokea taarifa za oda kwenye WhatsApp hii.";
+  }
+  const alertConsentMatch = message.match(/^ARIFA\s+ODA\s+(ON|OFF)$/i);
+  if (alertConsentMatch) {
+    const consent = await admin.schema("private").rpc("whatsapp_set_merchant_alert_consent", {
+      p_sender_hash: senderHash, p_enabled: alertConsentMatch[1].toUpperCase() === "ON",
+    });
+    if (consent.error) throw new Error("merchant_alert_consent_update_failed");
+    if (!consent.data?.success && consent.data?.reason === "contact_not_captured") return "Mawasiliano salama bado hayajawekwa. Unganisha namba tena baada ya usanidi kukamilika.";
+    if (!consent.data?.success) return "Akaunti ya WhatsApp haijaunganishwa na duka.";
+    return alertConsentMatch[1].toUpperCase() === "ON"
+      ? "Umejiunga kupokea taarifa za oda mpya kwenye WhatsApp hii. Tuma ARIFA ODA OFF kusitisha."
+      : "Taarifa za oda mpya zimesitishwa kwa WhatsApp hii.";
+  }
   const operatorJoinMatch = message.match(/^JIUNGE\s+([0-9]{8})$/i);
   if (operatorJoinMatch) {
     const joined = await admin.rpc("whatsapp_complete_operator_invite", {
@@ -1690,9 +1715,10 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       if (joined.data?.reason === "wrong_sender") return "Msimbo huu umetolewa kwa namba nyingine ya WhatsApp. Tumia namba uliyoalikwa nayo.";
       return "Mwaliko haupo tena, umeisha muda wake au tayari umetumika. Muombe mmiliki atume mwaliko mpya.";
     }
+    const contactSaved = await saveEncryptedMerchantContact(String(joined.data.shop_id || ""), senderHash, senderPhone);
     return "Karibu kwenye timu ya " + String(joined.data.display_name || "duka") +
       "! Umeunganishwa kama " + (joined.data.operator_role === "manager" ? "MENEJA" : "MFANYAKAZI") +
-      ". Tuma MENYU kuona huduma unazoruhusiwa kutumia.";
+      ". " + (contactSaved ? "Ukitaka taarifa za oda mpya hapa, tuma ARIFA ODA ON. " : "Usanidi wa mawasiliano salama bado unasubiri. ") + "Tuma MENYU kuona huduma unazoruhusiwa kutumia.";
   }
 
   const linkMatch = message.match(/^(?:UNGANISHA|LINK)\s+([0-9]{10})$/i);
@@ -1707,7 +1733,10 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     if (!result.data || result.data.linked !== true) {
       return "Msimbo si sahihi, umeisha muda wake au tayari umetumika. Ingia kwenye akaunti yako ya Khan Digital na tengeneza msimbo mpya.";
     }
-    return "Hongera! Namba yako imeunganishwa na duka la " + result.data.shop_name + ".\n\nTuma MENYU kuona huduma.";
+    const contactSaved = await saveEncryptedMerchantContact(String(result.data.shop_id || ""), senderHash, senderPhone);
+    return "Hongera! Namba yako imeunganishwa na duka la " + result.data.shop_name + ". " +
+      (contactSaved ? "Ukitaka taarifa za oda mpya hapa, tuma ARIFA ODA ON. " : "Usanidi wa mawasiliano salama bado unasubiri. ") +
+      "\\n\\nTuma MENYU kuona huduma.";
   }
 
   if (/^WAFANYAKAZI$/i.test(message)) {
@@ -1787,6 +1816,54 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
   if (currencyResult.error || !currencyResult.data) throw new Error("whatsapp_currency_lookup_failed");
   const currency = String(currencyResult.data);
 
+
+  const costValuationMatch = message.match(/^(?:GHARAMA|THAMANI YA STOCK)(?:\s+ENEO\s+(.{1,100}))?$/i);
+  if (costValuationMatch) {
+    const result = await admin.rpc("whatsapp_inventory_profit_intelligence", {
+      p_sender_hash: senderHash,
+      p_location_name: costValuationMatch[1]?.trim() || null,
+    });
+    if (result.error || result.data?.success !== true) {
+      const detail = result.error?.message || "";
+      if (detail.includes("Active owner or manager required")) return "Ripoti hii inapatikana kwa mmiliki au meneja wa duka pekee.";
+      if (detail.includes("Inventory location not found")) return "Eneo halijapatikana. Hakiki jina la eneo kisha jaribu tena.";
+      throw new Error("whatsapp_inventory_profit_intelligence_failed");
+    }
+    const report = result.data;
+    const summary = report.summary || {};
+    const items = Array.isArray(report.items) ? report.items : [];
+    const supplierRows = Array.isArray(report.supplier_comparison) ? report.supplier_comparison : [];
+    const lines = [
+      "THAMANI YA STOCK NA FAIDA YA MAKADIRIO",
+      "Duka: " + String(operator.shop_name || "Biashara"),
+      "Eneo: " + (report.location === "ALL" ? "Maeneo yote" : report.location),
+      "Stock iliyopo: " + Number(summary.stock_units || 0).toLocaleString("en-US") + " units",
+      "Stock inayopatikana: " + Number(summary.available_units || 0).toLocaleString("en-US") + " units",
+      "Thamani ya stock iliyopimika: " + money(summary.stock_value, currency),
+      "Mistari isiyo na gharama: " + Number(summary.uncosted_stock_lines || 0),
+      "Bidhaa zenye margin ndogo/sifuri/hasi: " + Number(summary.low_or_negative_margin_lines || 0),
+      "",
+      "BIDHAA NA VARIANTS"
+    ];
+    for (const row of items.slice(0, 12)) {
+      const name = String(row.product || "Bidhaa") + (row.variant ? " / " + row.variant : "");
+      const cost = row.weighted_landed_unit_cost == null ? "Gharama haijulikani" : money(row.weighted_landed_unit_cost, currency) + "/unit";
+      const margin = row.expected_unit_margin == null ? "Margin: haijulikani" :
+        "Margin: " + money(row.expected_unit_margin, currency) + (row.expected_margin_percent == null ? "" : " (" + row.expected_margin_percent + "%)");
+      lines.push("- " + name + ": stock " + row.on_hand + ", cost " + cost + ", bei " + money(row.selling_price, currency) + ", " + margin);
+    }
+    if (items.length > 12) lines.push("... na mistari mingine " + (items.length - 12) + ".");
+    if (supplierRows.length) {
+      lines.push("", "LINGANISHA WASAMBAZAJI");
+      for (const row of supplierRows.slice(0, 5)) {
+        lines.push("- " + row.supplier + ": " + money(row.average_landed_unit_cost, row.currency) +
+          "/unit (" + row.invoice_count + " invoice)");
+      }
+    }
+    lines.push("", "Kumbuka: Margin ni makadirio ya bei ya kuuza pungufu wastani wa gharama ya landed; haijatoa kodi, punguzo, delivery au matumizi ya uendeshaji.");
+    return lines.join("\n");
+  }
+
   const isFinanceOwner = String(operator.operator_role || "").toLowerCase() === "owner";
   if (/^(FEDHA|FINANCE)$/i.test(message)) {
     if (!isFinanceOwner) return "Muhtasari wa fedha unapatikana kwa mmiliki wa duka pekee.";
@@ -1843,9 +1920,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     const amount = Number(expenseMatch[1]);
     const description = cleanText(expenseMatch[2]);
     if (!Number.isFinite(amount) || amount <= 0 || !description) return "Kiasi au maelezo si sahihi. Mfano: MATUMIZI 15000 | Umeme wa duka";
-    const requestDigest = await sha256(senderHash + ":" + (idempotencyKey || crypto.randomUUID()));
-    const requestHex = requestDigest.slice(0,32);
-    const requestId = requestHex.slice(0,12) + "4" + requestHex.slice(13,16) + "a" + requestHex.slice(17,32);
+    const requestId = await whatsappMessageRequestId(senderHash,idempotencyKey,"finance-expense-record");
     const reference = "WH-" + requestId.slice(0,8).toUpperCase();
     const expenseResult = await admin.rpc("whatsapp_finance_record_expense", {
       p_sender_hash: senderHash,
@@ -1935,7 +2010,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
   const createCategoryMatch = message.match(/^ONGEZA\s+KUNDI\s+(.{2,60})$/i);
   if (createCategoryMatch) {
     const created = await admin.rpc("whatsapp_manager_create_category", {
-      p_sender_hash:senderHash,p_name:createCategoryMatch[1].trim(),p_request_id:crypto.randomUUID(),
+      p_sender_hash:senderHash,p_name:createCategoryMatch[1].trim(),p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"category-create"),
     });
     if (created.error) {
       if ((created.error.message || "").includes("Permission denied")) return "Mmiliki au meneja pekee ndiye anayeweza kuongeza kundi.";
@@ -2112,7 +2187,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       p_shop_id:operator.shop_id,p_order_reference:invoiceMatch[1].toUpperCase(),
       p_supplier_invoice_number:invoiceMatch[2].trim(),p_amount:Number(invoiceMatch[3]),
       p_invoice_date:invoiceMatch[4],p_due_date:invoiceMatch[5]==="-"?null:invoiceMatch[5],
-      p_note:null,p_request_id:crypto.randomUUID(),p_actor_user_id:operator.user_id||null,
+      p_note:null,p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"supplier-invoice-register"),p_actor_user_id:operator.user_id||null,
     });
     if(result.error) return "Ankara haijasajiliwa. Hakiki PO imeshatumwa, namba ya invoice haijatumika na tarehe ni sahihi.";
     return "ANKARA YA SUPPLIER IMEHIFADHIWA ✓\nRejea: "+result.data.reference+"\nNamba ya supplier: "+result.data.supplier_invoice_number+
@@ -2126,7 +2201,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     const result=await admin.rpc("whatsapp_record_supplier_invoice_payment",{
       p_shop_id:operator.shop_id,p_invoice_reference:paymentMatch[1].toUpperCase(),
       p_amount:Number(paymentMatch[2]),p_payment_method:method,p_payment_reference:reference,
-      p_note:paymentMatch[5].trim(),p_request_id:crypto.randomUUID(),p_actor_user_id:operator.user_id||null,
+      p_note:paymentMatch[5].trim(),p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"supplier-invoice-payment"),p_actor_user_id:operator.user_id||null,
     });
     if(result.error) return "Malipo hayakurekodiwa. Hakiki deni lililobaki, invoice reference na payment reference. Mfumo hauwezi kurekodi kiasi kinachozidi deni.";
     return "REKODI YA MALIPO IMEHIFADHIWA ✓\nInvoice: "+result.data.invoice_reference+"\nImerekodiwa: "+result.data.payment_recorded+" "+result.data.currency+
@@ -2141,7 +2216,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       p_shop_id:operator.shop_id,p_invoice_reference:creditMatch[1].toUpperCase(),
       p_claim_reference:creditMatch[2].toUpperCase(),p_credit_note_number:creditMatch[3].trim(),
       p_amount:Number(creditMatch[4]),p_note:creditMatch[5].trim(),
-      p_request_id:crypto.randomUUID(),p_actor_user_id:operator.user_id||null,
+      p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"supplier-credit-note"),p_actor_user_id:operator.user_id||null,
     });
     if(result.error) return "Credit note haijahifadhiwa. Hakiki supplier, PO, dai lililokubaliwa kwa credit_note na kiasi kisichozidi thamani ya dai au deni.";
     return "SUPPLIER CREDIT NOTE IMEHIFADHIWA ✓\nNamba: "+result.data.credit_note_number+"\nDai: "+result.data.claim_reference+
@@ -2181,10 +2256,12 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
 
   const branchCreateMatch=message.match(/^OMBI\s+ANZA\s+(.{2,100}?)\s*\|\s*(.{3,500})$/i);
   if(branchCreateMatch) {
+    const branchRequestId=await whatsappMessageRequestId(senderHash,idempotencyKey,"branch-purchase-create");
     const result=await admin.rpc("whatsapp_create_branch_purchase_request",{
       p_shop_id:operator.shop_id,p_location_name:branchCreateMatch[1].trim(),
       p_currency:String(operator.currency||currency||"TZS").toUpperCase(),
       p_reason:branchCreateMatch[2].trim(),p_sender_hash:senderHash,
+      p_request_id:branchRequestId,
     });
     if(result.error) {
       const detail=result.error.message||"";
@@ -2198,10 +2275,12 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
 
   const branchItemMatch=message.match(/^OMBI\s+BIDHAA\s+([A-Z0-9-]{3,40})\s*\|\s*(.{2,160}?)\s*\|\s*([0-9]{1,10})\s*\|\s*([0-9]{1,12}(?:\.[0-9]{1,2})?)$/i);
   if(branchItemMatch) {
+    const branchItemRequestId=await whatsappMessageRequestId(senderHash,idempotencyKey,"branch-purchase-item:"+branchItemMatch[1].toUpperCase());
     const result=await admin.rpc("whatsapp_add_branch_purchase_request_item",{
       p_shop_id:operator.shop_id,p_request_reference:branchItemMatch[1].toUpperCase(),
       p_product_name:branchItemMatch[2].trim(),p_quantity:Number(branchItemMatch[3]),
       p_estimated_unit_cost:Number(branchItemMatch[4]),p_sender_hash:senderHash,
+      p_request_id:branchItemRequestId,
     });
     if(result.error) {
       const detail=result.error.message||"";
@@ -2303,11 +2382,12 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
 
   const variantTransferCreateMatch=message.match(/^UGAVI\s+ANZA\s+VARIANT\s+(.{2,120}?)\s*\|\s*(.{2,120}?)\s*\|\s*(.{1,150}?)\s*\|\s*(.{1,150}?)\s*\|\s*([0-9]{1,10})(?:\s*\|\s*(.{0,500}))?$/i);
   if(variantTransferCreateMatch) {
+    const transferRequestId=await whatsappMessageRequestId(senderHash,idempotencyKey,"variant-stock-transfer-create");
     const result=await admin.rpc("whatsapp_create_variant_stock_transfer",{
       p_shop_id:operator.shop_id,p_source_location:variantTransferCreateMatch[1].trim(),
       p_destination_location:variantTransferCreateMatch[2].trim(),p_product_name:variantTransferCreateMatch[3].trim(),
       p_variant_name:variantTransferCreateMatch[4].trim(),p_quantity:Number(variantTransferCreateMatch[5]),
-      p_sender_hash:senderHash,p_request_id:crypto.randomUUID(),
+      p_sender_hash:senderHash,p_request_id:transferRequestId,
       p_note:(variantTransferCreateMatch[6]||"").trim()||null,
     });
     if(result.error) return "Uhamisho wa variant haukuanzishwa: "+(result.error.message||"hakiki eneo, bidhaa, variant na stock.").slice(0,250);
@@ -2327,11 +2407,12 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
   }
   const variantTransferReceiveMatch=message.match(/^UGAVI\s+POKEA\s+VARIANT\s+(TR-[A-Z0-9]{8,12})\s*\|\s*([0-9]{1,10})\s*\|\s*([0-9]{1,10})\s*\|\s*([0-9]{1,10})(?:\s*\|\s*(.{0,500}))?$/i);
   if(variantTransferReceiveMatch) {
+    const receiptRequestId=await whatsappMessageRequestId(senderHash,idempotencyKey,"variant-stock-transfer-receive:"+variantTransferReceiveMatch[1].toUpperCase());
     const good=Number(variantTransferReceiveMatch[2]),damaged=Number(variantTransferReceiveMatch[3]),lost=Number(variantTransferReceiveMatch[4]);
     if(good+damaged+lost<=0) return "Weka angalau kiasi kimoja. Mfano: UGAVI POKEA VARIANT TR-REF | 8 | 1 | 1";
     const result=await admin.rpc("whatsapp_receive_variant_stock_transfer",{
       p_shop_id:operator.shop_id,p_transfer_reference:variantTransferReceiveMatch[1].toUpperCase(),
-      p_sender_hash:senderHash,p_request_id:crypto.randomUUID(),p_good_units:good,
+      p_sender_hash:senderHash,p_request_id:receiptRequestId,p_good_units:good,
       p_damaged_units:damaged,p_lost_units:lost,p_note:(variantTransferReceiveMatch[5]||"").trim()||null,
     });
     if(result.error) return "Upokeaji wa variant haujakamilika: "+(result.error.message||"hakiki kiasi, ruhusa na hali ya uhamisho.").slice(0,250);
@@ -2345,11 +2426,12 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
 
   const transferCreateMatch=message.match(/^UGAVI\s+ANZA\s+(.{2,120}?)\s*\|\s*(.{2,120}?)\s*\|\s*(.{1,150}?)\s*\|\s*([0-9]{1,10})(?:\s*\|\s*(.{0,500}))?$/i);
   if(transferCreateMatch) {
+    const transferRequestId=await whatsappMessageRequestId(senderHash,idempotencyKey,"stock-transfer-create");
     const result=await admin.rpc("whatsapp_create_stock_transfer",{
       p_shop_id:operator.shop_id,p_source_location:transferCreateMatch[1].trim(),
       p_destination_location:transferCreateMatch[2].trim(),p_product_name:transferCreateMatch[3].trim(),
       p_quantity:Number(transferCreateMatch[4]),p_sender_hash:senderHash,
-      p_request_id:crypto.randomUUID(),p_note:(transferCreateMatch[5]||"").trim()||null,
+      p_request_id:transferRequestId,p_note:(transferCreateMatch[5]||"").trim()||null,
     });
     if(result.error) return "Uhamisho haukuanzishwa: "+(result.error.message||"hakiki eneo, bidhaa na stock inayopatikana.").slice(0,250);
     return "OMBI LA UHAMISHO LIMEUNDWA\nRejea: "+result.data.reference+"\nBidhaa: "+result.data.product+" · "+result.data.quantity+
@@ -2365,11 +2447,12 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
   }
   const transferReceiveMatch=message.match(/^UGAVI\s+POKEA\s+(TR-[A-Z0-9]{8,12})\s*\|\s*([0-9]{1,10})\s*\|\s*([0-9]{1,10})\s*\|\s*([0-9]{1,10})(?:\s*\|\s*(.{0,500}))?$/i);
   if(transferReceiveMatch) {
+    const receiptRequestId=await whatsappMessageRequestId(senderHash,idempotencyKey,"stock-transfer-receive:"+transferReceiveMatch[1].toUpperCase());
     const good=Number(transferReceiveMatch[2]),damaged=Number(transferReceiveMatch[3]),lost=Number(transferReceiveMatch[4]);
     if(good+damaged+lost<=0) return "Lazima uweke angalau kiasi kimoja. Mfano: UGAVI POKEA TR-REF | 8 | 1 | 1 | maelezo";
     const result=await admin.rpc("whatsapp_receive_stock_transfer",{
       p_shop_id:operator.shop_id,p_transfer_reference:transferReceiveMatch[1].toUpperCase(),
-      p_sender_hash:senderHash,p_request_id:crypto.randomUUID(),p_good_units:good,
+      p_sender_hash:senderHash,p_request_id:receiptRequestId,p_good_units:good,
       p_damaged_units:damaged,p_lost_units:lost,p_note:(transferReceiveMatch[5]||"").trim()||null,
     });
     if(result.error) return "Upokeaji haujakamilika: "+(result.error.message||"hakiki kiasi kilichobaki, ruhusa na hali ya uhamisho.").slice(0,250);
@@ -2655,7 +2738,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       p_sender_hash:senderHash,p_order_reference:variantClaimOpenMatch[1].toUpperCase(),
       p_product_name:variantClaimOpenMatch[2].trim(),p_variant_name:variantClaimOpenMatch[3].trim(),
       p_quantity:Number(variantClaimOpenMatch[4]),p_claim_reason:variantClaimOpenMatch[5].trim(),
-      p_request_id:crypto.randomUUID(),
+      p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"supplier-variant-claim-open"),
     });
     if(result.error) {
       const detail=result.error.message||"";
@@ -2678,7 +2761,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     const result=await admin.rpc("whatsapp_open_supplier_claim",{
       p_shop_id:operator.shop_id,p_order_reference:claimOpenMatch[1].toUpperCase(),
       p_product_name:claimOpenMatch[2].trim(),p_quantity:Number(claimOpenMatch[3]),
-      p_claim_reason:claimOpenMatch[4].trim(),p_request_id:crypto.randomUUID(),
+      p_claim_reason:claimOpenMatch[4].trim(),p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"supplier-claim-open"),
       p_actor_user_id:operator.user_id || null,
     });
     if(result.error) {
@@ -2708,7 +2791,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     const result=await admin.rpc("whatsapp_respond_supplier_claim",{
       p_shop_id:operator.shop_id,p_claim_reference:claimResponseMatch[1].toUpperCase(),
       p_supplier_accepted:accepted,p_resolution_method:claimResponseMatch[3].toLowerCase(),
-      p_note:claimResponseMatch[4].trim(),p_request_id:crypto.randomUUID(),
+      p_note:claimResponseMatch[4].trim(),p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"supplier-claim-response"),
       p_actor_user_id:operator.user_id || null,
     });
     if(result.error) return "Jibu halikuhifadhiwa. Hakiki rejea ya dai, hali yake na aina ya suluhisho.";
@@ -2721,7 +2804,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     const result=await admin.rpc("whatsapp_return_supplier_claim_goods",{
       p_shop_id:operator.shop_id,p_claim_reference:claimReturnMatch[1].toUpperCase(),
       p_quantity:Number(claimReturnMatch[2]),p_note:claimReturnMatch[3].trim(),
-      p_request_id:crypto.randomUUID(),p_actor_user_id:operator.user_id || null,
+      p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"supplier-claim-return"),p_actor_user_id:operator.user_id || null,
     });
     if(result.error) return "Bidhaa hazijarekodiwa kurudishwa. Hakiki dai limekubaliwa na kiasi kilichozuiwa kwenye stock.";
     return "BIDHAA ZIMERUDISHWA KWA SUPPLIER ✓\nDai: "+result.data.reference+"\nZilizorudishwa sasa: "+result.data.quantity_returned_now+
@@ -2738,7 +2821,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     const result=await admin.rpc("whatsapp_receive_supplier_claim_replacement",{
       p_shop_id:operator.shop_id,p_claim_reference:claimReplacementMatch[1].toUpperCase(),
       p_location_name:claimReplacementMatch[2].trim(),p_quantity:received,p_quantity_damaged:damaged,
-      p_note:claimReplacementMatch[5].trim(),p_request_id:crypto.randomUUID(),
+      p_note:claimReplacementMatch[5].trim(),p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"supplier-claim-replacement"),
       p_actor_user_id:operator.user_id || null,
     });
     if(result.error) return "Bidhaa za kubadilishiwa hazijapokelewa. Hakiki dai limekubaliwa kwa replacement, location na kiasi kilichobaki.";
@@ -2755,7 +2838,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kufunga dai kunaruhusiwa kwa mmiliki au meneja pekee.";
     const result=await admin.rpc("whatsapp_settle_supplier_claim",{
       p_shop_id:operator.shop_id,p_claim_reference:claimCloseMatch[1].toUpperCase(),
-      p_settlement_note:claimCloseMatch[2].trim(),p_request_id:crypto.randomUUID(),
+      p_settlement_note:claimCloseMatch[2].trim(),p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"supplier-claim-settle"),
       p_actor_user_id:operator.user_id || null,
     });
     if(result.error) return "Dai halijafungwa. Hakikisha supplier alikubali dai na suluhisho limetekelezwa kweli.";
@@ -2785,7 +2868,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       p_sender_hash:senderHash,p_order_reference:variantInspectedReceiveMatch[1].toUpperCase(),
       p_product_name:variantInspectedReceiveMatch[2].trim(),p_variant_name:variantInspectedReceiveMatch[3].trim(),
       p_quantity_received:received,p_quantity_damaged:damaged,p_location_name:variantInspectedReceiveMatch[6].trim(),
-      p_quality_note:variantInspectedReceiveMatch[7]?.trim()||null,p_request_id:crypto.randomUUID(),
+      p_quality_note:variantInspectedReceiveMatch[7]?.trim()||null,p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"variant-purchase-receive:"+variantInspectedReceiveMatch[1].toUpperCase()),
     });
     if(result.error) {
       const detail=result.error.message||"";
@@ -2815,7 +2898,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       p_shop_id:operator.shop_id,p_order_reference:inspectedReceiveMatch[1].toUpperCase(),
       p_product_name:inspectedReceiveMatch[2].trim(),p_quantity_received:receivedQuantity,
       p_quantity_damaged:damagedQuantity,p_location_name:inspectedReceiveMatch[5].trim(),
-      p_quality_note:inspectedReceiveMatch[6]?.trim() || null,p_request_id:crypto.randomUUID(),
+      p_quality_note:inspectedReceiveMatch[6]?.trim() || null,p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"purchase-receive-inspected:"+inspectedReceiveMatch[1].toUpperCase()),
       p_actor_user_id:operator.user_id || null,
     });
     if(result.error) {
@@ -2847,7 +2930,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kupokea bidhaa kunaruhusiwa kwa mmiliki au meneja pekee.";
     const result=await admin.rpc("whatsapp_receive_purchase_order",{
       p_shop_id:operator.shop_id,p_order_reference:receiveMatch[1].toUpperCase(),p_product_name:receiveMatch[2].trim(),
-      p_quantity:Number(receiveMatch[3]),p_location_name:receiveMatch[4].trim(),p_request_id:crypto.randomUUID(),
+      p_quantity:Number(receiveMatch[3]),p_location_name:receiveMatch[4].trim(),p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"purchase-receive:"+receiveMatch[1].toUpperCase()),
       p_actor_user_id:operator.user_id || null,
     });
     if(result.error) {
@@ -2953,11 +3036,9 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       "BEI jina la bidhaa | bei mpya — badilisha bei",
       "THIBITISHA ODA rejea — kubali oda",
       "KAMILISHA ODA rejea — kamilisha oda",
-      "POKEA TASLIMU oda-ref | kiasi | maelezo — thibitisha taslimu ya oda ya COD iliyopokelewa",
       "GHAIRI ODA rejea — ghairi oda",
       "DENI — angalia madeni ya wateja",
       "DENI ONGEZA jina | simu | rejea | kiasi — sajili deni la oda",
-      "DENI LIPA simu | kiasi — sajili malipo ya taslimu yaliyopokelewa",
       "DUKA — angalia taarifa na kiungo cha duka",
       "BADILI DUKA JINA|MAELEZO|ANWANI|SIMU|SARAFU | thamani — sasisha taarifa za duka kwa uthibitisho",
       "THIBITISHA msimbo — thibitisha mabadiliko",
@@ -3087,14 +3168,58 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     });
     if (result.error) throw new Error("whatsapp_summary_failed");
     const summary = result.data || {};
-    return [
+    const lines = [
       "MUHTASARI WA " + String(summary.shop_name || operator.shop_name).toUpperCase(),
       "Bidhaa zote: " + summary.products_total,
       "Bidhaa zinazopatikana: " + summary.products_available,
       "Oda zote: " + summary.orders_total,
       "Oda zinazosubiri: " + summary.orders_pending,
       "Oda za leo: " + summary.orders_today,
-    ].join("\n");
+    ];
+
+    // Stock visibility follows the operator's assigned locations. Staff never
+    // receive a shop-wide stock total unless the database grants that scope.
+    const stockResult = await admin.rpc("whatsapp_inventory_summary", {
+      p_sender_hash: senderHash,
+    });
+    if (!stockResult.error) {
+      const stock = stockResult.data || {};
+      lines.push(
+        "",
+        "STOCK",
+        "Bidhaa zinazofuatiliwa: " + Number(stock.tracked_products || 0),
+        "Iliyopo: " + Number(stock.on_hand || 0),
+        "Imehifadhiwa kwa oda: " + Number(stock.reserved || 0),
+        "Inayopatikana: " + Number(stock.available || 0),
+        "Stock ndogo: " + Number(stock.low_stock || 0),
+        "Imeisha: " + Number(stock.out_of_stock || 0),
+      );
+    } else if ((stockResult.error.message || "").includes("Staff location access not assigned")) {
+      lines.push("", "STOCK: Mmiliki hajakupa ruhusa ya eneo la stock.");
+    } else {
+      throw new Error("whatsapp_inventory_summary_failed");
+    }
+
+    // Financial/order values are restricted to owners and managers. Paid
+    // totals come from paid orders only; pending/unpaid values stay separate.
+    if (["owner", "manager"].includes(String(operator.operator_role || "").toLowerCase())) {
+      const reportResult = await admin.rpc("whatsapp_manager_business_report", {
+        p_sender_hash: senderHash,
+      });
+      if (reportResult.error) throw new Error("whatsapp_summary_business_report_failed");
+      const report = reportResult.data || {};
+      lines.push(
+        "",
+        "BIASHARA · SIKU 7",
+        "Oda zilizothibitishwa: " + Number(report.orders_confirmed || 0),
+        "Oda zilizokamilika: " + Number(report.orders_completed || 0),
+        "Thamani ya oda zilizoendelea: " + money(report.sales_total, currency),
+        "Malipo yaliyothibitishwa: " + money(report.paid_total, currency),
+        "Oda ambazo bado hazijalipwa: " + money(report.unpaid_total, currency),
+        "Deni la wateja lililobaki: " + money(report.credit_outstanding, currency),
+      );
+    }
+    return lines.join("\n");
   }
 
   if (/^(BIDHAA|PRODUCTS)$/i.test(message)) {
@@ -3192,7 +3317,8 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     const orders = Array.isArray(result.data) ? result.data : [];
     if (orders.length === 0) return "Bado hakuna oda zilizopokelewa.";
     return "ODA ZA KARIBUNI\n" + orders.map((order: any) =>
-      order.reference + " · " + statusText(order.status) + " · " + money(order.total, order.currency)
+      order.reference + " · " + statusText(order.status) +
+      " · " + money(order.total, order.currency)
     ).join("\n");
   }
 
@@ -3220,7 +3346,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     const result = await admin.rpc("whatsapp_customer_credit_add", {
       p_sender_hash: senderHash, p_customer_phone_hash: phoneHash, p_customer_phone: customerPhone,
       p_customer_name: customerName, p_order_reference: creditAddMatch[3], p_amount: amount,
-      p_request_id: crypto.randomUUID(), p_note: "Mkopo wa oda " + creditAddMatch[3],
+      p_request_id: await whatsappMessageRequestId(senderHash,idempotencyKey,"customer-credit-add"), p_note: "Mkopo wa oda " + creditAddMatch[3],
     });
     if (result.error) {
       const detail = result.error.message || "";
@@ -3238,30 +3364,6 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     return "DENI LIMEHIFADHIWA\nMteja: " + result.data.customer_name +
       "\nRejea: " + result.data.order_reference +
       "\nDeni lote: " + money(result.data.balance, result.data.currency);
-  }
-
-  const creditPaymentMatch = message.match(/^DENI\s+LIPA\s+([+0-9() .-]{8,20})\s*\|\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)$/i);
-  if (creditPaymentMatch) {
-    if (!senderHashSecret) throw new Error("whatsapp_sender_hash_secret_missing");
-    const normalizedPhone = creditPaymentMatch[1].replace(/\D/g, "");
-    const amount = Number(creditPaymentMatch[2].replace(/,/g, ""));
-    if (!Number.isSafeInteger(amount) || amount <= 0 || normalizedPhone.length < 8 || normalizedPhone.length > 15) {
-      return "Malipo si sahihi. Mfano: DENI LIPA 255712345678 | 5000";
-    }
-    const phoneHash = await hmac(senderHashSecret, "customer-credit:" + normalizedPhone);
-    const result = await admin.rpc("whatsapp_customer_credit_cash_payment", {
-      p_sender_hash: senderHash, p_customer_phone_hash: phoneHash, p_amount: amount,
-      p_request_id: crypto.randomUUID(), p_note: "Malipo ya taslimu yaliyothibitishwa na mfanyabiashara",
-    });
-    if (result.error) {
-      const detail = result.error.message || "";
-      if (detail.includes("Customer credit account not found")) return "Sijapata akaunti ya deni kwa namba hiyo.";
-      if (detail.includes("exceeds outstanding")) return "Malipo yanazidi deni lililobaki.";
-      if (detail.includes("Permission denied")) return "Mmiliki au meneja pekee ndiye anayeweza kusajili malipo.";
-      throw new Error("whatsapp_customer_credit_payment_failed");
-    }
-    if (result.data?.duplicate) return "Malipo haya tayari yamesajiliwa.";
-    return "MALIPO YA TASLIMU YAMESAJILIWA\nDeni lililobaki: " + money(result.data.balance, result.data.currency);
   }
 
   if (/^(MAENEO STOCK|STOCK LOCATIONS|LOCATIONS)$/i.test(message)) {
@@ -3347,7 +3449,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       p_location_name: locationName,
       p_action: action === "WEKA" ? "set" : action === "ONGEZA" ? "add" : "subtract",
       p_quantity: quantity,
-      p_request_id: crypto.randomUUID(),
+      p_request_id: await whatsappMessageRequestId(senderHash,idempotencyKey,"variant-stock-update"),
       p_note: "WhatsApp merchant variant stock update",
     });
     if (result.error) {
@@ -3404,13 +3506,15 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       return "Kiasi cha stock si sahihi. Mfano: WEKA STOCK Sukari 1kg | 50 | Ghala Kuu";
     }
 
+    const stockRequestId = await whatsappMessageRequestId(senderHash,idempotencyKey,"standard-stock-update");
+
     const result = action === "WEKA"
       ? await admin.rpc("whatsapp_inventory_set_stock_at_location", {
           p_sender_hash: senderHash,
           p_product_name: productName,
           p_location_name: locationName,
           p_quantity: quantity,
-          p_request_id: crypto.randomUUID(),
+          p_request_id: stockRequestId,
           p_note: "WhatsApp merchant stock update",
         })
       : await admin.rpc("whatsapp_inventory_adjust_stock_at_location", {
@@ -3418,7 +3522,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
           p_product_name: productName,
           p_location_name: locationName,
           p_delta: action === "ONGEZA" ? quantity : -quantity,
-          p_request_id: crypto.randomUUID(),
+          p_request_id: stockRequestId,
           p_note: "WhatsApp merchant stock adjustment",
         });
 
@@ -3517,47 +3621,6 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       "",
       "Kama taarifa ni sahihi, tuma: THIBITISHA " + confirmationCode,
       "Msimbo unaisha ndani ya dakika 5. Tuma GHAIRI " + confirmationCode + " kuacha.",
-    ].join("\n");
-  }
-
-  const cashCollectionMatch = message.match(/^POKEA\s+TASLIMU\s+([A-Z0-9_-]{3,80})\s*\|\s*([0-9]{1,12}(?:\.[0-9]{1,2})?)\s*\|\s*(.{3,500})$/i);
-  if (cashCollectionMatch) {
-    const orderReference = cashCollectionMatch[1].toUpperCase();
-    const amount = Number(cashCollectionMatch[2]);
-    const note = cashCollectionMatch[3].trim();
-    if (!Number.isFinite(amount) || amount <= 0 || (!Number.isSafeInteger(amount) && !/^\d+\.\d{1,2}$/.test(cashCollectionMatch[2]))) {
-      return "Kiasi si sahihi. Mfano: POKEA TASLIMU KM-123456 | 25000 | Pesa nimepokea kwa mkono.";
-    }
-    const requestId = await deterministicUuid(
-      "khan-whatsapp-cash-collection:" + senderHash + ":" + orderReference + ":" + amount.toFixed(2)
-    );
-    const collection = await admin.rpc("whatsapp_record_order_cash_collection", {
-      p_sender_hash: senderHash,
-      p_order_reference: orderReference,
-      p_amount: amount,
-      p_request_id: requestId,
-      p_note: note,
-    });
-    if (collection.error) {
-      const detail = collection.error.message || "";
-      if (detail.includes("Permission denied")) return "Mmiliki au meneja pekee ndiye anayeweza kuthibitisha kupokea taslimu.";
-      if (detail.includes("Order not found")) return "Sijapata oda hiyo kwenye duka lako.";
-      if (detail.includes("exactly match")) return "Kiasi lazima kilingane kabisa na jumla ya oda. Hakiki oda kabla ya kujaribu tena.";
-      if (detail.includes("not cash on delivery")) return "Oda hii haikuchagua malipo ya taslimu wakati wa kupokea.";
-      if (detail.includes("Another payment intent")) return "Oda hii tayari ina ombi jingine la malipo. Kagua hali ya malipo kwanza.";
-      if (detail.includes("not eligible")) return "Hali ya malipo ya oda hii hairuhusu kusajili taslimu.";
-      if (detail.includes("confirmed before")) return "Thibitisha oda kwanza kabla ya kurekodi taslimu.";
-      throw new Error("whatsapp_order_cash_collection_failed");
-    }
-    if (collection.data?.duplicate) return "Malipo ya taslimu ya oda " + orderReference + " tayari yalirekodiwa. Hakuna malipo mapya yaliyoongezwa.";
-    return [
-      "MALIPO YA TASLIMU YAMETHIBITISHWA ✓",
-      "Oda: " + collection.data.order_reference,
-      "Kiasi: " + money(collection.data.amount, collection.data.currency),
-      "Hali ya malipo: IMELIPWA",
-      "",
-      "Rekodi hii imethibitishwa na mmiliki/meneja baada ya kupokea fedha taslimu. Si uthibitisho wa benki au Mobile Money.",
-      "Sasa unaweza kutuma KAMILISHA ODA " + orderReference + " baada ya kukabidhi bidhaa."
     ].join("\n");
   }
 
@@ -3770,6 +3833,65 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "WhatsApp webhook is not configured." }, 503);
   }
 
+  const workerToken = req.headers.get("x-khan-worker-token");
+  if (workerToken) {
+    const workerSecretResult = await admin.rpc("whatsapp_webhook_worker_secret");
+    const workerSecret = typeof workerSecretResult.data === "string" ? workerSecretResult.data : "";
+    if (workerSecretResult.error || !workerSecret || !timingSafeEqual(workerToken, workerSecret)) {
+      return jsonResponse({ error: "Forbidden." }, 403);
+    }
+    const claimed = await admin.rpc("whatsapp_claim_webhook_payloads", { p_limit: 5 });
+    if (claimed.error) {
+      console.error("WhatsApp webhook queue claim failed:", claimed.error.message);
+      return jsonResponse({ error: "Queue unavailable." }, 503);
+    }
+    const rows = Array.isArray(claimed.data) ? claimed.data : [];
+    let completed = 0;
+    let retrying = 0;
+    for (const row of rows) {
+      try {
+        const replayBody = JSON.stringify(row.payload);
+        const replaySignature = await hmac(appSecret, new TextEncoder().encode(replayBody));
+        const replayUrl = new URL(req.url);
+        replayUrl.search = "";
+        const replayResponse = await fetch(replayUrl.toString(), {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-hub-signature-256": "sha256=" + replaySignature,
+            "x-khan-queue-replay": workerSecret,
+          },
+          body: replayBody,
+        });
+        const finished = await admin.rpc("whatsapp_finish_webhook_payload", {
+          p_id: row.id,
+          p_claim_token: row.claim_token,
+          p_success: replayResponse.ok,
+          p_error_code: replayResponse.ok ? null : "worker_http_" + replayResponse.status,
+        });
+        if (finished.error || finished.data !== true) {
+          console.error("WhatsApp webhook queue acknowledgement failed:", finished.error?.message || "claim_lost");
+          return jsonResponse({ error: "Queue acknowledgement failed." }, 503);
+        }
+        if (replayResponse.ok) completed++;
+        else retrying++;
+      } catch (error) {
+        const finished = await admin.rpc("whatsapp_finish_webhook_payload", {
+          p_id: row.id,
+          p_claim_token: row.claim_token,
+          p_success: false,
+          p_error_code: "worker_fetch_failed",
+        });
+        if (finished.error) {
+          console.error("WhatsApp webhook queue retry update failed:", finished.error.message);
+          return jsonResponse({ error: "Queue retry update failed." }, 503);
+        }
+        retrying++;
+      }
+    }
+    return jsonResponse({ claimed: rows.length, completed, retrying }, 200);
+  }
+
   const rawBody = new Uint8Array(await req.arrayBuffer());
   if (rawBody.byteLength > 1024 * 1024) {
     return jsonResponse({ error: "Payload too large." }, 413);
@@ -3804,6 +3926,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const inbound: Array<{message:any;value:any;phoneNumberId:string}> = [];
+  const statusReceipts: Array<{status:any;phoneNumberId:string}> = [];
   for (const entry of payload.entry) {
     if (!Array.isArray(entry?.changes) || entry.changes.length > 20) {
       return jsonResponse({ error: "Invalid WhatsApp webhook changes." }, 400);
@@ -3811,16 +3934,77 @@ Deno.serve(async (req: Request) => {
     for (const change of entry.changes) {
       const value = change?.value;
       const phoneId = String(value?.metadata?.phone_number_id || "");
-      if (!Array.isArray(value?.messages)) continue; // Status-only callbacks are valid.
-      if (value.messages.length > 100 || inbound.length + value.messages.length > 100) {
-        return jsonResponse({ error: "Too many WhatsApp messages in one webhook." }, 413);
+      const messages = Array.isArray(value?.messages) ? value.messages : [];
+      const statuses = Array.isArray(value?.statuses) ? value.statuses : [];
+      if (messages.length > 100 || inbound.length + messages.length > 100 ||
+          statuses.length > 100 || statusReceipts.length + statuses.length > 100) {
+        return jsonResponse({ error: "Too many WhatsApp webhook events in one batch." }, 413);
       }
-      if (!/^[0-9]{5,40}$/.test(phoneId)) {
-        return jsonResponse({ error: "Invalid WhatsApp receiver identifier." }, 400);
+      if (messages.length || statuses.length) {
+        if (!/^[0-9]{5,40}$/.test(phoneId)) {
+          return jsonResponse({ error: "Invalid WhatsApp receiver identifier." }, 400);
+        }
       }
-      for (const message of value.messages) {
-        inbound.push({message,value,phoneNumberId:phoneId});
-      }
+      for (const message of messages) inbound.push({message,value,phoneNumberId:phoneId});
+      for (const status of statuses) statusReceipts.push({status,phoneNumberId:phoneId});
+    }
+  }
+
+  // Normal Meta deliveries are durably accepted before returning 200.
+  // Only the authenticated internal worker may replay a payload into the processor.
+  const replayToken = req.headers.get("x-khan-queue-replay");
+  const workerSecretResult = await admin.rpc("whatsapp_webhook_worker_secret");
+  const workerSecret = typeof workerSecretResult.data === "string" ? workerSecretResult.data : "";
+  if (workerSecretResult.error || !workerSecret) {
+    console.error("WhatsApp webhook worker secret lookup failed.");
+    return jsonResponse({ error: "Webhook queue is not configured." }, 503);
+  }
+  if (replayToken) {
+    if (!timingSafeEqual(replayToken, workerSecret)) {
+      return jsonResponse({ error: "Forbidden." }, 403);
+    }
+  } else {
+    const queued = await admin.rpc("whatsapp_enqueue_webhook_payload", {
+      p_payload: payload,
+      p_payload_hash: await sha256(rawBody),
+    });
+    if (queued.error) {
+      console.error("WhatsApp webhook enqueue failed:", queued.error.message);
+      return jsonResponse({ error: "Could not queue WhatsApp webhook." }, 503);
+    }
+    return jsonResponse({ received: true, queued: queued.data === true }, 200);
+  }
+
+  // Internal replay continues through the existing idempotent processor.
+  // Meta delivery callbacks are authenticated by the same raw-body HMAC above.
+  // Match both provider message ID and receiving business phone ID to prevent cross-tenant updates.
+  for (const item of statusReceipts) {
+    const receipt = item.status;
+    const status = String(receipt?.status || "").toLowerCase();
+    if (!["sent","delivered","read","failed"].includes(status)) continue;
+    const messageId = String(receipt?.id || "");
+    const epochSeconds = Number(receipt?.timestamp);
+    if (!messageId || messageId.length > 200 || !Number.isFinite(epochSeconds) ||
+        epochSeconds <= 0 || epochSeconds > 4102444800) continue;
+    const providerTimestamp = new Date(epochSeconds * 1000).toISOString();
+    const firstError = Array.isArray(receipt?.errors) ? receipt.errors[0] : null;
+    const statusArgs = {
+      p_meta_message_id: messageId,
+      p_receiver_phone_number_id: item.phoneNumberId,
+      p_status: status,
+      p_provider_timestamp: providerTimestamp,
+      p_error_code: firstError?.code == null ? null : String(firstError.code),
+      p_error_title: firstError?.title == null ? null : String(firstError.title),
+    };
+    const customerStatus = await admin.schema("private").rpc("whatsapp_record_customer_notification_status", statusArgs);
+    if (customerStatus.error) {
+      console.error("Customer notification status receipt failed:", customerStatus.error.message);
+      return jsonResponse({ error: "Could not record WhatsApp delivery status." }, 503);
+    }
+    const recordedStatus = await admin.schema("private").rpc("whatsapp_record_merchant_order_alert_status", statusArgs);
+    if (recordedStatus.error) {
+      console.error("Merchant alert status receipt failed:", recordedStatus.error.message);
+      return jsonResponse({ error: "Could not record WhatsApp delivery status." }, 503);
     }
   }
 
@@ -3846,7 +4030,7 @@ Deno.serve(async (req: Request) => {
       p_receiver_phone_number_id:phoneNumberId,
       p_sender_hash:senderHash,
       p_message_type:messageType,
-      p_payload_hash:await sha256(rawBody),
+      p_payload_hash:await sha256(JSON.stringify(message)),
       p_claim_token:claimToken,
     });
     if(recorded.error){
@@ -3885,16 +4069,22 @@ Deno.serve(async (req: Request) => {
           await sendText(sender, managerLanguage === "en"
             ? "Your manager language is now English. Send MENU any time to open shop services."
             : "Lugha ya usimamizi sasa ni Kiswahili. Tuma MENYU wakati wowote kuona huduma za duka.");
-          await sendManagerMenu(sender, managerLanguage);
+          const linkedManager = await admin.rpc("whatsapp_manager_context", { p_sender_hash: senderHash });
+          if (linkedManager.error) throw new Error("whatsapp_operator_lookup_failed");
+          const linkedRows = Array.isArray(linkedManager.data) ? linkedManager.data : (linkedManager.data ? [linkedManager.data] : []);
+          const linkedRole = String(linkedRows[0]?.operator_role || "").toLowerCase();
+          const menuRole: "owner" | "manager" | "staff" = linkedRole === "owner" || linkedRole === "manager" ? linkedRole : "staff";
+          await sendManagerMenu(sender, managerLanguage, menuRole);
         } else {
         const managerPrompts: Record<string,string> = {
           KM_DELIVERY: managerLanguage === "en" ? "Delivery management\nReport: DELIVERY REPORT\nCourier registration through the shop WhatsApp: COURIER JOIN | Name | Area | Vehicle type\nExample: COURIER JOIN | Juma | Kinondoni | motorcycle\nThen send: DELIVERY REF | preparing\nAssign: DELIVERY REF | assigned | Juma | 255712345678\nThe courier manages ACCEPT, PICKED UP, ON THE WAY and DELIVERED. Owner-level changes require confirmation." : "Usimamizi wa delivery\nRipoti: DELIVERY RIPOTI\nCourier ajisajili kupitia WhatsApp ya duka: COURIER JIUNGE | Jina | Eneo | Aina ya chombo\nMfano: COURIER JIUNGE | Juma | Kinondoni | motorcycle\nKisha tuma: DELIVERY REJEA | preparing\nKumkabidhi: DELIVERY REJEA | assigned | Juma | 255712345678\nCourier atasimamia KUBALI, NIMECHUKUA, NIKO NJIANI na NIMEFIKISHA. Mabadiliko ya mmiliki yanahitaji uthibitisho.",
 
+          KM_PRODUCTS: managerLanguage === "en" ? "PRODUCTS & VARIANTS\nList products: BIDHAA\nList variants: VARIANT ORODHA Product name\nAdd variant: VARIANT ONGEZA Product | Variant | size=Large,color=Blue | SKU | Price\nEdit variant: VARIANT BADILI Product | Old variant | New variant | size=Large,color=Blue | SKU | Price\nDisable: VARIANT ZIMA Product | Variant\nEnable: VARIANT WASHA Product | Variant\nExample: VARIANT ONGEZA T-Shirt | Blue / Large | size=Large,color=Blue | TS-BL | 25000\nOnly the shop owner or manager can add, edit or activate variants." : "BIDHAA NA VARIANTS\nOrodha ya bidhaa: BIDHAA\nOrodha ya variants: VARIANT ORODHA Jina la bidhaa\nOngeza variant: VARIANT ONGEZA Bidhaa | Variant | size=Large,color=Blue | SKU | Bei\nBadili variant: VARIANT BADILI Bidhaa | Jina la zamani | Jina jipya | size=Large,color=Blue | SKU | Bei\nZima: VARIANT ZIMA Bidhaa | Variant\nWasha: VARIANT WASHA Bidhaa | Variant\nMfano: VARIANT ONGEZA T-Shirt | Blue / Large | size=Large,color=Blue | TS-BL | 25000\nMmiliki au meneja pekee ndiye anayeweza kuongeza, kubadili au kuwasha variants.",
           KM_ADD_PRODUCT: managerLanguage === "en" ? "Add a product using this format (commands are entered in Swahili):\nONGEZA Product name | Price\nExample: ONGEZA Sugar 1kg | 3000" : "Tuma bidhaa mpya kwa muundo huu:\nONGEZA Jina la bidhaa | Bei\nMfano: ONGEZA Sukari 1kg | 3000",
           KM_STAFF: managerLanguage === "en" ? "TEAM MANAGEMENT\nInvite: ADD STAFF Name | Phone | manager/staff\nExample: ADD STAFF Asha | 255712345678 | staff\nList: STAFF\nRemove: REMOVE STAFF Phone\nInvitations are tied to one number, expire after 15 minutes and can be used once. Only the owner can invite or remove staff.\nChange a price: PRICE Product name | New price." : "USIMAMIZI WA TIMU\nAlika: ONGEZA MFANYAKAZI Jina | Simu | manager/staff\nMfano: ONGEZA MFANYAKAZI Asha | 255712345678 | staff\nOrodha: WAFANYAKAZI\nOndoa: ONDOA MFANYAKAZI Simu\nMwaliko ni wa namba maalum, unaisha dakika 15 na hutumika mara moja. Mmiliki pekee ndiye anayeweza kualika au kuondoa timu.\nKubadili bei bado: BEI Jina | Bei mpya.",
           KM_TRANSFERS: managerLanguage === "en"
-            ? "VARIANT STOCK TRANSFERS\nVariant management: VARIANT ONGEZA | product | variant | size=Large,color=Blue | SKU | price; VARIANT BADILI | product | old variant | new variant | attributes | SKU | price; VARIANT ZIMA | product | variant; VARIANT WASHA | product | variant; VARIANT ORODHA product\nCreate: UGAVI ANZA VARIANT | Source | Destination | Product | Variant | Quantity | Note\nDispatch: UGAVI TUMA VARIANT TR-REFERENCE\nReceive: UGAVI POKEA VARIANT TR-REFERENCE | good | damaged | lost | note\nExample: UGAVI ANZA VARIANT | Main Warehouse | Branch A | T-Shirt | Blue / Large | 12"
-            : "UHAMISHO WA STOCK ZA VARIANT\nUsimamizi wa variant: VARIANT ONGEZA | bidhaa | variant | size=Large,color=Blue | SKU | bei; VARIANT BADILI | bidhaa | jina la zamani | jipya | sifa | SKU | bei; VARIANT ZIMA | bidhaa | variant; VARIANT WASHA | bidhaa | variant; VARIANT ORODHA bidhaa\nAnzisha: UGAVI ANZA VARIANT | Chanzo | Unakopeleka | Bidhaa | Variant | Kiasi | Maelezo\nToa: UGAVI TUMA VARIANT TR-REJEA\nPokea: UGAVI POKEA VARIANT TR-REJEA | nzuri | zilizoharibika | zilizopotea | maelezo\nMfano: UGAVI ANZA VARIANT | Ghala Kuu | Tawi A | T-shirt | Blue / Large | 12",
+            ? "VARIANT STOCK TRANSFERS\nVariant management: VARIANT ONGEZA product | variant | size=Large,color=Blue | SKU | price; VARIANT BADILI product | old variant | new variant | attributes | SKU | price; VARIANT ZIMA product | variant; VARIANT WASHA product | variant; VARIANT ORODHA product\nCreate: UGAVI ANZA VARIANT | Source | Destination | Product | Variant | Quantity | Note\nDispatch: UGAVI TUMA VARIANT TR-REFERENCE\nReceive: UGAVI POKEA VARIANT TR-REFERENCE | good | damaged | lost | note\nExample: UGAVI ANZA VARIANT | Main Warehouse | Branch A | T-Shirt | Blue / Large | 12"
+            : "UHAMISHO WA STOCK ZA VARIANT\nUsimamizi wa variant: VARIANT ONGEZA bidhaa | variant | size=Large,color=Blue | SKU | bei; VARIANT BADILI bidhaa | jina la zamani | jipya | sifa | SKU | bei; VARIANT ZIMA bidhaa | variant; VARIANT WASHA bidhaa | variant; VARIANT ORODHA bidhaa\nAnzisha: UGAVI ANZA VARIANT | Chanzo | Unakopeleka | Bidhaa | Variant | Kiasi | Maelezo\nToa: UGAVI TUMA VARIANT TR-REJEA\nPokea: UGAVI POKEA VARIANT TR-REJEA | nzuri | zilizoharibika | zilizopotea | maelezo\nMfano: UGAVI ANZA VARIANT | Ghala Kuu | Tawi A | T-shirt | Blue / Large | 12",
           KM_CHANGE_PRICE: managerLanguage === "en" ? "Change a product price using this format (command is entered in Swahili):\nBEI Product name | New price\nExample: BEI Sugar 1kg | 3500" : "Tuma mabadiliko ya bei kwa muundo huu:\nBEI Jina la bidhaa | Bei mpya\nMfano: BEI Sukari 1kg | 3500",
           KM_CONFIRM_ORDER: managerLanguage === "en" ? "Send (Swahili command): THIBITISHA ODA REFERENCE\nExample: THIBITISHA ODA KD-12345" : "Tuma: THIBITISHA ODA REJEA\nMfano: THIBITISHA ODA KD-12345",
           KM_COMPLETE_ORDER: managerLanguage === "en" ? "Send (Swahili command): KAMILISHA ODA REFERENCE\nExample: KAMILISHA ODA KD-12345" : "Tuma: KAMILISHA ODA REJEA\nMfano: KAMILISHA ODA KD-12345",
@@ -3903,10 +4093,9 @@ Deno.serve(async (req: Request) => {
         };
         const managerCommands: Record<string,string> = {
           KM_SUMMARY:"MUHTASARI",
-          KM_PRODUCTS:"BIDHAA",
           KM_ORDERS:"ODA",
           KM_STOCK:"STOCK",
-          KM_CREDIT:"MENYU",
+          KM_CREDIT:"DENI",
           KM_PURCHASES:"MANUNUZI",
           KM_MORE:"MENYU"
         };
@@ -3922,9 +4111,22 @@ Deno.serve(async (req: Request) => {
           const managerRows=Array.isArray(managerContext.data)?managerContext.data:
             (managerContext.data?[managerContext.data]:[]);
           if(managerRows[0]?.shop_id){
-            await sendManagerMenu(sender, managerLanguage);
+            const linkedRole = String(managerRows[0]?.operator_role || "").toLowerCase();
+            const menuRole: "owner" | "manager" | "staff" = linkedRole === "owner" || linkedRole === "manager" ? linkedRole : "staff";
+            await sendManagerMenu(sender, managerLanguage, menuRole);
           }else{
-            await sendText(sender,await handleCommand(senderHash,incomingText));
+            await sendText(sender,await handleCommand(senderHash,incomingText,String(message.id || ""),sender));
+          }
+        }else if(selectedId === "KM_MORE"){
+          const managerContext = await admin.rpc("whatsapp_manager_context", { p_sender_hash: senderHash });
+          if (managerContext.error) throw new Error("whatsapp_operator_lookup_failed");
+          const managerRows = Array.isArray(managerContext.data) ? managerContext.data : (managerContext.data ? [managerContext.data] : []);
+          if (String(managerRows[0]?.operator_role || "").toLowerCase() === "staff") {
+            await sendText(sender, managerLanguage === "en"
+              ? "Additional business services are available to the shop owner or manager. Contact them if you need access."
+              : "Huduma nyingine zinapatikana kwa mmiliki au meneja wa duka. Wasiliana nao ikiwa unahitaji ruhusa.");
+          } else {
+            await sendText(sender, await handleCommand(senderHash, "MENYU", String(message.id || ""), sender));
           }
         }else{
           const rawCommand=managerCommands[selectedId]||incomingText;
@@ -3932,6 +4134,7 @@ Deno.serve(async (req: Request) => {
             SUMMARY:"MUHTASARI", OVERVIEW:"MUHTASARI", REPORT:"RIPOTI", PRODUCTS:"BIDHAA",
             ORDERS:"ODA", PURCHASES:"MANUNUZI", "PURCHASE ORDERS":"MANUNUZI",
             STAFF:"WAFANYAKAZI", TEAM:"WAFANYAKAZI", "DELIVERY REPORT":"DELIVERY RIPOTI",
+            COSTS:"GHARAMA", PROFIT:"GHARAMA", "STOCK VALUE":"GHARAMA",
             MENU:"MENYU", HELP:"MENYU"
           };
           let command=englishAliases[rawCommand.trim().toUpperCase()]||rawCommand;
@@ -3950,7 +4153,7 @@ Deno.serve(async (req: Request) => {
             if (pattern.test(command)) { command=command.replace(pattern,replacement); break; }
           }
           const answer=command
-            ?await handleCommand(senderHash,command,String(message.id || ""))
+            ?await handleCommand(senderHash,command,String(message.id || ""),sender)
             :(managerLanguage === "en" ? "For now, choose a service from the menu or send MENU to see the available options." : "Kwa sasa chagua huduma kwenye menyu au tuma MENYU kuona chaguo.");
           await sendText(sender,localizeManagerResponse(answer,managerLanguage));
         }
@@ -3979,7 +4182,10 @@ Deno.serve(async (req: Request) => {
       const finished=await admin.rpc("whatsapp_finish_webhook_event",{
         p_provider_message_id:String(message.id),p_claim_token:claimToken,p_status:"processed",p_error_code:null,
       });
-      if(finished.error)console.error("WhatsApp event completion failed:",finished.error.message);
+      if(finished.error || finished.data !== true) {
+        console.error("WhatsApp event completion failed:", finished.error?.message || "claim_lost");
+        return jsonResponse({ error: "Message completion could not be confirmed." }, 503);
+      }
     }catch(error){
       console.error("WhatsApp message processing failed:",String(error));
       await admin.rpc("whatsapp_finish_webhook_event",{
