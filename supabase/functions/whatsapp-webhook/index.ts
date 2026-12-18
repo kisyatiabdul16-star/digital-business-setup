@@ -1875,8 +1875,6 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     const snapshot = snapshotResult.data || {};
     const expenses = Array.isArray(snapshot.expenses) ? snapshot.expenses : [];
     const payroll = Array.isArray(snapshot.payroll_runs) ? snapshot.payroll_runs : [];
-    const payments = Array.isArray(snapshot.verified_payments) ? snapshot.verified_payments : [];
-    const refunds = Array.isArray(snapshot.refund_requests) ? snapshot.refund_requests : [];
     const taxes = Array.isArray(snapshot.tax_profiles) ? snapshot.tax_profiles : [];
     const employees = Array.isArray(snapshot.employees) ? snapshot.employees : [];
     return [
@@ -3112,7 +3110,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       "BIDHAA ZINAZOUZA ZAIDI (ODA ZILIZOKAMILIKA)",
       ...(top.length ? top.slice(0, 5).map((row: any, i: number) =>
         (i + 1) + ". " + row.product_name_snapshot + " — vipande " + row.units_sold
-      ) : ["Bado hakuna mauzo yaliyothibitishwa ya kuonyesha."]),
+      ) : ["Bado hakuna oda zilizokamilika za kuonyesha."]),
       "",
       "STOCK INAYOKARIBIA KUISHA",
       ...(low.length ? low.slice(0, 5).map((row: any) =>
@@ -3129,7 +3127,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
         money(row.outstanding, row.currency)
       ) : ["Hakuna salio la deni lililorekodiwa."]),
       "",
-      "Huu ni muhtasari wa kusaidia maamuzi; mfumo haujabadilisha stock, oda wala malipo."
+      "Huu ni muhtasari wa kusaidia maamuzi; mfumo haujabadilisha stock, oda wala fulfillment."
     ];
     return sections.join("\n").slice(0, 3800);
   }
