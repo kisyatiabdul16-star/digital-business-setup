@@ -121,18 +121,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
       </section>
     </section>
 
-    <section class="verified-sales-panel" aria-labelledby="verifiedSalesTitle">
-  <div class="recent-orders-head">
-    <div><span class="section-kicker" data-i18n="verified_sales_kicker">MALIPO YALIYOTHIBITISHWA</span><h2 id="verifiedSalesTitle" data-i18n="verified_sales_title">Mauzo yaliyothibitishwa</h2><p data-i18n="verified_sales_hint">Malipo yaliyothibitishwa na mfumo ndani ya siku 30 zilizopita.</p></div>
-    <span class="verified-window" data-i18n="last_30_days">Siku 30</span>
-  </div>
-  <div id="verifiedSalesSummary" class="verified-sales-summary" aria-live="polite"><p class="recent-orders-empty" data-i18n="verified_sales_loading">Inapakia taarifa za malipo...</p></div>
-  <div class="verified-sales-chart-wrap">
-    <div class="verified-sales-chart-title"><strong data-i18n="verified_sales_daily">Mwenendo wa malipo kwa siku</strong><small id="verifiedSalesChartCurrency"></small></div>
-    <div id="verifiedSalesChart" class="verified-sales-chart" role="img" aria-label="Verified payments over the last 30 days"></div>
-  </div>
-  <p id="verifiedSalesNote" class="verified-sales-note" role="status" aria-live="polite"></p>
-</section>
 
 <section class="content-grid">
       <section class="card setup-card" id="shopFormCard">
@@ -534,7 +522,6 @@ function applyLanguage() {
   if (existingShop) {
     saveButton.textContent = t("update");
     loadProducts();
-    loadVerifiedSalesTrend();
   } else {
     saveButton.textContent = t("save");
   }
@@ -642,70 +629,6 @@ async function loadRecentOrders(){
   }
 }
 
-async function loadVerifiedSalesTrend(){
-  const summary=document.getElementById("verifiedSalesSummary");
-  const chart=document.getElementById("verifiedSalesChart");
-  const note=document.getElementById("verifiedSalesNote");
-  const chartCurrency=document.getElementById("verifiedSalesChartCurrency");
-  if(!summary||!chart||!existingShop)return;
-  summary.replaceChildren();chart.replaceChildren();note.textContent="";
-  const loading=document.createElement("p");
-  loading.className="recent-orders-empty";loading.textContent=t("verified_sales_loading");summary.append(loading);
-  try{
-    const {data,error}=await db.rpc("seller_verified_payment_trend",{p_shop_id:existingShop.id});
-    if(error)throw error;
-    summary.replaceChildren();chart.replaceChildren();
-    const rows=Array.isArray(data)?data:[];
-    if(!rows.length){
-      const empty=document.createElement("p");empty.className="recent-orders-empty";
-      empty.textContent=t("verified_sales_empty");summary.append(empty);
-      chartCurrency.textContent=existingShop.currency||"TZS";
-      note.textContent=t("verified_sales_security_note");
-      return;
-    }
-    const totals=new Map();
-    for(const row of rows){
-      const currency=String(row.currency||existingShop.currency||"TZS");
-      const current=totals.get(currency)||{amount:0,count:0};
-      current.amount+=Number(row.verified_amount||0);
-      current.count+=Number(row.verified_payments||0);
-      totals.set(currency,current);
-    }
-    for(const [currency,total] of totals){
-      const card=document.createElement("article");card.className="verified-currency-card";
-      const label=document.createElement("span");label.textContent=currency;
-      const amount=document.createElement("strong");
-      amount.textContent=new Intl.NumberFormat(undefined,{style:"currency",currency,maximumFractionDigits:2}).format(total.amount);
-      const count=document.createElement("small");count.textContent=total.count.toLocaleString()+" · "+t("verified_sales_count");
-      card.append(label,amount,count);summary.append(card);
-    }
-    const primaryCurrency=existingShop.currency||"TZS";
-    const daily=rows.filter(row=>String(row.currency)===primaryCurrency);
-    chartCurrency.textContent=primaryCurrency;
-    if(!daily.length){
-      const empty=document.createElement("p");empty.className="recent-orders-empty";
-      empty.textContent=t("no_verified_payments");chart.append(empty);
-    }else{
-      const max=Math.max(...daily.map(row=>Number(row.verified_amount||0)),1);
-      for(const row of daily){
-        const item=document.createElement("div");item.className="verified-bar-item";
-        const bar=document.createElement("div");bar.className="verified-bar";
-        const value=Number(row.verified_amount||0);
-        bar.style.height=Math.max(5,Math.round(value/max*100))+"%";
-        bar.title=new Date(row.payment_day+"T12:00:00").toLocaleDateString()+" · "+new Intl.NumberFormat(undefined,{style:"currency",currency:primaryCurrency,maximumFractionDigits:0}).format(value);
-        const day=document.createElement("small");day.textContent=new Date(row.payment_day+"T12:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short"});
-        item.append(bar,day);chart.append(item);
-      }
-    }
-    note.textContent=t("verified_sales_security_note");
-  }catch(error){
-    console.error("Verified sales loading failed:",error);
-    summary.replaceChildren();chart.replaceChildren();
-    const failed=document.createElement("p");failed.className="recent-orders-empty";
-    failed.textContent=t("verified_sales_error");summary.append(failed);
-  }
-}
-
 async function loadOverview(){
   if(!existingShop) return;
   const notice = document.getElementById("overviewMessage");
@@ -734,7 +657,6 @@ async function loadOverview(){
     }
     if (hasError) notice.textContent = t("overview_error");
     await loadRecentOrders();
-    await loadVerifiedSalesTrend();
   } catch (error) {
     console.error("Overview loading failed:",error);
     notice.textContent = t("overview_error");
