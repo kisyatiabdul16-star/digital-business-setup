@@ -80,6 +80,15 @@ for (const item of [
   "ON private.order_fulfillment_item_events (order_item_id)",
 ]) has(fulfillmentIndexesMigration, item, "Fulfillment foreign-key index migration missing: " + item);
 
+
+const whatsappApplyStart = idempotencyMigration.indexOf("CREATE OR REPLACE FUNCTION public.whatsapp_manager_apply_partial_dispatch");
+const whatsappApply = idempotencyMigration.slice(whatsappApplyStart);
+assert.ok(
+  whatsappApply.indexOf("assert_fulfillment_request_payload") <
+    whatsappApply.indexOf("Only confirmed orders can be dispatched in parts"),
+  "WhatsApp retries with an identical payload must be recognized before checking the current order status."
+);
+
 has(webhook, "whatsapp_manager_prepare_partial_dispatch", "WhatsApp command must prepare partial dispatch.");
 has(webhook, "whatsapp_manager_confirm_partial_dispatch", "WhatsApp command must confirm partial dispatch.");
 has(webhook, "TUMA ODA", "WhatsApp command must support partial order dispatch.");
