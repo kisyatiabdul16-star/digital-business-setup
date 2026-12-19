@@ -3263,9 +3263,10 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     if (result.error) throw new Error("whatsapp_orders_failed");
     const orders = Array.isArray(result.data) ? result.data : [];
     if (orders.length === 0) return "Bado hakuna oda zilizopokelewa.";
+    const canViewOrderAmounts = ["owner", "manager"].includes(String(operator.operator_role || "").toLowerCase());
     return "ODA ZA KARIBUNI\n" + orders.map((order: any) =>
       order.reference + " · " + statusText(order.status) +
-      " · " + money(order.total, order.currency)
+      (canViewOrderAmounts ? " · " + money(order.total, order.currency) : "")
     ).join("\n");
   }
 
