@@ -1,4 +1,4 @@
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, writeFile, unlink } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import pg from "pg";
 
@@ -30,7 +30,16 @@ try {
     .sort();
   const migrationSet = new Set(migrationFiles);
 
-  if (mode === "prepare") {
+  if (mode === "cleanup") {
+    let names = [];
+    try {
+      names = (await readFile("/tmp/pr-placeholder-migrations.txt", "utf8")).split(/\\r?\\n/).filter(Boolean);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+    for (const filename of names) await unlink(join(migrationDir, filename));
+    console.log(`Removed ${names.length} temporary historical migration placeholder(s).`);
+  } else if (mode === "prepare") {
     const result = await client.query(
       "select version, name, statements from supabase_migrations.schema_migrations order by version"
     );
@@ -135,6 +144,22 @@ try {
 
     const pendingFiles = [...pending].sort();
     await writeFile("/tmp/pr-pending-migrations.txt", pendingFiles.join("\n"), "utf8");
+
+    // Supabase CLI requires every applied history version to have a local filename.
+    // Production history can contain versions whose original SQL files are no longer in Git.
+    // Create empty, temporary filename markers for those already-applied versions only.
+    const localVersions = new Set(migrationFiles.map((filename) => parseMigration(filename).version));
+    const placeholders = [];
+    for (const row of rows) {
+      if (localVersions.has(row.version)) continue;
+      const safeName = /^[A-Za-z0-9_]+$/.test(row.name ?? "") ? row.name : "historical_baseline";
+      const filename = `${row.version}_${safeName}.sql`;
+      if (migrationSet.has(filename)) continue;
+      await writeFile(join(migrationDir, filename), "-- Already applied in the production snapshot; temporary CI marker only.\\n", { flag: "wx" });
+      placeholders.push(filename);
+    }
+    await writeFile("/tmp/pr-placeholder-migrations.txt", placeholders.join("\n"), "utf8");
+    console.log(`Created ${placeholders.length} temporary markers for historical versions missing from Git.`);
     console.log(
       `Prepared schema snapshot history: ${migrationFiles.length - pendingFiles.length} historical/aliased files marked applied; ${pendingFiles.length} new PR migration(s) will execute.`
     );
