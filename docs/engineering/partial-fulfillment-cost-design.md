@@ -125,3 +125,7 @@ The read-only SQL audit now contains five independent checks:
 5. Write-off journal currency, posted status, balance, and source amount.
 
 All five SELECT statements were executed against the connected production schema and returned zero rows. This is a successful syntax/execution check only. The cost-source and movement datasets inspected earlier are empty, so the result is not evidence that real populated transactions pass the reconciliation. The audit is intended to become meaningful as soon as representative inventory movements and cost layers exist.
+
+### Current production dataset snapshot
+
+A fresh read-only count query on 2026-12-19 returned zero rows in each of: `private.inventory_movements`, `private.inventory_cost_source_layers`, `private.inventory_cost_source_layer_positions`, `private.inventory_cost_source_valuation_events`, `private.inventory_cost_source_sale_allocations`, and finance journal entries with source type `sale_cogs` or `inventory_writeoff`. This reinforces that production transaction-path testing is not currently possible from existing records; do not interpret the empty reconciliation outputs as proof of correctness.
