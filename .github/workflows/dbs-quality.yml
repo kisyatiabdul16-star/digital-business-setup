@@ -23,6 +23,8 @@ jobs:
           node-version: 22
       - name: Check inline JavaScript and HTML IDs
         run: python scripts/check_inline_js.py
+      - name: Check schema-baseline helper syntax
+        run: node --check scripts/prepare_pr_migrations.mjs
       - name: Check WhatsApp merchant menu contract
         run: node scripts/check_whatsapp_manager_menu.mjs
       - name: Check partial order fulfillment and WHSP store experience
@@ -139,7 +141,7 @@ jobs:
         uses: supabase/setup-cli@v3
         with:
           version: v2.stable
-      - name: Require read-only production database connection
+      - name: Require production DB URI for read-only schema/history dumps
         run: |
           if [ -z "${SUPABASE_DB_URL:-}" ]; then
             echo "::error::Add the SUPABASE_DB_URL GitHub Actions secret (direct Postgres URI). Do not paste the password into repository files or chat."
