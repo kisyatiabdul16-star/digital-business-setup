@@ -8,7 +8,7 @@ DECLARE v_context record;
 BEGIN
  IF p_sender_hash IS NULL OR p_sender_hash !~ '^[0-9a-f]{64}$' THEN RAISE EXCEPTION 'Invalid WhatsApp sender context'; END IF;
  SELECT * INTO v_context FROM public.whatsapp_manager_context(p_sender_hash) c LIMIT 1;
- IF v_context.shop_id IS NULL OR v_context.operator_role NOT IN ('owner','manager') THEN RAISE EXCEPTION 'Active owner or manager required'; END IF;
+ IF v_context.shop_id IS NULL OR COALESCE(v_context.operator_role,'') NOT IN ('owner','manager') THEN RAISE EXCEPTION 'Active owner or manager required'; END IF;
  RETURN public.whatsapp_open_supplier_claim(v_context.shop_id,p_order_reference,p_product_name,p_quantity,p_claim_reason,p_request_id,v_context.user_id);
 END;
 $function$;
@@ -21,7 +21,7 @@ DECLARE v_context record;
 BEGIN
  IF p_sender_hash IS NULL OR p_sender_hash !~ '^[0-9a-f]{64}$' THEN RAISE EXCEPTION 'Invalid WhatsApp sender context'; END IF;
  SELECT * INTO v_context FROM public.whatsapp_manager_context(p_sender_hash) c LIMIT 1;
- IF v_context.shop_id IS NULL OR v_context.operator_role NOT IN ('owner','manager') THEN RAISE EXCEPTION 'Active owner or manager required'; END IF;
+ IF v_context.shop_id IS NULL OR COALESCE(v_context.operator_role,'') NOT IN ('owner','manager') THEN RAISE EXCEPTION 'Active owner or manager required'; END IF;
  RETURN public.whatsapp_respond_supplier_claim(v_context.shop_id,p_claim_reference,p_supplier_accepted,p_resolution_method,p_note,p_request_id,v_context.user_id);
 END;
 $function$;
@@ -34,7 +34,7 @@ DECLARE v_context record;
 BEGIN
  IF p_sender_hash IS NULL OR p_sender_hash !~ '^[0-9a-f]{64}$' THEN RAISE EXCEPTION 'Invalid WhatsApp sender context'; END IF;
  SELECT * INTO v_context FROM public.whatsapp_manager_context(p_sender_hash) c LIMIT 1;
- IF v_context.shop_id IS NULL OR v_context.operator_role NOT IN ('owner','manager') THEN RAISE EXCEPTION 'Active owner or manager required'; END IF;
+ IF v_context.shop_id IS NULL OR COALESCE(v_context.operator_role,'') NOT IN ('owner','manager') THEN RAISE EXCEPTION 'Active owner or manager required'; END IF;
  RETURN public.whatsapp_settle_supplier_claim(v_context.shop_id,p_claim_reference,p_settlement_note,p_request_id,v_context.user_id);
 END;
 $function$;
@@ -47,7 +47,7 @@ DECLARE v_context record;
 BEGIN
  IF p_sender_hash IS NULL OR p_sender_hash !~ '^[0-9a-f]{64}$' THEN RAISE EXCEPTION 'Invalid WhatsApp sender context'; END IF;
  SELECT * INTO v_context FROM public.whatsapp_manager_context(p_sender_hash) c LIMIT 1;
- IF v_context.shop_id IS NULL OR v_context.operator_role NOT IN ('owner','manager') THEN RAISE EXCEPTION 'Active owner or manager required'; END IF;
+ IF v_context.shop_id IS NULL OR COALESCE(v_context.operator_role,'') NOT IN ('owner','manager') THEN RAISE EXCEPTION 'Active owner or manager required'; END IF;
  RETURN public.whatsapp_supplier_claim_snapshot(v_context.shop_id);
 END;
 $function$;
@@ -60,7 +60,7 @@ DECLARE v_context record;
 BEGIN
  IF p_sender_hash IS NULL OR p_sender_hash !~ '^[0-9a-f]{64}$' THEN RAISE EXCEPTION 'Invalid WhatsApp sender context'; END IF;
  SELECT * INTO v_context FROM public.whatsapp_manager_context(p_sender_hash) c LIMIT 1;
- IF v_context.shop_id IS NULL OR v_context.operator_role NOT IN ('owner','manager') THEN RAISE EXCEPTION 'Active owner or manager required'; END IF;
+ IF v_context.shop_id IS NULL OR COALESCE(v_context.operator_role,'') NOT IN ('owner','manager') THEN RAISE EXCEPTION 'Active owner or manager required'; END IF;
  RETURN public.whatsapp_return_supplier_claim_goods(v_context.shop_id,p_claim_reference,p_quantity,p_note,p_request_id,v_context.user_id);
 END;
 $function$;
@@ -73,7 +73,7 @@ DECLARE v_context record;
 BEGIN
  IF p_sender_hash IS NULL OR p_sender_hash !~ '^[0-9a-f]{64}$' THEN RAISE EXCEPTION 'Invalid WhatsApp sender context'; END IF;
  SELECT * INTO v_context FROM public.whatsapp_manager_context(p_sender_hash) c LIMIT 1;
- IF v_context.shop_id IS NULL OR v_context.operator_role NOT IN ('owner','manager') THEN RAISE EXCEPTION 'Active owner or manager required'; END IF;
+ IF v_context.shop_id IS NULL OR COALESCE(v_context.operator_role,'') NOT IN ('owner','manager') THEN RAISE EXCEPTION 'Active owner or manager required'; END IF;
  RETURN public.whatsapp_receive_supplier_claim_replacement(v_context.shop_id,p_claim_reference,p_location_name,p_quantity,p_quantity_damaged,p_note,p_request_id,v_context.user_id);
 END;
 $function$;
