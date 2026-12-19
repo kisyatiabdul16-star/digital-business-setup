@@ -62,6 +62,8 @@ for (const item of [
 
 for (const item of [
   "assert_fulfillment_request_payload",
+  "pg_advisory_xact_lock",
+  "hashtextextended",
   "request_id_payload_mismatch",
   "quantity_dispatched",
   "quantity_damaged",
