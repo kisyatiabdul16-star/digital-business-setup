@@ -127,7 +127,7 @@ jobs:
       - name: Verify CLI version
         run: supabase --version
       - name: Start isolated local Postgres
-        run: supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+        run: supabase start -x auth,realtime,storage,rest,studio,functions,mail,analytics,pooler
       - name: Apply every repository migration to a clean local database
         run: supabase db reset --local --no-seed
       - name: Verify migration history is complete
