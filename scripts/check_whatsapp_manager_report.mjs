@@ -80,7 +80,7 @@ const claimsVariant = await readFile(new URL("../supabase/migrations/20261216150
 assert.ok(branchCore.includes("v_role='staff' AND NOT EXISTS(SELECT 1 FROM private.whatsapp_operator_location_access"));
 assert.ok(branchCore.includes("Only the request creator can edit this draft"));
 assert.ok(branchCore.includes("Only the request creator can submit this draft"));
-assert.ok(branchCore.includes("a.sender_hash=p_sender_hash AND a.location_id=v_req.location_id"));
+assert.ok(branchCore.includes("sender_hash=p_sender_hash AND location_id=v_req.location_id"));
 assert.ok(branchWorkflow.includes("v_req.status<>'submitted'"));
 assert.ok(branchWorkflow.includes("Requester cannot approve own branch request"));
 assert.ok(branchWorkflow.includes("v_req.requester_role='manager' AND v_role<>'owner'"));
