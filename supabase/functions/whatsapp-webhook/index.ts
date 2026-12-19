@@ -385,7 +385,7 @@ async function sendShopManagerMoreMenu(
     ? [
         { id: "KM_CATEGORIES", title: "Categories", description: "Organize products into categories." },
         { id: "KM_REORDER", title: "Smart reorder", description: "Review low stock and suggested purchases." },
-        { id: "KM_DEBTS", title: "Customer credit", description: "Review customer credit balances." },
+        { id: "KM_COSTS", title: "Stock valuation", description: "Review inventory value and cost layers." },
         { id: "KM_REPORTS", title: "Reports", description: "Sales, orders and operating reports." },
         { id: "KM_INTELLIGENCE", title: "Business intelligence", description: "Review business performance insights." },
         { id: "KM_SUPPLIERS", title: "Suppliers", description: "Supplier directory and performance." },
@@ -397,7 +397,7 @@ async function sendShopManagerMoreMenu(
     : [
         { id: "KM_CATEGORIES", title: "Makundi", description: "Panga bidhaa kwenye makundi." },
         { id: "KM_REORDER", title: "Agiza tena", description: "Angalia stock ndogo na mapendekezo ya manunuzi." },
-        { id: "KM_DEBTS", title: "Madeni ya wateja", description: "Angalia salio la mkopo wa wateja." },
+        { id: "KM_COSTS", title: "Thamani ya stock", description: "Angalia thamani ya stock na gharama zake." },
         { id: "KM_REPORTS", title: "Ripoti", description: "Ripoti za mauzo, oda na shughuli." },
         { id: "KM_INTELLIGENCE", title: "Akili ya biashara", description: "Tathmini mwenendo na utendaji wa biashara." },
         { id: "KM_SUPPLIERS", title: "Suppliers", description: "Orodha na utendaji wa wasambazaji." },
@@ -511,7 +511,6 @@ async function sendShopCustomerMenu(
               rows: [
                 { id: "KHAN_CATALOG", title: en ? "Shop products" : "Nunua bidhaa", description: en ? "Browse products, photos and prices." : "Tazama bidhaa, picha na bei za duka." },
                 { id: "KHAN_TRACK_ORDERS", title: en ? "Track orders" : "Fuatilia oda", description: en ? "Check order and delivery status." : "Angalia hali ya oda na delivery zako." },
-                { id: "KHAN_MY_CREDIT", title: en ? "My account / credit" : "Akaunti / deni", description: en ? "View your balance and account history." : "Angalia salio na historia ya akaunti yako." },
                 { id: "POINTI", title: en ? "My points" : "Pointi zangu", description: en ? "View points earned at this shop." : "Angalia pointi ulizokusanya kwenye duka." },
                 { id: "TAARIFA ZANGU", title: en ? "Order updates" : "Taarifa za oda", description: en ? "Manage order update notifications." : "Angalia kama taarifa za oda zimewashwa." },
                 { id: "KHAN_SHOP_HELP", title: en ? "Shop help" : "Msaada wa duka", description: en ? "Get service instructions and support." : "Pata maelekezo na msaada wa huduma." },
@@ -827,7 +826,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
       KM_PURCHASES: "MANUNUZI",
       KM_CATEGORIES: "MAKUNDI",
       KM_REORDER: "REORDER",
-      KM_DEBTS: "DENI",
+      KM_COSTS: "GHARAMA",
       KM_REPORTS: "RIPOTI",
       KM_INTELLIGENCE: "INTEL",
       KM_SUPPLIERS: "SUPPLIERS",
@@ -920,8 +919,6 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
         "DELIVERY REPORT": "DELIVERY RIPOTI",
         CATEGORIES: "MAKUNDI",
         "SMART REORDER": "REORDER",
-        "CUSTOMER CREDIT": "DENI",
-        DEBTS: "DENI",
         REPORTS: "RIPOTI",
         INTELLIGENCE: "INTEL",
         "BUSINESS INTELLIGENCE": "INTEL",
@@ -1188,7 +1185,6 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
     }
     await sendShopButtons(phoneNumberId, connection.token, String(message.from), (customerLanguage === "en" ? "What would you like to do next?" : "Ungependa kuendelea na nini?"), [
       { id: "KHAN_TRACK_ORDERS", title: customerLanguage === "en" ? "Track orders" : "Fuatilia oda" },
-      { id: "KHAN_MY_CREDIT", title: customerLanguage === "en" ? "My account" : "Deni langu" },
       { id: "KHAN_CATALOG", title: customerLanguage === "en" ? "Shop again" : "Nunua tena" },
     ]);
     return;
@@ -1273,56 +1269,6 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
     await sendShopText(phoneNumberId, connection.token, String(message.from),
       "Lugha yako sasa ni Kiswahili. Tuma MENYU wakati wowote kuona huduma zako.");
     await sendShopCustomerMenu(phoneNumberId, connection.token, String(message.from), connection.shop_name, customerLanguage);
-    return;
-  }
-
-  if (/^(KHAN_MY_CREDIT|DENI LANGU|AKAUNTI|ACCOUNT)$/i.test(incoming)) {
-    const customerPhone = String(message.from || "").replace(/\D/g, "");
-    if (!/^[0-9]{8,15}$/.test(customerPhone) || !senderHashSecret) {
-      await sendShopText(phoneNumberId, connection.token, String(message.from),
-        "Sijaweza kuthibitisha namba yako ya WhatsApp. Tafadhali jaribu tena.");
-      return;
-    }
-    const customerPhoneHash = await hmac(senderHashSecret, "customer-credit:" + customerPhone);
-    const credit = await admin.rpc("whatsapp_customer_credit_statement", {
-      p_phone_number_id: phoneNumberId,
-      p_customer_phone_hash: customerPhoneHash,
-    });
-    if (credit.error) {
-      console.error("WhatsApp customer credit statement failed:", credit.error.message);
-      await sendShopText(phoneNumberId, connection.token, String(message.from),
-        customerLanguage === "en" ? "Sorry, we cannot retrieve your account statement right now. Please try again later." : "Samahani, hatujaweza kupata taarifa ya akaunti yako kwa sasa. Jaribu tena baadaye.");
-      return;
-    }
-    const statement = credit.data || {};
-    if (!statement.found) {
-      await sendShopText(phoneNumberId, connection.token, String(message.from),
-        (customerLanguage === "en" ? "No credit account is registered for this number at " : "Hakuna akaunti ya deni iliyosajiliwa kwa namba hii kwenye ") + connection.shop_name + ".");
-      return;
-    }
-    const entries = Array.isArray(statement.entries) ? statement.entries : [];
-    const history = entries.map((entry: any) =>
-      (entry.entry_type === "charge" ? (customerLanguage === "en" ? "Credit charge" : "Deni") : (customerLanguage === "en" ? "Historical adjustment" : "Marekebisho ya kihistoria")) +
-      ": " + money(entry.amount, statement.currency)
-    );
-    const balance = Number(statement.outstanding || 0);
-    const response = [
-      (customerLanguage === "en" ? "ACCOUNT STATEMENT · " : "TAARIFA YA AKAUNTI · ") + connection.shop_name,
-      (customerLanguage === "en" ? "Customer: " : "Mteja: ") + String(statement.customer_name || (customerLanguage === "en" ? "Customer" : "Mteja")),
-      (customerLanguage === "en" ? "Outstanding balance: " : "Salio la deni: ") + money(balance, statement.currency),
-      "",
-      customerLanguage === "en" ? "Recent history:" : "Historia ya karibuni:",
-      ...(history.length ? history : [customerLanguage === "en" ? "No transactions yet." : "Hakuna miamala bado."]),
-      "",
-      customerLanguage === "en" ? "For payments or account corrections, contact the shop. Never share your PIN or OTP here." : "Kwa malipo au marekebisho ya kumbukumbu, wasiliana na duka. Usitume PIN au OTP hapa.",
-    ].join("\n");
-    await sendShopText(phoneNumberId, connection.token, String(message.from), response);
-    await sendShopButtons(phoneNumberId, connection.token, String(message.from),
-      customerLanguage === "en" ? "What would you like to do next?" : "Ungependa kufanya nini sasa?", [
-      { id: "KHAN_TRACK_ORDERS", title: customerLanguage === "en" ? "Track orders" : "Fuatilia oda" },
-      { id: "KHAN_CATALOG", title: customerLanguage === "en" ? "Shop again" : "Nunua tena" },
-      { id: "KHAN_SHOP_HELP", title: customerLanguage === "en" ? "Help" : "Msaada" },
-    ]);
     return;
   }
 
@@ -2954,8 +2900,6 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       "UTIMIZAJI ODA rejea — angalia kiasi kilichotumwa, kilichoharibika, kilichopotea na kilichobaki",
       "TUMA ODA rejea | namba ya bidhaa | kiasi — tuma bidhaa kwa awamu baada ya kuthibitisha",
       "GHAIRI ODA rejea — ghairi oda",
-      "DENI — angalia madeni ya wateja",
-      "DENI ONGEZA jina | simu | rejea | kiasi — sajili deni la oda",
       "DUKA — angalia taarifa na kiungo cha duka",
       "BADILI DUKA JINA|MAELEZO|ANWANI|SIMU|SARAFU | thamani — sasisha taarifa za duka kwa uthibitisho",
       "THIBITISHA msimbo — thibitisha mabadiliko",
@@ -3333,50 +3277,6 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       order.reference + " · " + statusText(order.status) +
       " · " + money(order.total, order.currency)
     ).join("\n");
-  }
-
-  if (/^DENI$/i.test(message)) {
-    const result = await admin.rpc("whatsapp_customer_credit_summary", { p_sender_hash: senderHash });
-    if (result.error) throw new Error("whatsapp_customer_credit_summary_failed");
-    const rows = Array.isArray(result.data) ? result.data : [];
-    if (rows.length === 0) return "Hakuna deni lililobaki kwa sasa.";
-    return "MADENI YA WATEJA\n" + rows.map((item: any, index: number) =>
-      String(index + 1) + ". " + item.customer_name + " — " + money(item.outstanding, item.currency)
-    ).join("\n");
-  }
-
-  const creditAddMatch = message.match(/^DENI\s+ONGEZA\s+(.{2,100}?)\s*\|\s*([+0-9() .-]{8,20})\s*\|\s*([A-Za-z0-9_-]{3,80})\s*\|\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)$/i);
-  if (creditAddMatch) {
-    if (!senderHashSecret) throw new Error("whatsapp_sender_hash_secret_missing");
-    const customerName = creditAddMatch[1].trim();
-    const customerPhone = creditAddMatch[2].trim();
-    const normalizedPhone = customerPhone.replace(/\D/g, "");
-    const amount = Number(creditAddMatch[4].replace(/,/g, ""));
-    if (!Number.isSafeInteger(amount) || amount <= 0 || normalizedPhone.length < 8 || normalizedPhone.length > 15) {
-      return "Taarifa za deni si sahihi. Mfano: DENI ONGEZA Asha | 255712345678 | KD-12345 | 20000";
-    }
-    const phoneHash = await hmac(senderHashSecret, "customer-credit:" + normalizedPhone);
-    const result = await admin.rpc("whatsapp_customer_credit_add", {
-      p_sender_hash: senderHash, p_customer_phone_hash: phoneHash, p_customer_phone: customerPhone,
-      p_customer_name: customerName, p_order_reference: creditAddMatch[3], p_amount: amount,
-      p_request_id: await whatsappMessageRequestId(senderHash,idempotencyKey,"customer-credit-add"), p_note: "Mkopo wa oda " + creditAddMatch[3],
-    });
-    if (result.error) {
-      const detail = result.error.message || "";
-      if (detail.includes("Customer phone does not match")) return "Namba ya simu haifanani na namba iliyotumika kuweka oda hiyo.";
-      if (detail.includes("Paid order")) return "Oda hii tayari imelipwa; haiwezi kugeuzwa kuwa deni.";
-      if (detail.includes("Cancelled order")) return "Oda iliyoghairiwa haiwezi kuingizwa kwenye deni.";
-      if (detail.includes("Order not found")) return "Sijapata rejea hiyo ya oda kwenye duka lako.";
-      if (detail.includes("Credit exceeds")) return "Deni haliwezi kuzidi jumla ya oda.";
-      if (detail.includes("Order is not confirmed or completed")) return "Oda lazima iwe imethibitishwa au imekamilika kabla ya kusajili deni.";
-      if (detail.includes("Order payment is not unpaid")) return "Oda hii ina hali nyingine ya malipo; hakikisha haijaanzishwa au kuthibitishwa malipo kabla ya kuisajili kama deni.";
-      if (detail.includes("Permission denied")) return "Mmiliki au meneja pekee ndiye anayeweza kusajili deni.";
-      throw new Error("whatsapp_customer_credit_add_failed");
-    }
-    if (result.data?.duplicate) return "Deni la oda hii tayari limesajiliwa.";
-    return "DENI LIMEHIFADHIWA\nMteja: " + result.data.customer_name +
-      "\nRejea: " + result.data.order_reference +
-      "\nDeni lote: " + money(result.data.balance, result.data.currency);
   }
 
   if (/^(MAENEO STOCK|STOCK LOCATIONS|LOCATIONS)$/i.test(message)) {
@@ -4123,7 +4023,6 @@ Deno.serve(async (req: Request) => {
           KM_SUMMARY:"MUHTASARI",
           KM_ORDERS:"ODA",
           KM_STOCK:"STOCK",
-          KM_CREDIT:"DENI",
           KM_PURCHASES:"MANUNUZI",
           KM_MORE:"MENYU"
         };
