@@ -117,7 +117,7 @@ try {
         ) {
           const approved = reviewedHistoricalAliases.get(filename);
           const localBlobSha = createHash("sha1")
-            .update(`blob ${Buffer.byteLength(sql)}\\0${sql}`)
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
             .digest("hex");
           const productionSqlMd5 = createHash("md5")
             .update(appliedSql)
