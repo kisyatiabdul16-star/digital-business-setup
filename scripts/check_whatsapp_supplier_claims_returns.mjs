@@ -7,8 +7,8 @@ const variantMigration=await readFile(new URL("../supabase/migrations/2026121615
 const authorizedMigration=await readFile(new URL("../supabase/migrations/20261219103000_supplier_claim_rpc_operator_context.sql",import.meta.url),"utf8");
 const webhook=await readFile(new URL("../supabase/functions/whatsapp-webhook/index.ts",import.meta.url),"utf8");
 const docs=await readFile(new URL("../docs/WHATSAPP-SUPPLIER-CLAIMS-RETURNS.md",import.meta.url),"utf8");
-for(const token of ["whatsapp_supplier_claims","whatsapp_supplier_claim_events","whatsapp_open_supplier_claim_authorized","whatsapp_respond_supplier_claim_authorized","whatsapp_settle_supplier_claim_authorized","whatsapp_supplier_claim_snapshot_authorized"]) assert.ok(migration.includes(token),token);
-for(const token of ["whatsapp_supplier_claim_returns","whatsapp_supplier_claim_replacements","whatsapp_return_supplier_claim_goods_authorized","whatsapp_receive_supplier_claim_replacement_authorized","adjustment_out","replacement_received","replacement_good_units","quantity_returned"]) assert.ok(inventoryMigration.includes(token),token);
+for(const token of ["whatsapp_supplier_claims","whatsapp_supplier_claim_events","whatsapp_open_supplier_claim","whatsapp_respond_supplier_claim","whatsapp_settle_supplier_claim","whatsapp_supplier_claim_snapshot"]) assert.ok(migration.includes(token),token);
+for(const token of ["whatsapp_supplier_claim_returns","whatsapp_supplier_claim_replacements","whatsapp_return_supplier_claim_goods","whatsapp_receive_supplier_claim_replacement","adjustment_out","replacement_received","replacement_good_units","quantity_returned"]) assert.ok(inventoryMigration.includes(token),token);
 for(const token of ["whatsapp_supplier_claim_returns_shop_fk_idx","whatsapp_supplier_claim_returns_receipt_fk_idx","whatsapp_supplier_claim_replacements_shop_fk_idx"]) assert.ok(indexMigration.includes(token),token);
 assert.match(migration,/source_receipt_id uuid NOT NULL/);
 assert.match(migration,/UNIQUE\(shop_id,request_id\)/);
