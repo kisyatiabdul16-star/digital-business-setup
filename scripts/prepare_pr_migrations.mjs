@@ -43,6 +43,12 @@ const reviewedHistoricalAliases = new Map([
     localGitBlobSha: "d6334588a873332a155c2f3cb6417aafb4f554fc",
     productionSqlMd5: "de9542362800c8f3c1750f8be9f6efc1",
     reason: "The same-version production history row contains the deployed predecessor SQL for this inventory reservation hotfix; both the exact local Git blob and exact deployed SQL checksum are pinned so this historical migration is represented without replay."
+  }],
+  ["20261213160920_inventory_adjust_enable_tracking_fix.sql", {
+    productionVersion: "20261213160920",
+    localGitBlobSha: "2ce65d7187c84b31d29459bc1d27cc71bd9404f0",
+    productionSqlMd5: "925d69559dbce306799c7e01b9e07d89",
+    reason: "The same-version production history row contains the deployed SQL form of this inventory adjustment fix, with equivalent function behavior but different formatting and local variable names. Both exact SQL identities are pinned so the already-deployed historical migration is represented without replay."
   }]
 ]);
 
