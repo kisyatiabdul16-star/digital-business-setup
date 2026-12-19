@@ -4,6 +4,7 @@ const migration=await readFile(new URL("../supabase/migrations/20261214100000_wh
 const indexMigration=await readFile(new URL("../supabase/migrations/20261214101500_whatsapp_supplier_claim_return_replacement_indexes.sql",import.meta.url),"utf8");
 const inventoryMigration=await readFile(new URL("../supabase/migrations/20261214101000_whatsapp_supplier_claim_replacement_and_returns.sql",import.meta.url),"utf8");
 const variantMigration=await readFile(new URL("../supabase/migrations/20261216150000_variant_aware_supplier_claims.sql",import.meta.url),"utf8");
+const authorizedMigration=await readFile(new URL("../supabase/migrations/20261219103000_supplier_claim_rpc_operator_context.sql",import.meta.url),"utf8");
 const webhook=await readFile(new URL("../supabase/functions/whatsapp-webhook/index.ts",import.meta.url),"utf8");
 const docs=await readFile(new URL("../docs/WHATSAPP-SUPPLIER-CLAIMS-RETURNS.md",import.meta.url),"utf8");
 for(const token of ["whatsapp_supplier_claims","whatsapp_supplier_claim_events","whatsapp_open_supplier_claim","whatsapp_respond_supplier_claim","whatsapp_settle_supplier_claim","whatsapp_supplier_claim_snapshot"]) assert.ok(migration.includes(token),token);
@@ -52,4 +53,29 @@ assert.match(variantMigration,/public\.whatsapp_manager_context\(p_sender_hash\)
 assert.match(variantMigration,/v_role not in \('owner','manager'\)/);
 assert.match(variantMigration,/REVOKE ALL ON FUNCTION public\.whatsapp_open_variant_supplier_claim.*FROM PUBLIC,anon,authenticated/i);
 assert.match(variantMigration,/GRANT EXECUTE ON FUNCTION public\.whatsapp_open_variant_supplier_claim.*TO service_role/i);
+// Legacy service-role RPCs are no longer directly callable. The webhook can
+// invoke only wrappers that derive shop and actor identity from sender context.
+const protectedFunctions = [
+  "whatsapp_open_supplier_claim",
+  "whatsapp_respond_supplier_claim",
+  "whatsapp_settle_supplier_claim",
+  "whatsapp_supplier_claim_snapshot",
+  "whatsapp_return_supplier_claim_goods",
+  "whatsapp_receive_supplier_claim_replacement",
+];
+for (const fn of protectedFunctions) {
+  assert.ok(authorizedMigration.includes(`REVOKE ALL ON FUNCTION public.${fn}(`), `legacy revoke missing: ${fn}`);
+  assert.ok(authorizedMigration.includes(`public.${fn}_authorized(`), `authorized wrapper missing: ${fn}`);
+}
+assert.equal((authorizedMigration.match(/public\\.whatsapp_manager_context\\(p_sender_hash\\)/g)||[]).length,6,
+  "all six wrappers must validate the active sender context");
+assert.equal((authorizedMigration.match(/v_context\\.operator_role NOT IN \\('owner','manager'\\)/g)||[]).length,6,
+  "all six wrappers must enforce owner/manager roles");
+for (const fn of protectedFunctions) {
+  assert.ok(webhook.includes(`admin.rpc("${fn}_authorized"`), `webhook wrapper call missing: ${fn}`);
+  assert.ok(!webhook.includes(`admin.rpc("${fn}"`), `webhook must not call legacy RPC: ${fn}`);
+}
+assert.match(authorizedMigration,/SET search_path TO ''/);
+assert.match(authorizedMigration,/GRANT EXECUTE ON FUNCTION public\\.whatsapp_open_supplier_claim_authorized.*TO service_role/s);
+assert.match(authorizedMigration,/GRANT EXECUTE ON FUNCTION public\\.whatsapp_receive_supplier_claim_replacement_authorized.*TO service_role/s);
 console.log("KhanWHSP supplier claims and returns checks passed.");
