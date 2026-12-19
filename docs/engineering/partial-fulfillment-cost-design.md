@@ -87,3 +87,23 @@ This policy needs owner/accountant approval before implementation.
 ## Scope boundary
 
 This is internal inventory cost accounting only. Customer-to-merchant sale payments remain completely outside Khan Digital: no collection, custody, transfer, settlement, verification, payment gateway, refund handling, or customer-payment ledger.
+
+## Additional live-schema verification (2026-12-19)
+
+Read-only catalog inspection confirms the following implementation details:
+
+- The sale_commit cost-allocation trigger is a deferred constraint trigger on private.inventory_movements. It returns unless the order is already completed, the item has no existing unit_cost_snapshot, and aggregate sale_commit quantity equals the full order_items.quantity.
+- The later private.post_order_item_cogs_journal() trigger runs after the order-item cost snapshot changes. It independently requires a completed order, allocation quantity equal to ordered quantity, committed movement quantity equal to ordered quantity, every movement fully allocated, and the allocated amount to equal the snapshot. It then posts one journal per order item using source_type='sale_cogs'.
+- Consequently, dispatch-level allocation is not a small condition change: the journal posting model is currently order-item aggregate and completion-gated. A safe redesign must choose a movement-level journal source key or explicitly preserve one order-item journal while supporting partial quantities and later additions without duplicate posting.
+- The write-off valuation trigger on inventory_movements is an immediate AFTER INSERT trigger. It currently returns without an event if eligible positions have zero or multiple currencies, any provisional/unvalued position, or insufficient good units. The deferred journal trigger only sees valuation events; with no event it returns without a journal. This is the concrete silent-gap path.
+- The write-off journal is unique per (shop_id, source_type, source_id) for source_type='inventory_writeoff'; sale COGS has a corresponding unique partial index. Valuation events are unique per (cost_source_layer_id, source_table, source_id, event_type). Allocation rows are unique per (inventory_movement_id, cost_source_layer_id), not by movement alone.
+- The live seller_record_order_fulfillment_dispatch and WhatsApp partial-dispatch implementation both reject nonzero damaged/lost quantities; the separate exception/write-off workflow must not be assumed to exist merely because event columns are present.
+- The last read-only data audit found no populated inventory balances, cost layers, valuation events, sale allocations, or COGS/write-off journals. Thus the findings above are catalog/function-path verified, not end-to-end transaction verified.
+
+### Design consequences
+
+1. Do not simply remove the completion/full-order gates and reuse the current item-level snapshot/journal trigger. That can create partial snapshots or prevent later partial movements from being posted correctly.
+2. Decide whether COGS journals are per dispatch movement or per order item. If per movement, use a unique source key tied to inventory_movement_id and a balanced journal for each fully allocated movement. If per order item, define a durable accumulation/finalization protocol that handles multiple partial dispatches and prevents duplicate or prematurely final journals.
+3. For write-offs, valuation must be all-or-nothing for the movement: either all movement units are valued and the journal is posted, or the stock movement must roll back. A durable exception workflow is an alternative only if the stock operation is explicitly blocked from period close and cannot appear as successfully reconciled.
+4. The unique valuation-event key spans each source layer, so retries must verify the total quantity/cost already recorded for the movement before treating ON CONFLICT DO NOTHING as success.
+5. Run the read-only diagnostic SQL in inventory-cost-reconciliation-audit.sql before and after any implementation; it reports movement-to-allocation/valuation and journal gaps without changing data.
