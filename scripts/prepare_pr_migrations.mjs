@@ -74,6 +74,12 @@ const reviewedHistoricalAliases = new Map([
     productionSqlMd5: "7f5f05f7a6ab46cf4041c64e5fa403ce",
     reason: "The exact local migration and deployed historical SQL identities are pinned. The live SECURITY DEFINER function retains the owner/manager-only operator check and an empty search_path; a later deployed migration (20261219133737) explicitly revoked service_role execution from this summary RPC, so the current production schema reflects the later restriction and the older grant must not be replayed."
   }],
+  ["20261213163836_whatsapp_delivery_fulfillment_engine.sql", {
+    productionVersion: "20261213163836",
+    localGitBlobSha: "b247c2daee348e356eb3b9e90031e281c1123b4f",
+    productionSqlMd5: "d66823f9a97a91c2ac62004f7026925e",
+    reason: "The exact local Git blob and deployed SQL checksum are pinned. The production migration has the same fulfillment tables, indexes, RLS restrictions, append-only event trigger, owner/manager-gated prepare/confirm RPCs, and empty search_path on both SECURITY DEFINER functions. The deployed SQL differs in formatting only; production schema objects and security settings were independently verified. Represent this already-deployed historical migration without replay."
+  }],
   ["20261213163206_whatsapp_customer_credit_self_service.sql", {
     productionVersion: "20261213163206",
     localGitBlobSha: "58a0f0095223fe24db40752936f8a08bc0de412f",
