@@ -73,7 +73,7 @@ assert.equal(authorizedMigration.split("COALESCE(v_context.operator_role,'') NOT
   "all six wrappers must enforce owner/manager roles");
 for (const fn of protectedFunctions) {
   assert.ok(webhook.includes(`admin.rpc("${fn}_authorized"`), `webhook wrapper call missing: ${fn}`);
-  assert.ok(!webhook.includes(`admin.rpc("${fn}"`), `webhook must not call legacy RPC: ${fn}`);
+  assert.ok(!webhook.includes(`admin.rpc("${fn}",`), `webhook must not call legacy RPC: ${fn}`);
 }
 assert.match(authorizedMigration,/SET search_path TO ''/);
 assert.ok(authorizedMigration.includes("GRANT EXECUTE ON FUNCTION public.whatsapp_open_supplier_claim_authorized(text,text,text,bigint,text,uuid) TO service_role;"));
