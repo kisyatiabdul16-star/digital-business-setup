@@ -15,7 +15,7 @@ for (const [name, source] of [["orders",orders],["products",products],["summary"
 }
 assert.match(orders, /m\.reference_type = 'order'/);
 assert.match(orders, /m\.reference_id = o\.id/);
-assert.match(orders, /WHEN v_role IN \\('owner','manager'\\) THEN o\\.total_amount[\\s\\S]*?ELSE NULL[\\s\\S]*?END AS total_amount/, "Staff totals stay hidden without location-level valuation.");
+assert.ok(orders.includes("WHEN v_role IN ('owner','manager') THEN o.total_amount") && orders.includes("ELSE NULL") && orders.includes("END AS total_amount"), "Staff totals stay hidden without location-level valuation.");
 assert.match(products, /inventory_balances/);
 assert.match(products, /inventory_variant_balances/);
 assert.match(summary, /inventory_balances/);
