@@ -20,7 +20,14 @@ for (const token of [
   "payment_status",
   "verified_paid_total",
   "unpaid_total",
-]) assert.ok(!webhook.includes(token), "Webhook still contains customer sale payment path: " + token);
+  "whatsapp_customer_credit_statement",
+  "whatsapp_customer_credit_add",
+  "whatsapp_customer_credit_summary",
+  "KHAN_MY_CREDIT",
+  "KM_DEBTS",
+  "DENI LANGU",
+  "DENI ONGEZA",
+]) assert.ok(!webhook.includes(token), "Webhook still contains a prohibited customer payment/debt workflow: " + token);
 
 for (const token of ["finance_request_refund","finance_approve_refund","refundForm","paymentSelect"]) {
   assert.ok(!finance.includes(token), "Finance UI still contains sale refund workflow: " + token);
