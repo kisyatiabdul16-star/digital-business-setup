@@ -1,5 +1,6 @@
 import { readdir, readFile, writeFile, unlink } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
+import { createHash } from "node:crypto";
 import pg from "pg";
 
 const { Client } = pg;
@@ -20,6 +21,18 @@ function parseMigration(filename) {
 function normalizeSql(value) {
   return String(value ?? "").replace(/\r\n/g, "\n").trim();
 }
+
+// Explicitly reviewed historical aliases are allowed only for unchanged files whose
+// Git blob and deployed migration SQL checksums match this pinned record. This is
+// local CI metadata reconciliation only; the deployed SQL is never replayed.
+const reviewedHistoricalAliases = new Map([
+  ["20261213152600_whatsapp_order_payment_lifecycle_foundation.sql", {
+    productionVersion: "20261213153156",
+    localGitBlobSha: "213544cf7df27a65062acbdb283f09436ab1a1a7",
+    productionSqlMd5: "6f7fce0b3d014c84dd9a5625c6d012c3",
+    reason: "The production schema snapshot already contains the later hardened WhatsApp payment functions; this original foundation migration is superseded and must not be replayed."
+  }]
+]);
 
 const client = new Client({ connectionString: localDbUrl });
 await client.connect();
@@ -147,12 +160,40 @@ try {
         return normalizeSql(appliedSql) === normalizeSql(sql);
       });
       if (!exactNamedMatch) {
-        const reason = namedRows.length
-          ? "its SQL differs from every production entry with the same name"
-          : "its name is absent from production migration history";
-        throw new Error(
-          `Local migration ${filename} is not represented by the production snapshot: ${reason}. Reconcile this historical migration before testing new migrations.`
+        const approved = reviewedHistoricalAliases.get(filename);
+        const remote = approved
+          ? rows.find((row) => row.version === approved.productionVersion && row.name === name)
+          : null;
+        const localBlobSha = createHash("sha1")
+          .update(`blob ${Buffer.byteLength(sql)}\\0${sql}`)
+          .digest("hex");
+        const remoteSql = remote && Array.isArray(remote.statements)
+          ? remote.statements.join("\\n")
+          : "";
+        const remoteSqlMd5 = remote
+          ? createHash("md5").update(remoteSql).digest("hex")
+          : "";
+        if (
+          !approved ||
+          !remote ||
+          localBlobSha !== approved.localGitBlobSha ||
+          remoteSqlMd5 !== approved.productionSqlMd5
+        ) {
+          const reason = namedRows.length
+            ? "its SQL differs from every production entry with the same name"
+            : "its name is absent from production migration history";
+          throw new Error(
+            `Local migration ${filename} is not represented by the production snapshot: ${reason}. Reconcile this historical migration before testing new migrations.`
+          );
+        }
+        await client.query(
+          `insert into supabase_migrations.schema_migrations (version, name, statements)
+           values ($1, $2, $3)
+           on conflict (version) do nothing`,
+          [version, name, remote.statements]
         );
+        console.log(`Reconciled reviewed historical alias: ${filename} -> production ${approved.productionVersion}. ${approved.reason}`);
+        continue;
       }
 
       await client.query(
