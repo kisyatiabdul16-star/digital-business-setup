@@ -33,7 +33,7 @@ try {
   if (mode === "cleanup") {
     let names = [];
     try {
-      names = (await readFile("/tmp/pr-placeholder-migrations.txt", "utf8")).split(/\\r?\\n/).filter(Boolean);
+      names = (await readFile("/tmp/pr-placeholder-migrations.txt", "utf8")).split(/\r?\n/).filter(Boolean);
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }
