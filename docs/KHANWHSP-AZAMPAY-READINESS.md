@@ -1,70 +1,36 @@
-# KhanWHSP — AzamPay Integration Readiness
+# KhanWHSP — Customer Sale Payment Policy
 
-Status: **provider adapter pending official Tanzania API contract and KhanWHSP-specific sandbox credentials**.
+Status: **out of scope; no customer-to-merchant sale payment integration is authorized for Khan Digital.**
 
-This document applies only to the `digital-business-setup` / KhanWHSP Supabase project (`mrtfagryspzupulbutra`). It does not authorize or reuse credentials from Khan Market / Khan E-Commerce & Ecosystem.
+This decision applies to the `digital-business-setup` / Khan Digital Supabase project (`mrtfagryspzupulbutra`). It does not change or authorize payment behavior in the separate Khan Market / Khan E-Commerce & Ecosystem project.
 
-## What can be built without credentials
+## Product boundary
 
-- Keep the payment-intent lifecycle provider-neutral and idempotent.
-- Keep one active payment intent per order.
-- Keep payment confirmation server-only; never mark an order paid from a browser redirect, WhatsApp message, screenshot, or client-supplied status.
-- Preserve append-only payment and refund audit events.
-- Add a provider adapter only after its exact request, response, authentication, callback signature, and transaction-status contract are verified against AzamPay's official Tanzania documentation.
-- Test adapter logic with mocked HTTP responses while credentials are absent.
+Khan Digital is a WhatsApp-first business operating system. It may support catalogue discovery, order creation and tracking, stock, delivery coordination, suppliers, purchasing, operating expenses, internal business accounting and reporting.
 
-## What cannot be fabricated
+Customer-to-merchant sale payments must be arranged and completed directly between the customer and the merchant, outside Khan Digital.
 
-AzamPay must issue the application/merchant credentials and grant the appropriate sandbox or production access. KhanWHSP cannot generate a valid Client ID, Client Secret, API Key, merchant account, or production approval itself.
+Khan Digital must not:
 
-## Required onboarding inputs
+- collect, receive, hold, route, intermediate, settle, verify or confirm customer sale payments;
+- integrate AzamPay or another payment gateway for customer checkout;
+- collect or verify cash-on-delivery, mobile-money or bank-transfer payments;
+- record customer sale payment receipts or customer debt/credit balances;
+- initiate, process, approve or reconcile customer sale refunds.
 
-Store these only as Supabase Edge Function secrets for this KhanWHSP project (never in Git, browser code, WhatsApp messages, or SQL rows):
+## Engineering requirements
 
-- AzamPay environment (sandbox or production)
-- Client ID
-- Client Secret
-- API Key, if required by the assigned API product
-- App/merchant name or ID, if required by the assigned API product
-- Callback verification secret or public-key material, only as specified by AzamPay
-- Approved callback URL and any IP allowlist requirements
+- Do not add provider credentials, checkout endpoints, payment callbacks, payment-intent flows or payment-result RPC calls for customer sales.
+- Do not treat a WhatsApp message, screenshot, browser redirect or customer-supplied status as payment evidence.
+- Order lifecycle and fulfillment must not depend on a Khan Digital payment-verification event.
+- Keep any historical payment or customer-credit records intact. This policy does not authorize deletion or alteration of historical data.
+- Merchant-to-supplier commitments, supplier invoices, procurement, business expenses and employee payroll are separate internal business workflows and may be supported.
+- Do not confuse supplier finance with customer sale payment collection.
 
-Do not set placeholder values as if they were real credentials. Do not enable checkout while required secrets or callback verification are absent.
+## Existing historical artifacts
 
-## Required provider contract before live adapter implementation
-
-Obtain the official Tanzania API specification for the selected AzamPay product and confirm:
-
-1. Authentication URL, method, request fields, token expiry and refresh rules.
-2. Checkout URL, method, exact JSON schema, phone-number format, provider identifiers and amount units.
-3. Whether the API is push checkout or hosted checkout, and the authoritative response/reference fields.
-4. Callback URL registration, HTTP method, exact payload schema, signature/HMAC/public-key verification, timestamp/replay rules and retry behavior.
-5. Transaction status inquiry endpoint and its authoritative status mapping.
-6. Refund/disbursement endpoint, refund reference, amount semantics, and reconciliation behavior.
-7. Sandbox test numbers, test outcomes and expected callback examples.
-
-Never infer callback authenticity from the callback body alone. Never accept a browser return URL as proof of payment.
-
-## KhanWHSP payment invariants
-
-- Create checkout only from a server-side payment intent already bound to the correct order, shop, customer, amount and currency.
-- Use the internal external reference as a unique idempotency reference.
-- Verify provider status server-to-server before calling the payment-result RPC.
-- Require exact amount and currency equality.
-- Reject stale/cancelled/non-payable orders and duplicate provider transaction IDs.
-- A repeated identical verified callback must be idempotent; a conflicting replay must be rejected and audited.
-- Refunds must be amount-bounded, reference-idempotent and ledgered; partial refunds must not incorrectly mark the entire order refunded.
-- Cash-on-delivery collection remains a separate merchant-confirmed flow.
-
-## Verified public references
-
-- AzamPay developer overview: https://azampay.com/developers
-- AzamPay Payment Gateway API overview: https://azampay.com/products/payment-gateway
-- AzamPay Checkout product overview: https://azampay.com/products/checkout
-- AzamPay contact for Tanzania onboarding and the official Tanzania API contract: https://azampay.com/contact
-
-The public overview confirms REST APIs and sandbox availability, but it does not expose the full Tanzania request/callback contract on the page. Therefore no guessed endpoint or callback schema is implemented from marketing examples.
+Older payment-related migrations, functions, records or documentation may remain in the repository or database for audit and historical compatibility. Their presence is not approval to use them in new customer workflows. Any production database permission changes or historical data migration require a separate reviewed change plan.
 
 ## Release gate
 
-AzamPay remains **disabled** in KhanWHSP until the official contract is reviewed, KhanWHSP-specific sandbox credentials are stored securely, signature verification is implemented, and sandbox success/failure/duplicate/replay/refund tests pass. Production additionally requires AzamPay's merchant KYC/approval and production credentials.
+AzamPay and every other customer-sale payment provider are **not launch dependencies and must remain unused** by Khan Digital. A future product-policy change would require explicit approval, a separate architecture/security review and a new decision recorded here before any implementation begins.
