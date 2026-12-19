@@ -73,6 +73,12 @@ const reviewedHistoricalAliases = new Map([
     localGitBlobSha: "5cf6c970de50905869713a432233b429db3d630e",
     productionSqlMd5: "7f5f05f7a6ab46cf4041c64e5fa403ce",
     reason: "The exact local migration and deployed historical SQL identities are pinned. The live SECURITY DEFINER function retains the owner/manager-only operator check and an empty search_path; a later deployed migration (20261219133737) explicitly revoked service_role execution from this summary RPC, so the current production schema reflects the later restriction and the older grant must not be replayed."
+  }],
+  ["20261213163206_whatsapp_customer_credit_self_service.sql", {
+    productionVersion: "20261213163206",
+    localGitBlobSha: "58a0f0095223fe24db40752936f8a08bc0de412f",
+    productionSqlMd5: "8d816ed57f817f2a7951cb9a3c208d88",
+    reason: "The exact local Git blob and deployed SQL checksum are pinned. The production SECURITY DEFINER function definition was independently verified against the local migration, with an empty search_path. A later deployed migration (20261219133737) revoked execution from PUBLIC, anon, authenticated, and service_role; the current production ACL confirms nobody can execute this legacy customer-credit statement endpoint. The older grant must not be replayed."
   }]
 ]);
 
