@@ -114,3 +114,39 @@ Do not approve deployment until:
 ## 8. Current progress
 
 This plan is a design artifact only. It does not create test fixtures, alter schema, write inventory movements, or change any production data. The next engineering task is to export and review the exact current constraints/indexes and the full definitions of the sale allocation, adjustment write-off, and COGS journal functions before implementing a test harness.
+
+## 9. Additional live-definition review (read-only, 2026-12-19)
+
+The following observations were captured from the current live Supabase project definitions. They are code-review findings, not successful end-to-end accounting tests.
+
+### Trigger timing and partial-dispatch gap
+
+- `inventory_movements_capture_sale_cost_allocations` is a constraint trigger declared `DEFERRABLE INITIALLY DEFERRED`. The allocation function is therefore evaluated at transaction end, not immediately after each inserted sale movement.
+- At evaluation time, the function requires the order status to be `completed` and requires the sum of all sale-commit quantities for the order item to equal the full ordered quantity.
+- The current reservation finalizer releases the undispatched remainder when fulfillment events exist. Therefore, an order completed after partial fulfillment can correctly release its remainder but leave total sale-commit quantity below ordered quantity. The current allocation function then returns without allocating the already-dispatched good units.
+- The COGS journal trigger is on the order-item cost snapshot update and requires full item quantity allocated and committed. This is incompatible with partial dispatch unless the accounting model is redesigned.
+
+### Sale/write-off ordering hazard
+
+- The generic adjustment-out cost write-off trigger is a regular immediate AFTER INSERT trigger.
+- Sale allocation is deferred until transaction end, while adjustment-out valuation is processed immediately. If sale and write-off movements for the same SKU/location are created in one transaction, the write-off handler can inspect FIFO layer positions before the deferred sale allocation has consumed its portion.
+- Both paths use the same advisory lock key for shop/location/product/variant, but that does not by itself solve the timing/ordering problem inside a single transaction.
+
+### Silent valuation shortfall risk
+
+- The generic adjustment-out write-off function currently returns the inserted movement without recording a cost write-off when there are zero/multiple currencies, any unvalued eligible position, or insufficient valued good units.
+- This means inventory movement creation may succeed while cost valuation is skipped. A future processor should fail the entire transaction or create a durable explicit unvalued-exception record; it must not silently treat the write-off as fully costed.
+
+### Existing idempotency and journal constraints
+
+- Sale allocation has unique indexes on `(inventory_movement_id, cost_source_layer_id)` and `(shop_id, request_id)`.
+- Valuation events have unique indexes on `(shop_id, request_id)` and `(cost_source_layer_id, source_table, source_id, event_type)`.
+- Journal entries have unique `(shop_id, request_id)`, and partial unique source indexes for `sale_cogs` and `inventory_writeoff` keyed by `(shop_id, source_type, source_id)`.
+- The current source key `sale_cogs + order_item_id` enforces one COGS journal per order item. Per-dispatch COGS would require a carefully reviewed source identity and corresponding uniqueness/index strategy, not merely changing the trigger.
+- The journal header and line balance checks are deferred initially deferred, so tests must validate the complete transaction at commit.
+
+### Updated implementation direction
+
+Do not patch the current trigger in place yet. In an isolated branch, first test a redesigned processor that serializes all cost-consuming events for the same inventory stream and records each sale/write-off event exactly once. The processor must explicitly define what happens when stock quantity is committed but its cost is unvalued or insufficient. The accounting recognition policy (per dispatch versus final completion) remains an explicit decision and must be tested against cancellation after partial dispatch.
+
+No production rows, functions, triggers, indexes, migrations, or Edge Functions were changed during this read-only review.
