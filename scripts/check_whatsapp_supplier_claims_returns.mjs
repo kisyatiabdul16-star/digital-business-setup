@@ -36,7 +36,7 @@ const guardedClaimCalls = [
   [/const claimReturnMatch=[\s\S]*?if\(claimReturnMatch\)\s*\{/, "whatsapp_return_supplier_claim_goods"],
   [/const claimReplacementMatch=[\s\S]*?if\(claimReplacementMatch\)\s*\{/, "whatsapp_receive_supplier_claim_replacement"],
   [/const claimCloseMatch=[\s\S]*?if\(claimCloseMatch\)\s*\{/, "whatsapp_settle_supplier_claim"],
-  [/if\(\^CLAIMS\$\/i\.test\(message\)\)\s*\{/, "whatsapp_supplier_claim_snapshot"],
+  [/if\(\/\^CLAIMS\$\/i\.test\(message\)\)\s*\{/, "whatsapp_supplier_claim_snapshot"],
 ];
 for (const [branchPattern, rpcName] of guardedClaimCalls) {
   const branch = webhook.match(branchPattern);
