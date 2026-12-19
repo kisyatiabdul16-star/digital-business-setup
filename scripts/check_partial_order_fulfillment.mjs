@@ -7,6 +7,7 @@ const progressMigration = await readFile(new URL("../supabase/migrations/2026121
 const dispatchMigration = await readFile(new URL("../supabase/migrations/20261218143000_add_partial_order_fulfillment_dispatch_ledger.sql", import.meta.url), "utf8");
 const hardeningMigration = await readFile(new URL("../supabase/migrations/20261218150000_harden_partial_fulfillment_completion.sql", import.meta.url), "utf8");
 const whatsappDispatchMigration = await readFile(new URL("../supabase/migrations/20261218153000_add_whatsapp_partial_order_dispatch.sql", import.meta.url), "utf8");
+const idempotencyMigration = await readFile(new URL("../supabase/migrations/20261219140000_bind_fulfillment_idempotency_to_payload.sql", import.meta.url), "utf8");
 const has = (source, fragment, label) => assert.ok(source.includes(fragment), label || ("Missing: " + fragment));
 
 for (const item of [
@@ -57,6 +58,19 @@ for (const item of [
   "quantity_lost",
   "whatsapp_command_audit",
 ]) has(whatsappDispatchMigration, item, "WhatsApp partial dispatch migration missing: " + item);
+
+for (const item of [
+  "assert_fulfillment_request_payload",
+  "request_id_payload_mismatch",
+  "quantity_dispatched",
+  "quantity_damaged",
+  "quantity_lost",
+  "event_type",
+  "ORDER BY e.order_item_id",
+  "FROM postgres, service_role",
+  "seller_record_order_fulfillment_dispatch",
+  "whatsapp_manager_apply_partial_dispatch",
+]) has(idempotencyMigration, item, "Payload-bound idempotency migration missing: " + item);
 
 has(webhook, "whatsapp_manager_prepare_partial_dispatch", "WhatsApp command must prepare partial dispatch.");
 has(webhook, "whatsapp_manager_confirm_partial_dispatch", "WhatsApp command must confirm partial dispatch.");
