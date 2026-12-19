@@ -165,7 +165,7 @@ try {
           ? rows.find((row) => row.version === approved.productionVersion && row.name === name)
           : null;
         const localBlobSha = createHash("sha1")
-          .update(`blob ${Buffer.byteLength(sql)}\\0${sql}`)
+          .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
           .digest("hex");
         const remoteSql = remote && Array.isArray(remote.statements)
           ? remote.statements.join("\\n")
