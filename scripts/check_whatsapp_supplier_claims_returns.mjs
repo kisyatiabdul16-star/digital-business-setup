@@ -56,12 +56,12 @@ assert.match(variantMigration,/GRANT EXECUTE ON FUNCTION public\.whatsapp_open_v
 // Legacy service-role RPCs are no longer directly callable. The webhook can
 // invoke only wrappers that derive shop and actor identity from sender context.
 const protectedFunctions = [
-  "whatsapp_open_supplier_claim_authorized",
-  "whatsapp_respond_supplier_claim_authorized",
-  "whatsapp_settle_supplier_claim_authorized",
-  "whatsapp_supplier_claim_snapshot_authorized",
-  "whatsapp_return_supplier_claim_goods_authorized",
-  "whatsapp_receive_supplier_claim_replacement_authorized",
+  "whatsapp_open_supplier_claim",
+  "whatsapp_respond_supplier_claim",
+  "whatsapp_settle_supplier_claim",
+  "whatsapp_supplier_claim_snapshot",
+  "whatsapp_return_supplier_claim_goods",
+  "whatsapp_receive_supplier_claim_replacement",
 ];
 for (const fn of protectedFunctions) {
   assert.ok(authorizedMigration.includes(`REVOKE ALL ON FUNCTION public.${fn}(`), `legacy revoke missing: ${fn}`);
