@@ -124,21 +124,42 @@ try {
     for (const filename of migrationFiles) {
       if (pending.has(filename)) continue;
       const { version, name } = parseMigration(filename);
+      const sql = await readFile(join(migrationDir, filename), "utf8");
       const existing = byVersion.get(version);
       if (existing) {
-        if (existing.name !== name) {
+        const appliedSql = Array.isArray(existing.statements)
+          ? existing.statements.join("\n")
+          : "";
+        if (
+          existing.name !== name ||
+          normalizeSql(appliedSql) !== normalizeSql(sql)
+        ) {
           throw new Error(
-            `Local migration ${filename} collides with production version ${version} (${existing.name}).`
+            `Local migration ${filename} does not exactly match production history for version ${version}; refusing to mark it applied.`
           );
         }
         continue;
       }
-      const alias = aliases.get(filename);
+
+      const namedRows = byName.get(name) ?? [];
+      const exactNamedMatch = namedRows.find((row) => {
+        const appliedSql = Array.isArray(row.statements) ? row.statements.join("\n") : "";
+        return normalizeSql(appliedSql) === normalizeSql(sql);
+      });
+      if (!exactNamedMatch) {
+        const reason = namedRows.length
+          ? "its SQL differs from every production entry with the same name"
+          : "its name is absent from production migration history";
+        throw new Error(
+          `Local migration ${filename} is not represented by the production snapshot: ${reason}. Reconcile this historical migration before testing new migrations.`
+        );
+      }
+
       await client.query(
         `insert into supabase_migrations.schema_migrations (version, name, statements)
          values ($1, $2, $3)
          on conflict (version) do nothing`,
-        [version, name, alias?.statements ?? null]
+        [version, name, exactNamedMatch.statements]
       );
     }
 
