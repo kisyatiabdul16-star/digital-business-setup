@@ -35,6 +35,19 @@ try {
       "select version, name, statements from supabase_migrations.schema_migrations order by version"
     );
     const rows = result.rows;
+    if (rows.length < 200) {
+      throw new Error(`Production migration-history snapshot is incomplete: expected at least 200 rows, received ${rows.length}.`);
+    }
+    const schemaCheck = await client.query(`
+      select to_regclass('public.shops') as shops,
+             to_regclass('public.orders') as orders,
+             to_regclass('private.inventory_locations') as inventory_locations,
+             (select count(*)::int from pg_tables where schemaname in ('public','private')) as app_tables
+    `);
+    const baseline = schemaCheck.rows[0];
+    if (!baseline.shops || !baseline.orders || !baseline.inventory_locations || baseline.app_tables < 90) {
+      throw new Error(`Production schema snapshot is incomplete: ${JSON.stringify(baseline)}`);
+    }
     const byVersion = new Map(rows.map((row) => [row.version, row]));
     const byName = new Map();
     for (const row of rows) {
