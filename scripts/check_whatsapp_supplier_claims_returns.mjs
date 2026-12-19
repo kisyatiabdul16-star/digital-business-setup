@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 const migration=await readFile(new URL("../supabase/migrations/20261214100000_whatsapp_supplier_claims_returns.sql",import.meta.url),"utf8");
 const indexMigration=await readFile(new URL("../supabase/migrations/20261214101500_whatsapp_supplier_claim_return_replacement_indexes.sql",import.meta.url),"utf8");
 const inventoryMigration=await readFile(new URL("../supabase/migrations/20261214101000_whatsapp_supplier_claim_replacement_and_returns.sql",import.meta.url),"utf8");
+const variantMigration=await readFile(new URL("../supabase/migrations/20261216150000_variant_aware_supplier_claims.sql",import.meta.url),"utf8");
 const webhook=await readFile(new URL("../supabase/functions/whatsapp-webhook/index.ts",import.meta.url),"utf8");
 const docs=await readFile(new URL("../docs/WHATSAPP-SUPPLIER-CLAIMS-RETURNS.md",import.meta.url),"utf8");
 for(const token of ["whatsapp_supplier_claims","whatsapp_supplier_claim_events","whatsapp_open_supplier_claim","whatsapp_respond_supplier_claim","whatsapp_settle_supplier_claim","whatsapp_supplier_claim_snapshot"]) assert.ok(migration.includes(token),token);
@@ -26,4 +27,29 @@ assert.match(inventoryMigration,/on_hand=on_hand\+p_quantity,blocked=blocked\+p_
 assert.match(inventoryMigration,/Replacement claims must be settled by receiving and inspecting replacement goods/);
 assert.match(docs,/does not automatically issue refunds or pay the supplier/i);
 assert.match(docs,/append-only audit events/i);
+
+// Every state-changing supplier-claim command must enforce the owner/manager
+// boundary in the webhook before its service-role RPC is called.
+const guardedClaimCalls = [
+  [/const claimOpenMatch=[\\s\\S]*?if\\(claimOpenMatch\\)\\s*\\{/, "whatsapp_open_supplier_claim"],
+  [/const claimResponseMatch=[\\s\\S]*?if\\(claimResponseMatch\\)\\s*\\{/, "whatsapp_respond_supplier_claim"],
+  [/const claimReturnMatch=[\\s\\S]*?if\\(claimReturnMatch\\)\\s*\\{/, "whatsapp_return_supplier_claim_goods"],
+  [/const claimReplacementMatch=[\\s\\S]*?if\\(claimReplacementMatch\\)\\s*\\{/, "whatsapp_receive_supplier_claim_replacement"],
+  [/const claimCloseMatch=[\\s\\S]*?if\\(claimCloseMatch\\)\\s*\\{/, "whatsapp_settle_supplier_claim"],
+  [/if\\(\\^CLAIMS\\$\\/i\\.test\\(message\\)\\)\\s*\\{/, "whatsapp_supplier_claim_snapshot"],
+];
+for (const [branchPattern, rpcName] of guardedClaimCalls) {
+  const branch = webhook.match(branchPattern);
+  assert.ok(branch, `missing supplier claim handler for ${rpcName}`);
+  const start = branch.index + branch[0].length;
+  const rpcAt = webhook.indexOf(`admin.rpc("${rpcName}"`, start);
+  assert.ok(rpcAt >= start && rpcAt - start < 900, `${rpcName} must be called inside its command handler`);
+  const guardText = webhook.slice(start, rpcAt);
+  assert.match(guardText, /!\\["owner","manager"\\]\\.includes\\(String\\(operator\\.operator_role\\s*\\|\\|?\\s*""\\)\\.toLowerCase\\(\\)\\)/,
+    `${rpcName} must have an owner/manager guard before RPC`);
+}
+assert.match(variantMigration,/public\\.whatsapp_manager_context\\(p_sender_hash\\)/);
+assert.match(variantMigration,/v_role not in \\('owner','manager'\\)/);
+assert.match(variantMigration,/REVOKE ALL ON FUNCTION public\\.whatsapp_open_variant_supplier_claim.*FROM PUBLIC,anon,authenticated/i);
+assert.match(variantMigration,/GRANT EXECUTE ON FUNCTION public\\.whatsapp_open_variant_supplier_claim.*TO service_role/i);
 console.log("KhanWHSP supplier claims and returns checks passed.");
