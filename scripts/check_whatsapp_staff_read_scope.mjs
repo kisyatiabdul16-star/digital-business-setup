@@ -15,7 +15,10 @@ for (const [name, source] of [["orders",orders],["products",products],["summary"
 }
 assert.match(orders, /m\.reference_type = 'order'/);
 assert.match(orders, /m\.reference_id = o\.id/);
-assert.match(products, /inventory_product_settings/);
+assert.match(products, /inventory_balances/);
+assert.match(products, /inventory_variant_balances/);
+assert.match(summary, /inventory_balances/);
+assert.match(summary, /inventory_variant_balances/);
 assert.match(products, /s\.tracking_enabled = true/);
 assert.match(summary, /'orders_total'/);
 assert.match(summary, /'orders_pending'/);
