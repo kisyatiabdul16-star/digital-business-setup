@@ -49,6 +49,12 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
+  -- Serialize all uses of this shop/request pair, including requests aimed
+  -- at different orders. The order-row lock alone cannot protect that case.
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(p_shop_id::text || ':' || p_request_id::text, 0)
+  );
+
   SELECT count(*) INTO v_request_count
   FROM private.order_fulfillment_item_events e
   WHERE e.shop_id = p_shop_id AND e.request_id = p_request_id;
