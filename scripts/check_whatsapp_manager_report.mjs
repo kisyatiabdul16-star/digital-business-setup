@@ -109,7 +109,7 @@ for (const signature of [
 
 // Supplier claims/returns: webhook role gates and service-role-only RPC access.
 for (const message of [
-  "Kufungua dai la supplier kunaruhusiwa kwa mmiliki au meneja pekee.",
+  "Kufungua madai ya supplier kunaruhusiwa kwa mmiliki au meneja pekee.",
   "Kufungua dai la variant kunaruhusiwa kwa mmiliki au meneja pekee.",
   "Kurekodi jibu la supplier kunaruhusiwa kwa mmiliki au meneja pekee.",
   "Kurekodi kurudisha bidhaa kwa supplier kunaruhusiwa kwa mmiliki au meneja pekee.",
