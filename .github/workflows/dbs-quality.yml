@@ -28,7 +28,7 @@ jobs:
         run: node scripts/check_partial_order_fulfillment.mjs
       - name: Check platform admin user metrics
         run: node scripts/check_platform_admin_user_metrics.mjs
-      - name: Check WhatsApp customer credit self-service
+      - name: Check customer debt ledger exclusion
         run: node scripts/check_whatsapp_customer_credit_self_service.mjs
       - name: Check WhatsApp seven-day business report
         run: node scripts/check_whatsapp_manager_report.mjs
