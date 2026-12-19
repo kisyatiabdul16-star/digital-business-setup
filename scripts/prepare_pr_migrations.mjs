@@ -55,6 +55,12 @@ const reviewedHistoricalAliases = new Map([
     localGitBlobSha: "f23f4764074ee8ef1e73ace2280217333a477c61",
     productionSqlMd5: "71893067b7e28701839b34467caa92e1",
     reason: "The exact local migration and deployed historical SQL identities are pinned. The production schema snapshot was independently checked to contain both credit-ledger tables, their constraints and indexes, RLS, append-only triggers, and all three RPCs; the live RPC definitions are further hardened than this historical migration. The already-deployed schema is represented without replay."
+  }],
+  ["20261213162148_whatsapp_customer_credit_summary_manager_only.sql", {
+    productionVersion: "20261213162148",
+    localGitBlobSha: "5cf6c970de50905869713a432233b429db3d630e",
+    productionSqlMd5: "7f5f05f7a6ab46cf4041c64e5fa403ce",
+    reason: "The exact local migration and deployed historical SQL identities are pinned. The live SECURITY DEFINER function retains the owner/manager-only operator check and an empty search_path; a later deployed migration (20261219133737) explicitly revoked service_role execution from this summary RPC, so the current production schema reflects the later restriction and the older grant must not be replayed."
   }]
 ]);
 
