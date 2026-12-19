@@ -113,3 +113,15 @@ Read-only catalog inspection confirms the following implementation details:
 A further read-only catalog search found no deployed function whose source references delivery_exception or otherwise records a damaged/lost fulfillment exception. The deployed seller and WhatsApp partial-dispatch functions reject nonzero damaged/lost quantities. The reconciliation view anticipates adjustment_out movements with reference_type='order_fulfillment_exception', but a complete callable, idempotent workflow linking the immutable event, balance decrement, FIFO valuation, and balanced write-off journal is not present in the inspected function catalog.
 
 This is tracked as GitHub issue #29: https://github.com/kisyatiabdul16-star/digital-business-setup/issues/29. It is separate from the COGS/write-off valuation defects in issue #27. The implementation must keep damaged/lost units out of sale_commit quantities and must roll back the event and stock movement if reliable valuation or journal posting fails. No customer-to-merchant sale payment workflow is in scope.
+
+## Reconciliation audit verification update (2026-12-19)
+
+The read-only SQL audit now contains five independent checks:
+
+1. Order-item sale COGS allocation and journal completeness.
+2. Adjustment-out write-off valuation and journal completeness.
+3. Per-sale-movement allocation quantity and currency completeness.
+4. Orphan or misclassified write-off valuation events.
+5. Write-off journal currency, posted status, balance, and source amount.
+
+All five SELECT statements were executed against the connected production schema and returned zero rows. This is a successful syntax/execution check only. The cost-source and movement datasets inspected earlier are empty, so the result is not evidence that real populated transactions pass the reconciliation. The audit is intended to become meaningful as soon as representative inventory movements and cost layers exist.
