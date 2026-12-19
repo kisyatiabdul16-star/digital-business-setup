@@ -120,17 +120,31 @@ BEGIN
           v_role IN ('owner','manager')
           OR EXISTS (
             SELECT 1
-            FROM private.inventory_product_settings AS s
+            FROM private.inventory_balances AS b
             JOIN private.whatsapp_operator_location_access AS a
-              ON a.shop_id = s.shop_id
+              ON a.shop_id = b.shop_id
+             AND a.location_id = b.location_id
              AND a.sender_hash = p_sender_hash
             JOIN private.inventory_locations AS l
               ON l.shop_id = a.shop_id
              AND l.id = a.location_id
              AND l.is_active = true
-            WHERE s.shop_id = p.shop_id
-              AND s.product_id = p.id
-              AND s.tracking_enabled = true
+            WHERE b.shop_id = p.shop_id
+              AND b.product_id = p.id
+          )
+          OR EXISTS (
+            SELECT 1
+            FROM private.inventory_variant_balances AS vb
+            JOIN private.whatsapp_operator_location_access AS a
+              ON a.shop_id = vb.shop_id
+             AND a.location_id = vb.location_id
+             AND a.sender_hash = p_sender_hash
+            JOIN private.inventory_locations AS l
+              ON l.shop_id = a.shop_id
+             AND l.id = a.location_id
+             AND l.is_active = true
+            WHERE vb.shop_id = p.shop_id
+              AND vb.product_id = p.id
           )
         )
       ORDER BY p.created_at DESC
@@ -182,10 +196,31 @@ BEGIN
           v_role IN ('owner','manager')
           OR EXISTS (
             SELECT 1
-            FROM private.inventory_product_settings AS s
-            WHERE s.shop_id = p.shop_id
-              AND s.product_id = p.id
-              AND s.tracking_enabled = true
+            FROM private.inventory_balances AS b
+            JOIN private.whatsapp_operator_location_access AS a
+              ON a.shop_id = b.shop_id
+             AND a.location_id = b.location_id
+             AND a.sender_hash = p_sender_hash
+            JOIN private.inventory_locations AS l
+              ON l.shop_id = a.shop_id
+             AND l.id = a.location_id
+             AND l.is_active = true
+            WHERE b.shop_id = p.shop_id
+              AND b.product_id = p.id
+          )
+          OR EXISTS (
+            SELECT 1
+            FROM private.inventory_variant_balances AS vb
+            JOIN private.whatsapp_operator_location_access AS a
+              ON a.shop_id = vb.shop_id
+             AND a.location_id = vb.location_id
+             AND a.sender_hash = p_sender_hash
+            JOIN private.inventory_locations AS l
+              ON l.shop_id = a.shop_id
+             AND l.id = a.location_id
+             AND l.is_active = true
+            WHERE vb.shop_id = p.shop_id
+              AND vb.product_id = p.id
           )
         )
     ),
@@ -198,10 +233,31 @@ BEGIN
           v_role IN ('owner','manager')
           OR EXISTS (
             SELECT 1
-            FROM private.inventory_product_settings AS s
-            WHERE s.shop_id = p.shop_id
-              AND s.product_id = p.id
-              AND s.tracking_enabled = true
+            FROM private.inventory_balances AS b
+            JOIN private.whatsapp_operator_location_access AS a
+              ON a.shop_id = b.shop_id
+             AND a.location_id = b.location_id
+             AND a.sender_hash = p_sender_hash
+            JOIN private.inventory_locations AS l
+              ON l.shop_id = a.shop_id
+             AND l.id = a.location_id
+             AND l.is_active = true
+            WHERE b.shop_id = p.shop_id
+              AND b.product_id = p.id
+          )
+          OR EXISTS (
+            SELECT 1
+            FROM private.inventory_variant_balances AS vb
+            JOIN private.whatsapp_operator_location_access AS a
+              ON a.shop_id = vb.shop_id
+             AND a.location_id = vb.location_id
+             AND a.sender_hash = p_sender_hash
+            JOIN private.inventory_locations AS l
+              ON l.shop_id = a.shop_id
+             AND l.id = a.location_id
+             AND l.is_active = true
+            WHERE vb.shop_id = p.shop_id
+              AND vb.product_id = p.id
           )
         )
     ),
