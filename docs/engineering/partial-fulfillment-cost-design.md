@@ -129,3 +129,15 @@ All five SELECT statements were executed against the connected production schema
 ### Current production dataset snapshot
 
 A fresh read-only count query on 2026-12-19 returned zero rows in each of: `private.inventory_movements`, `private.inventory_cost_source_layers`, `private.inventory_cost_source_layer_positions`, `private.inventory_cost_source_valuation_events`, `private.inventory_cost_source_sale_allocations`, and finance journal entries with source type `sale_cogs` or `inventory_writeoff`. This reinforces that production transaction-path testing is not currently possible from existing records; do not interpret the empty reconciliation outputs as proof of correctness.
+
+## Additional write-off journal currency finding (2026-12-19)
+
+Further read-only trigger inspection found a currency mismatch risk in `private.post_inventory_adjustment_writeoff_journal()`:
+
+- The valuation event stores the currency selected from inventory cost-source positions.
+- The deferred journal trigger instead reads `public.shops.currency` for the journal entry.
+- The write-off valuation trigger enforces exactly one cost-position currency, but does not enforce that it equals the shop currency.
+- The journal trigger then posts the same numeric valuation amount in the shop currency, potentially relabeling a cost from another currency without FX conversion.
+- It also returns without posting when aggregate write-off cost is less than or equal to zero, even though the adjustment-out stock movement has already been inserted.
+
+The implementation must require an explicit currency policy. Without a documented FX conversion and rate snapshot, valuation currency must match the journal currency and the transaction must fail closed on mismatch. Zero-cost stock must have an explicit approved accounting treatment; it must not silently create a stock movement without a corresponding audit outcome. This finding has been added to issue #27. No production changes were made.
