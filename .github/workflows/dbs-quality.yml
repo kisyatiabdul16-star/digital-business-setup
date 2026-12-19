@@ -147,8 +147,25 @@ jobs:
             echo "::error::Add the SUPABASE_DB_URL GitHub Actions secret (direct Postgres URI). Do not paste the password into repository files or chat."
             exit 1
           fi
-      - name: Start isolated local Postgres only
-        run: supabase db start
+      - name: Start isolated local Postgres without replaying historical migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          migration_dir="supabase/migrations"
+          parked_dir="/tmp/khan-pr-migrations"
+          restore_migrations() {
+            if [ -d "$parked_dir" ]; then
+              rm -rf "$migration_dir"
+              mv "$parked_dir" "$migration_dir"
+            fi
+          }
+          trap restore_migrations EXIT
+          mv "$migration_dir" "$parked_dir"
+          mkdir -p "$migration_dir"
+          supabase db start
+          rmdir "$migration_dir"
+          mv "$parked_dir" "$migration_dir"
+          trap - EXIT
       - name: Dump production schema and migration history only
         run: |
           supabase db dump --db-url "$SUPABASE_DB_URL" --schema public,private -f /tmp/khan-production-schema.sql
