@@ -32,8 +32,8 @@ assert.match(workflow, /Manager-originated request requires owner approval/);
 assert.match(workflow, /Active owner or manager required/g);
 assert.match(workflow, /Requester cannot reject own branch request/);
 assert.match(workflow, /Requester cannot convert own branch request/);
-assert.match(snapshot, /v_role IN \\('owner','manager'\\) OR EXISTS/);
-assert.match(snapshot, /CASE WHEN v_role IN \\('owner','manager'\\) THEN/);
+assert.ok(snapshot.includes("v_role IN ('owner','manager') OR EXISTS"));
+assert.ok(snapshot.includes("CASE WHEN v_role IN ('owner','manager') THEN"));
 
 assert.match(workflow, /whatsapp_request_purchase_approval/);
 assert.match(idempotency, /\x27duplicate\x27,true/);
