@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const source = await readFile(new URL("../supabase/functions/whatsapp-webhook/index.ts", import.meta.url), "utf8");
+const staffScope = await readFile(new URL("../supabase/migrations/20261214260000_whatsapp_staff_inventory_location_scope.sql", import.meta.url), "utf8");
 assert.match(source, /whatsapp_manager_business_report/);
 assert.match(source, /RIPOTI YA BIASHARA/);
 assert.match(source, /RIPOTI — takwimu za oda na shughuli za siku 7 zilizopita/);
@@ -11,4 +12,9 @@ assert.match(source, /Permission denied/);
 assert.ok(!source.includes("report.paid_total") && !source.includes("report.unpaid_total"));
 assert.match(source, /const canViewOrderAmounts = \["owner", "manager"\]/);
 assert.match(source, /canViewOrderAmounts \? " · " \+ money\(order\.total, order\.currency\) : ""/);
+assert.match(source, /role === "staff"[\\s\\S]*?KM_SUMMARY[\\s\\S]*?KM_STOCK/);
+assert.match(staffScope, /v_role = 'staff' AND NOT EXISTS/);
+assert.match(staffScope, /a\\.sender_hash = p_sender_hash/);
+assert.match(staffScope, /Staff location access not assigned/);
+assert.match(staffScope, /v_role IN \\('owner','manager'\\)/);
 console.log("WhatsApp seven-day completed-order business report checks passed.");
