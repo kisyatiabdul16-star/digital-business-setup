@@ -332,9 +332,9 @@ BEGIN
 
   SELECT o.shop_id INTO v_shop_id
   FROM public.orders o
-  WHERE o.id = p_order_id AND o.shop_id = v_shop_id AND o.status = 'confirmed'
+  WHERE o.id = p_order_id AND o.shop_id = v_shop_id
   FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Confirmed order not found or access denied'; END IF;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Order not found or access denied'; END IF;
 
   IF private.assert_fulfillment_request_payload(
     v_shop_id, p_order_id, p_request_id, p_items, p_note
@@ -353,6 +353,10 @@ BEGIN
       'status', 'already_applied',
       'items', coalesce(v_existing, '[]'::jsonb)
     );
+  END IF;
+
+  IF (SELECT status FROM public.orders WHERE id = p_order_id) <> 'confirmed' THEN
+    RAISE EXCEPTION 'Only confirmed orders can be dispatched in parts';
   END IF;
 
   IF (SELECT count(*) FROM jsonb_array_elements(p_items))
