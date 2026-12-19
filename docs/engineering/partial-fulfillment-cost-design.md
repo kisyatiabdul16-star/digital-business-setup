@@ -107,3 +107,9 @@ Read-only catalog inspection confirms the following implementation details:
 3. For write-offs, valuation must be all-or-nothing for the movement: either all movement units are valued and the journal is posted, or the stock movement must roll back. A durable exception workflow is an alternative only if the stock operation is explicitly blocked from period close and cannot appear as successfully reconciled.
 4. The unique valuation-event key spans each source layer, so retries must verify the total quantity/cost already recorded for the movement before treating ON CONFLICT DO NOTHING as success.
 5. Run the read-only diagnostic SQL in inventory-cost-reconciliation-audit.sql before and after any implementation; it reports movement-to-allocation/valuation and journal gaps without changing data.
+
+## Damaged/lost fulfillment workflow gap (tracked separately)
+
+A further read-only catalog search found no deployed function whose source references delivery_exception or otherwise records a damaged/lost fulfillment exception. The deployed seller and WhatsApp partial-dispatch functions reject nonzero damaged/lost quantities. The reconciliation view anticipates adjustment_out movements with reference_type='order_fulfillment_exception', but a complete callable, idempotent workflow linking the immutable event, balance decrement, FIFO valuation, and balanced write-off journal is not present in the inspected function catalog.
+
+This is tracked as GitHub issue #29: https://github.com/kisyatiabdul16-star/digital-business-setup/issues/29. It is separate from the COGS/write-off valuation defects in issue #27. The implementation must keep damaged/lost units out of sale_commit quantities and must roll back the event and stock movement if reliable valuation or journal posting fails. No customer-to-merchant sale payment workflow is in scope.
