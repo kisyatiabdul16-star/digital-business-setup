@@ -141,3 +141,14 @@ Further read-only trigger inspection found a currency mismatch risk in `private.
 - It also returns without posting when aggregate write-off cost is less than or equal to zero, even though the adjustment-out stock movement has already been inserted.
 
 The implementation must require an explicit currency policy. Without a documented FX conversion and rate snapshot, valuation currency must match the journal currency and the transaction must fail closed on mismatch. Zero-cost stock must have an explicit approved accounting treatment; it must not silently create a stock movement without a corresponding audit outcome. This finding has been added to issue #27. No production changes were made.
+
+## Active WhatsApp stock-adjustment path (2026-12-19)
+
+The live database contains two service-role WhatsApp stock update functions:
+
+- `private.whatsapp_inventory_update_stock_at_location(...)`
+- `private.whatsapp_inventory_update_variant_stock_at_location(...)`
+
+Both accept `subtract` and downward `set` operations. They update the appropriate inventory balance and append an `adjustment_out` movement in the same transaction. Their actor context is resolved through `public.whatsapp_manager_context`; owner, manager and staff roles are accepted, with staff constrained to assigned locations.
+
+The AFTER INSERT write-off valuation trigger then processes eligible adjustment-out movements. Because it silently returns for absent/mixed-currency, provisional/unvalued, or insufficient cost positions, the WhatsApp stock balance reduction can commit without a valuation event or write-off journal. This confirms that the write-off gap affects an active stock-management path. It is still important not to label every manual stock subtraction as a damaged/lost fulfillment exception; those are separate business events. This finding was added to issue #27. No production changes were made.
