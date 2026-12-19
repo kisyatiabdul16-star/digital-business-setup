@@ -44,7 +44,7 @@ assertBilingualTenRowMenu(mainMenu, [
 ], "Main manager menu");
 
 assertBilingualTenRowMenu(moreMenu, [
-  "KM_CATEGORIES", "KM_REORDER", "KM_DEBTS", "KM_REPORTS", "KM_INTELLIGENCE",
+  "KM_CATEGORIES", "KM_REORDER", "KM_COSTS", "KM_REPORTS", "KM_INTELLIGENCE",
   "KM_SUPPLIERS", "KM_CLAIMS", "KM_TRANSFERS", "KM_CAMPAIGNS", "KM_PROFILE",
 ], "Advanced manager menu");
 
@@ -52,7 +52,7 @@ assertBilingualTenRowMenu(moreMenu, [
 for (const item of [
   'KM_CATEGORIES: "MAKUNDI"',
   'KM_REORDER: "REORDER"',
-  'KM_DEBTS: "DENI"',
+  'KM_COSTS: "GHARAMA"',
   'KM_REPORTS: "RIPOTI"',
   'KM_INTELLIGENCE: "INTEL"',
   'KM_SUPPLIERS: "SUPPLIERS"',
@@ -120,4 +120,10 @@ has("whole line labels/headings");
 has("line.startsWith(sw)");
 
 for (const removed of ["whatsapp_create_order_payment_intent","whatsapp_record_order_cash_collection","whatsapp_customer_credit_cash_payment","KHAN_PAY_COD_","POKEA TASLIMU","DENI LIPA","payment_status"]) assert.ok(!source.includes(removed), "Customer sale payment path remains: " + removed);
-console.log("WhatsApp manager menus, routing, language, payment-free order and security contract checks passed.");
+// Customer credit/debt ledgers are intentionally not part of Khan Digital.
+for (const removed of [
+  "KM_DEBTS", "KHAN_MY_CREDIT", "whatsapp_customer_credit_statement",
+  "whatsapp_customer_credit_add", "whatsapp_customer_credit_summary",
+  "DENI LANGU", "DENI ONGEZA",
+]) assert.ok(!source.includes(removed), "Customer debt workflow remains exposed: " + removed);
+console.log("WhatsApp manager menus, routing, language, payment-free order, customer-debt exclusion and security contract checks passed.");
