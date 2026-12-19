@@ -67,7 +67,7 @@ for (const item of [
   "quantity_lost",
   "event_type",
   "ORDER BY e.order_item_id",
-  "FROM postgres, service_role",
+  "TO postgres, service_role",
   "seller_record_order_fulfillment_dispatch",
   "whatsapp_manager_apply_partial_dispatch",
 ]) has(idempotencyMigration, item, "Payload-bound idempotency migration missing: " + item);
