@@ -143,3 +143,84 @@ WHERE coalesce(v.valued_qty,0)<>m.quantity
    OR round(coalesce(j.debit_total,0),6)<>round(coalesce(j.credit_total,0),6)
    OR round(coalesce(j.debit_total,0),6)<>round(coalesce(v.valued_cost,0),6)
 ORDER BY m.created_at,m.id;
+
+-- 3) Sale allocation integrity at the individual movement level.
+-- This catches a movement whose total order-item allocation looks correct
+-- but whose own quantity or currency allocation is incomplete.
+WITH movement_allocations AS (
+  SELECT a.shop_id,a.inventory_movement_id,
+         sum(a.quantity_allocated)::bigint AS allocated_qty,
+         sum(a.total_cost)::numeric(24,6) AS allocated_cost,
+         count(DISTINCT a.currency)::bigint AS allocation_currency_count,
+         min(a.currency) AS allocation_currency
+  FROM private.inventory_cost_source_sale_allocations a
+  GROUP BY a.shop_id,a.inventory_movement_id
+)
+SELECT m.id AS inventory_movement_id,m.shop_id,m.reference_id AS order_id,
+       m.order_item_id,m.quantity AS movement_qty,o.currency AS order_currency,
+       coalesce(a.allocated_qty,0)::bigint AS allocated_qty,
+       coalesce(a.allocated_cost,0)::numeric(24,6) AS allocated_cost,
+       a.allocation_currency_count,a.allocation_currency
+FROM private.inventory_movements m
+JOIN public.orders o ON o.id=m.reference_id AND o.shop_id=m.shop_id
+LEFT JOIN movement_allocations a
+  ON a.shop_id=m.shop_id AND a.inventory_movement_id=m.id
+WHERE m.movement_type='sale_commit'
+  AND m.reference_type='order'
+  AND m.order_item_id IS NOT NULL
+  AND (
+    coalesce(a.allocated_qty,0)<>m.quantity
+    OR a.allocation_currency_count IS DISTINCT FROM 1
+    OR a.allocation_currency IS DISTINCT FROM o.currency
+  )
+ORDER BY m.created_at,m.id;
+
+-- 4) Orphan or misclassified write-off valuation events.
+-- A valuation event must point to an existing adjustment_out movement
+-- that is eligible for inventory write-off accounting.
+SELECT e.id AS valuation_event_id,e.shop_id,e.source_id AS movement_id,
+       e.quantity_affected,e.total_cost_delta,e.currency,e.created_at,
+       m.movement_type,m.reference_type
+FROM private.inventory_cost_source_valuation_events e
+LEFT JOIN private.inventory_movements m
+  ON m.id=e.source_id AND m.shop_id=e.shop_id
+WHERE e.event_type='cost_writeoff'
+  AND e.source_table='inventory_movements'
+  AND (
+    m.id IS NULL
+    OR m.movement_type IS DISTINCT FROM 'adjustment_out'
+    OR m.reference_type IN ('supplier_claim','stock_transfer','order')
+  )
+ORDER BY e.created_at,e.id;
+
+-- 5) Write-off journal currency and source integrity.
+-- The journal currency must match the single currency of the valuation events.
+WITH valuation_currency AS (
+  SELECT e.shop_id,e.source_id AS movement_id,
+         count(DISTINCT e.currency)::bigint AS currency_count,
+         min(e.currency) AS currency,
+         sum(-e.total_cost_delta)::numeric(24,6) AS valued_cost
+  FROM private.inventory_cost_source_valuation_events e
+  WHERE e.event_type='cost_writeoff'
+    AND e.source_table='inventory_movements'
+  GROUP BY e.shop_id,e.source_id
+)
+SELECT j.id AS journal_entry_id,j.shop_id,j.source_id AS movement_id,
+       j.currency AS journal_currency,v.currency AS valuation_currency,
+       v.currency_count,v.valued_cost,
+       coalesce(sum(l.debit),0)::numeric(24,6) AS debit_total,
+       coalesce(sum(l.credit),0)::numeric(24,6) AS credit_total,
+       j.status
+FROM private.finance_journal_entries j
+LEFT JOIN valuation_currency v
+  ON v.shop_id=j.shop_id AND v.movement_id=j.source_id
+LEFT JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id
+WHERE j.source_type='inventory_writeoff'
+GROUP BY j.id,j.shop_id,j.source_id,j.currency,j.status,
+         v.currency,v.currency_count,v.valued_cost
+HAVING v.currency_count IS DISTINCT FROM 1
+    OR j.currency IS DISTINCT FROM v.currency
+    OR j.status IS DISTINCT FROM 'posted'
+    OR round(coalesce(sum(l.debit),0),6)<>round(coalesce(sum(l.credit),0),6)
+    OR round(coalesce(sum(l.debit),0),6)<>round(coalesce(v.valued_cost,0),6)
+ORDER BY j.created_at,j.id;
