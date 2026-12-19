@@ -31,6 +31,12 @@ const reviewedHistoricalAliases = new Map([
     localGitBlobSha: "213544cf7df27a65062acbdb283f09436ab1a1a7",
     productionSqlMd5: "6f7fce0b3d014c84dd9a5625c6d012c3",
     reason: "The production schema snapshot already contains the later hardened WhatsApp payment functions; this original foundation migration is superseded and must not be replayed."
+  }],
+  ["20261213160406_whatsapp_inventory_engine_foundation.sql", {
+    productionVersion: "20261213160406",
+    localGitBlobSha: "98eb4e2e6d9cc29c1b2863895001850f866f9973",
+    productionSqlMd5: "152efc7a82ca2b47c6c1ac2ab86bd24e",
+    reason: "The deployed historical SQL contains an earlier reservation trigger design; subsequent production migrations replaced it with the active order-item reservation and order-finalization triggers present in the schema snapshot."
   }]
 ]);
 
@@ -109,8 +115,26 @@ try {
           existingVersion.name !== name ||
           normalizeSql(appliedSql) !== normalizeSql(sql)
         ) {
-          throw new Error(
-            `Migration version ${version} already exists in production history with different identity or SQL.`
+          const approved = reviewedHistoricalAliases.get(filename);
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\\0${sql}`)
+            .digest("hex");
+          const productionSqlMd5 = createHash("md5")
+            .update(appliedSql)
+            .digest("hex");
+          if (
+            !approved ||
+            approved.productionVersion !== version ||
+            existingVersion.name !== name ||
+            localBlobSha !== approved.localGitBlobSha ||
+            productionSqlMd5 !== approved.productionSqlMd5
+          ) {
+            throw new Error(
+              `Migration version ${version} already exists in production history with different identity or SQL.`
+            );
+          }
+          console.log(
+            `Reconciled reviewed same-version historical alias: ${filename}. ${approved.reason}`
           );
         }
         continue;
