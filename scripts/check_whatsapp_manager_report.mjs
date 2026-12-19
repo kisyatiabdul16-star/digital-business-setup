@@ -9,4 +9,6 @@ assert.match(source, /report\.fulfilled_sales_value/);
 assert.ok(!source.includes("report.credit_outstanding"), "Customer debt must not appear in business reports.");
 assert.match(source, /Permission denied/);
 assert.ok(!source.includes("report.paid_total") && !source.includes("report.unpaid_total"));
+assert.match(source, /const canViewOrderAmounts = \["owner", "manager"\]/);
+assert.match(source, /canViewOrderAmounts \? " · " \+ money\(order\.total, order\.currency\) : ""/);
 console.log("WhatsApp seven-day completed-order business report checks passed.");
