@@ -2021,7 +2021,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
 
   if (/^SUPPLIER\s+FEDHA$/i.test(message)) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Ripoti ya fedha za suppliers inapatikana kwa mmiliki au meneja pekee.";
-    const result=await admin.rpc("whatsapp_supplier_finance_snapshot",{p_sender_hash:senderHash});
+    const result=await admin.rpc("whatsapp_supplier_finance_snapshot",{p_shop_id:operator.shop_id});
     if(result.error) throw new Error("supplier_finance_snapshot_failed");
     const rows=Array.isArray(result.data?.invoices)?result.data.invoices:[];
     const totals=Array.isArray(result.data?.totals_by_currency)?result.data.totals_by_currency:[];
@@ -2584,7 +2584,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     if(Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0,10)!==dateValue) return "Tarehe si sahihi. Tumia muundo YYYY-MM-DD, mfano 2026-12-20.";
     const result=await admin.rpc("whatsapp_set_purchase_order_commitment",{
       p_shop_id:operator.shop_id,p_order_reference:commitmentMatch[1].toUpperCase(),
-      p_expected_delivery_date:dateValue,
+      p_expected_delivery_date:dateValue,p_actor_user_id:operator.user_id || null,
     });
     if(result.error) return "Tarehe ya ahadi haijahifadhiwa. Hakiki PO iliyotumwa na tarehe isiwe ya zamani.";
     return "TAREHE YA AHADI IMEHIFADHIWA ✓\nPO: "+result.data.reference+"\nSupplier ameahidi kuleta bidhaa: "+result.data.expected_delivery_date+"\nTarehe hii itatumika kupima uwasilishaji kwa wakati.";
@@ -2621,7 +2621,6 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       p_sender_hash:senderHash,p_order_reference:claimOpenMatch[1].toUpperCase(),
       p_product_name:claimOpenMatch[2].trim(),p_quantity:Number(claimOpenMatch[3]),
       p_claim_reason:claimOpenMatch[4].trim(),p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"supplier-claim-open"),
-      p_actor_user_id:operator.user_id || null,
     });
     if(result.error) {
       const detail=result.error.message || "";
@@ -2651,7 +2650,6 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       p_sender_hash:senderHash,p_claim_reference:claimResponseMatch[1].toUpperCase(),
       p_supplier_accepted:accepted,p_resolution_method:claimResponseMatch[3].toLowerCase(),
       p_note:claimResponseMatch[4].trim(),p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"supplier-claim-response"),
-      p_actor_user_id:operator.user_id || null,
     });
     if(result.error) return "Jibu halikuhifadhiwa. Hakiki rejea ya dai, hali yake na aina ya suluhisho.";
     return "JIBU LA SUPPLIER LIMEREKODIWA ✓\nDai: "+result.data.reference+"\nHali: "+result.data.status.toUpperCase()+"\nSuluhisho lililopangwa: "+result.data.expected_resolution+"\n"+(accepted?"Baada ya replacement/refund/credit note kutekelezwa kweli, tumia CLAIM FUNGA "+result.data.reference+" | maelezo ya ushahidi.":"Supplier amekataa dai; hakuna refund au stock iliyobadilishwa moja kwa moja.");
@@ -2663,7 +2661,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     const result=await admin.rpc("whatsapp_return_supplier_claim_goods_authorized",{
       p_sender_hash:senderHash,p_claim_reference:claimReturnMatch[1].toUpperCase(),
       p_quantity:Number(claimReturnMatch[2]),p_note:claimReturnMatch[3].trim(),
-      p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"supplier-claim-return"),p_actor_user_id:operator.user_id || null,
+      p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"supplier-claim-return"),
     });
     if(result.error) return "Bidhaa hazijarekodiwa kurudishwa. Hakiki dai limekubaliwa na kiasi kilichozuiwa kwenye stock.";
     return "BIDHAA ZIMERUDISHWA KWA SUPPLIER ✓\nDai: "+result.data.reference+"\nZilizorudishwa sasa: "+result.data.quantity_returned_now+
@@ -2681,7 +2679,6 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       p_sender_hash:senderHash,p_claim_reference:claimReplacementMatch[1].toUpperCase(),
       p_location_name:claimReplacementMatch[2].trim(),p_quantity:received,p_quantity_damaged:damaged,
       p_note:claimReplacementMatch[5].trim(),p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"supplier-claim-replacement"),
-      p_actor_user_id:operator.user_id || null,
     });
     if(result.error) return "Bidhaa za kubadilishiwa hazijapokelewa. Hakiki dai limekubaliwa kwa replacement, location na kiasi kilichobaki.";
     return "BIDHAA ZA KUBADILISHIWA ZIMEPOKELEWA ✓\nDai: "+result.data.reference+
@@ -2698,7 +2695,6 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     const result=await admin.rpc("whatsapp_settle_supplier_claim_authorized",{
       p_sender_hash:senderHash,p_claim_reference:claimCloseMatch[1].toUpperCase(),
       p_settlement_note:claimCloseMatch[2].trim(),p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"supplier-claim-settle"),
-      p_actor_user_id:operator.user_id || null,
     });
     if(result.error) return "Dai halijafungwa. Hakikisha supplier alikubali dai na suluhisho limetekelezwa kweli.";
     return "DAI LIMEFUNGWA ✓\nRejea: "+result.data.reference+"\nSuluhisho: "+result.data.resolution_method+"\nKiasi kilichodaiwa: "+result.data.quantity_claimed+"\nMaelezo yamehifadhiwa kwenye audit trail. Hakuna malipo au stock iliyobadilishwa na mfumo.";
@@ -2706,7 +2702,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
 
   if(/^CLAIMS$/i.test(message)) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Orodha ya madai inapatikana kwa mmiliki au meneja pekee.";
-    const result=await admin.rpc("whatsapp_supplier_claim_snapshot_authorized",{p_shop_id:operator.shop_id});
+    const result=await admin.rpc("whatsapp_supplier_claim_snapshot_authorized",{p_sender_hash:senderHash});
     if(result.error) throw new Error("supplier_claim_snapshot_failed");
     const rows=Array.isArray(result.data?.claims)?result.data.claims:[];
     if(!rows.length) return "MADAI YA SUPPLIER\nBado hakuna madai yaliyofunguliwa. Fungua kwa CLAIM FUNGUA PO | bidhaa | kiasi | sababu.";
