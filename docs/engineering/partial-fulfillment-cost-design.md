@@ -1,0 +1,89 @@
+# Partial fulfillment COGS and write-off design
+
+Status: design proposal only — no production SQL has been changed.
+
+Related: GitHub issue #27.
+
+## Live-schema findings
+
+The live database currently has the following relevant functions and behavior:
+
+- `private.capture_inventory_sale_cost_allocations()` is triggered after inventory movement inserts, but currently gates allocation on the order being `completed` and on total committed quantity matching the full order-item quantity.
+- Partial fulfillment creates `sale_commit` inventory movements while the order remains `confirmed`. The later order-completion function does not call the cost-allocation function. This means partial fulfillment can miss COGS, including after the order is eventually completed.
+- `private.capture_inventory_adjustment_out_cost_writeoff()` can return without a valuation event when cost positions have zero/multiple currencies, provisional/unvalued positions, or insufficient valued good units. The stock movement can still exist without a corresponding cost journal.
+- Current live inventory/cost source tables returned zero rows during the read-only audit. Therefore these findings are function-path findings, not validated against populated production examples.
+
+## Proposed accounting policy for review
+
+**Preferred default: recognize inventory COGS when the `sale_commit` movement removes stock from on-hand inventory.**
+
+Reason: the current inventory ledger decrements on-hand and reservation at dispatch. Delaying cost recognition until order completion creates a timing mismatch between the stock ledger and expense recognition. If the business's contractual control-transfer point is delivery rather than dispatch, the product/accounting policy must explicitly say so and the inventory movement model must represent stock-in-transit separately. Do not silently treat order completion as delivery.
+
+Damaged/lost stock is not sale COGS. It should use a separate inventory write-off expense account and event source, with the reason and actor retained in the append-only audit trail.
+
+This policy needs owner/accountant approval before implementation.
+
+## Required transaction behavior
+
+### Sale dispatch
+
+1. Process each `sale_commit` movement in the same database transaction as the balance change.
+2. Resolve eligible cost-source layers for the exact shop, location, product, and variant (or explicitly documented transfer policy).
+3. Lock selected source layers in deterministic FIFO order to prevent concurrent dispatches from consuming the same units.
+4. Allocate only the quantity in that movement, never the full order-item quantity by assumption.
+5. Split a movement across multiple FIFO layers when required; retain source-layer IDs, quantities, currency, unit cost, and extended cost.
+6. Persist an immutable allocation linked to the unique inventory movement ID. Enforce uniqueness so retries cannot duplicate allocations.
+7. Post a balanced journal entry in the same transaction, with a unique source key tied to the movement/allocation. Debit COGS and credit inventory valuation.
+8. If valuation is missing, ambiguous, provisional, currency-inconsistent, or insufficient, fail the stock commit transaction with a clear error. Do not invent a cost or silently skip the journal.
+
+### Damaged/lost/write-off
+
+1. Keep damaged/lost quantities distinct from good dispatched quantities.
+2. For a write-off movement, resolve and lock cost layers under the approved valuation method.
+3. Persist a write-off valuation event linked uniquely to the movement and reason.
+4. Post a balanced journal (debit write-off expense; credit inventory valuation) in the same transaction.
+5. If reliable valuation is unavailable, reject the write-off movement pending cost reconciliation, or use an explicitly approved suspense workflow that blocks period close. Never silently return.
+6. Ensure a movement cannot be counted both as sale COGS and write-off expense.
+
+## Idempotency and concurrency invariants
+
+- One source inventory movement can have at most one complete cost-allocation result for its committed quantity.
+- Sum of allocation quantities equals the movement's absolute `delta_on_hand` for costed outgoing movements.
+- Sum of allocated extended cost equals the journal amount, at currency precision.
+- A retried request returns the original result and cannot create extra allocation rows or journals.
+- Concurrent dispatches cannot over-consume a cost layer.
+- Never aggregate different currencies into one valuation or journal line.
+- A failed valuation/journal insert rolls back the stock movement and balance mutation atomically.
+
+## Test matrix before migration
+
+| Scenario | Expected result |
+|---|---|
+| One dispatch for full quantity | Exact committed quantity allocated; one balanced COGS journal |
+| Several partial dispatches | Each movement allocated once; total equals total committed units |
+| One movement spanning two FIFO layers | Correct split quantities and extended cost |
+| Two concurrent dispatches against same layer | No double consumption; serialization/locking preserves available layer quantity |
+| Retry same request | Original result returned; no duplicate movements, allocations, or journals |
+| Reuse request ID with changed payload | Explicit mismatch error |
+| No cost layer / insufficient valued quantity | Entire stock commit rolls back |
+| Provisional or unvalued layer | No silent skip; stock commit blocked |
+| Mixed currencies | No mixed-currency valuation; operation blocked or explicitly routed by policy |
+| Damaged write-off | Write-off valuation and balanced write-off journal, not sale COGS |
+| Lost write-off | Same valuation integrity with distinct reason |
+| Repeated write-off request | Idempotent; no duplicate write-off or journal |
+| Multiple locations / variants | Cost source scoped to exact inventory identity |
+| Journal insertion failure | Movement, allocation and balance changes all roll back |
+| Reconciliation | No outgoing costed movement without complete allocation and matching journal |
+
+## Deployment gates
+
+- Approve dispatch vs delivery recognition policy.
+- Confirm actual table constraints, unique keys, trigger order, and currency precision against the current schema.
+- Implement on a disposable database or deterministic SQL fixture with representative cost layers.
+- Run the complete test matrix, including concurrency and forced journal failures.
+- Add reconciliation queries and static contract tests.
+- Only then prepare a migration for review. No production migration, function replacement, or deployment is authorized by this design note.
+
+## Scope boundary
+
+This is internal inventory cost accounting only. Customer-to-merchant sale payments remain completely outside Khan Digital: no collection, custody, transfer, settlement, verification, payment gateway, refund handling, or customer-payment ledger.
