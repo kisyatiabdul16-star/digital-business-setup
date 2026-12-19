@@ -85,6 +85,12 @@ const reviewedHistoricalAliases = new Map([
     localGitBlobSha: "58a0f0095223fe24db40752936f8a08bc0de412f",
     productionSqlMd5: "8d816ed57f817f2a7951cb9a3c208d88",
     reason: "The exact local Git blob and deployed SQL checksum are pinned. The production SECURITY DEFINER function definition was independently verified against the local migration, with an empty search_path. A later deployed migration (20261219133737) revoked execution from PUBLIC, anon, authenticated, and service_role; the current production ACL confirms nobody can execute this legacy customer-credit statement endpoint. The older grant must not be replayed."
+  }],
+  ["20261213164157_whatsapp_customer_delivery_tracking.sql", {
+    productionVersion: "20261213164157",
+    localGitBlobSha: "d876095a1044471dafa8839a7e927489c75c7186",
+    productionSqlMd5: "fd8b34de51140d30eb6ffc2a745e5949",
+    reason: "The exact local Git blob and deployed migration-history SQL checksum are pinned. The production function was independently verified to have the same customer/shop-scoped lookup behavior, SECURITY DEFINER with an empty search_path, and execution restricted to service_role; the private fulfillment-event mutation guard is also revoked from public, anon, authenticated, and service_role. The deployed function body differs only in formatting. Represent this already-deployed historical migration without replay."
   }]
 ]);
 
