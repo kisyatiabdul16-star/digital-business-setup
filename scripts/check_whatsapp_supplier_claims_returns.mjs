@@ -67,15 +67,15 @@ for (const fn of protectedFunctions) {
   assert.ok(authorizedMigration.includes(`REVOKE ALL ON FUNCTION public.${fn}(`), `legacy revoke missing: ${fn}`);
   assert.ok(authorizedMigration.includes(`public.${fn}_authorized(`), `authorized wrapper missing: ${fn}`);
 }
-assert.equal((authorizedMigration.match(/public\\.whatsapp_manager_context\\(p_sender_hash\\)/g)||[]).length,6,
+assert.equal(authorizedMigration.split("public.whatsapp_manager_context(p_sender_hash)").length-1,6,
   "all six wrappers must validate the active sender context");
-assert.equal((authorizedMigration.match(/v_context\\.operator_role NOT IN \\('owner','manager'\\)/g)||[]).length,6,
+assert.equal(authorizedMigration.split("v_context.operator_role NOT IN ('owner','manager')").length-1,6,
   "all six wrappers must enforce owner/manager roles");
 for (const fn of protectedFunctions) {
   assert.ok(webhook.includes(`admin.rpc("${fn}_authorized"`), `webhook wrapper call missing: ${fn}`);
   assert.ok(!webhook.includes(`admin.rpc("${fn}"`), `webhook must not call legacy RPC: ${fn}`);
 }
 assert.match(authorizedMigration,/SET search_path TO ''/);
-assert.match(authorizedMigration,/GRANT EXECUTE ON FUNCTION public\\.whatsapp_open_supplier_claim_authorized.*TO service_role/s);
-assert.match(authorizedMigration,/GRANT EXECUTE ON FUNCTION public\\.whatsapp_receive_supplier_claim_replacement_authorized.*TO service_role/s);
+assert.ok(authorizedMigration.includes("GRANT EXECUTE ON FUNCTION public.whatsapp_open_supplier_claim_authorized(text,text,text,bigint,text,uuid) TO service_role;"));
+assert.ok(authorizedMigration.includes("GRANT EXECUTE ON FUNCTION public.whatsapp_receive_supplier_claim_replacement_authorized(text,text,text,bigint,bigint,text,uuid) TO service_role;"));
 console.log("KhanWHSP supplier claims and returns checks passed.");
