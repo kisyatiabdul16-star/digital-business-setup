@@ -2021,7 +2021,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
 
   if (/^SUPPLIER\s+FEDHA$/i.test(message)) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Ripoti ya fedha za suppliers inapatikana kwa mmiliki au meneja pekee.";
-    const result=await admin.rpc("whatsapp_supplier_finance_snapshot",{p_shop_id:operator.shop_id});
+    const result=await admin.rpc("whatsapp_supplier_finance_snapshot",{p_sender_hash:senderHash});
     if(result.error) throw new Error("supplier_finance_snapshot_failed");
     const rows=Array.isArray(result.data?.invoices)?result.data.invoices:[];
     const totals=Array.isArray(result.data?.totals_by_currency)?result.data.totals_by_currency:[];
@@ -2584,7 +2584,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     if(Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0,10)!==dateValue) return "Tarehe si sahihi. Tumia muundo YYYY-MM-DD, mfano 2026-12-20.";
     const result=await admin.rpc("whatsapp_set_purchase_order_commitment",{
       p_shop_id:operator.shop_id,p_order_reference:commitmentMatch[1].toUpperCase(),
-      p_expected_delivery_date:dateValue,p_actor_user_id:operator.user_id || null,
+      p_expected_delivery_date:dateValue,
     });
     if(result.error) return "Tarehe ya ahadi haijahifadhiwa. Hakiki PO iliyotumwa na tarehe isiwe ya zamani.";
     return "TAREHE YA AHADI IMEHIFADHIWA ✓\nPO: "+result.data.reference+"\nSupplier ameahidi kuleta bidhaa: "+result.data.expected_delivery_date+"\nTarehe hii itatumika kupima uwasilishaji kwa wakati.";
@@ -2617,8 +2617,8 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
   const claimOpenMatch=message.match(/^CLAIM\s+FUNGUA\s+([A-Z0-9-]{3,40})\s*\|\s*(.{1,160}?)\s*\|\s*([0-9]{1,10})\s*\|\s*(.{3,500})$/i);
   if(claimOpenMatch) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kufungua madai ya supplier kunaruhusiwa kwa mmiliki au meneja pekee.";
-    const result=await admin.rpc("whatsapp_open_supplier_claim",{
-      p_shop_id:operator.shop_id,p_order_reference:claimOpenMatch[1].toUpperCase(),
+    const result=await admin.rpc("whatsapp_open_supplier_claim_authorized",{
+      p_sender_hash:senderHash,p_order_reference:claimOpenMatch[1].toUpperCase(),
       p_product_name:claimOpenMatch[2].trim(),p_quantity:Number(claimOpenMatch[3]),
       p_claim_reason:claimOpenMatch[4].trim(),p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"supplier-claim-open"),
       p_actor_user_id:operator.user_id || null,
@@ -2647,8 +2647,8 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
   if(claimResponseMatch) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kurekodi jibu la supplier kunaruhusiwa kwa mmiliki au meneja pekee.";
     const accepted=claimResponseMatch[2].toUpperCase()==="KUBALI";
-    const result=await admin.rpc("whatsapp_respond_supplier_claim",{
-      p_shop_id:operator.shop_id,p_claim_reference:claimResponseMatch[1].toUpperCase(),
+    const result=await admin.rpc("whatsapp_respond_supplier_claim_authorized",{
+      p_sender_hash:senderHash,p_claim_reference:claimResponseMatch[1].toUpperCase(),
       p_supplier_accepted:accepted,p_resolution_method:claimResponseMatch[3].toLowerCase(),
       p_note:claimResponseMatch[4].trim(),p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"supplier-claim-response"),
       p_actor_user_id:operator.user_id || null,
@@ -2660,8 +2660,8 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
   const claimReturnMatch=message.match(/^CLAIM\s+RUDISHA\s+(SC-[A-Z0-9]{8})\s*\|\s*([0-9]{1,10})\s*\|\s*(.{3,500})$/i);
   if(claimReturnMatch) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kurekodi kurudisha bidhaa kwa supplier kunaruhusiwa kwa mmiliki au meneja pekee.";
-    const result=await admin.rpc("whatsapp_return_supplier_claim_goods",{
-      p_shop_id:operator.shop_id,p_claim_reference:claimReturnMatch[1].toUpperCase(),
+    const result=await admin.rpc("whatsapp_return_supplier_claim_goods_authorized",{
+      p_sender_hash:senderHash,p_claim_reference:claimReturnMatch[1].toUpperCase(),
       p_quantity:Number(claimReturnMatch[2]),p_note:claimReturnMatch[3].trim(),
       p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"supplier-claim-return"),p_actor_user_id:operator.user_id || null,
     });
@@ -2677,8 +2677,8 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kupokea bidhaa za kubadilishiwa kunaruhusiwa kwa mmiliki au meneja pekee.";
     const received=Number(claimReplacementMatch[3]),damaged=Number(claimReplacementMatch[4]);
     if(damaged>received) return "Bidhaa zilizoharibika haziwezi kuzidi zilizofika.";
-    const result=await admin.rpc("whatsapp_receive_supplier_claim_replacement",{
-      p_shop_id:operator.shop_id,p_claim_reference:claimReplacementMatch[1].toUpperCase(),
+    const result=await admin.rpc("whatsapp_receive_supplier_claim_replacement_authorized",{
+      p_sender_hash:senderHash,p_claim_reference:claimReplacementMatch[1].toUpperCase(),
       p_location_name:claimReplacementMatch[2].trim(),p_quantity:received,p_quantity_damaged:damaged,
       p_note:claimReplacementMatch[5].trim(),p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"supplier-claim-replacement"),
       p_actor_user_id:operator.user_id || null,
@@ -2695,8 +2695,8 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
   const claimCloseMatch=message.match(/^CLAIM\s+FUNGA\s+(SC-[A-Z0-9]{8})\s*\|\s*(.{3,500})$/i);
   if(claimCloseMatch) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kufunga dai kunaruhusiwa kwa mmiliki au meneja pekee.";
-    const result=await admin.rpc("whatsapp_settle_supplier_claim",{
-      p_shop_id:operator.shop_id,p_claim_reference:claimCloseMatch[1].toUpperCase(),
+    const result=await admin.rpc("whatsapp_settle_supplier_claim_authorized",{
+      p_sender_hash:senderHash,p_claim_reference:claimCloseMatch[1].toUpperCase(),
       p_settlement_note:claimCloseMatch[2].trim(),p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"supplier-claim-settle"),
       p_actor_user_id:operator.user_id || null,
     });
@@ -2706,7 +2706,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
 
   if(/^CLAIMS$/i.test(message)) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Orodha ya madai inapatikana kwa mmiliki au meneja pekee.";
-    const result=await admin.rpc("whatsapp_supplier_claim_snapshot",{p_shop_id:operator.shop_id});
+    const result=await admin.rpc("whatsapp_supplier_claim_snapshot_authorized",{p_shop_id:operator.shop_id});
     if(result.error) throw new Error("supplier_claim_snapshot_failed");
     const rows=Array.isArray(result.data?.claims)?result.data.claims:[];
     if(!rows.length) return "MADAI YA SUPPLIER\nBado hakuna madai yaliyofunguliwa. Fungua kwa CLAIM FUNGUA PO | bidhaa | kiasi | sababu.";
