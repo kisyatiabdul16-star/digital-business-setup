@@ -93,3 +93,20 @@ This audit does not authorize customer-sale payment processing. Khan Digital mus
 ## Change status
 
 This document is an audit artifact only. No production schema, data, migration history, Edge Function, or live order was changed by this audit.
+
+
+## Additional trigger and ledger verification
+
+A second read-only inspection confirmed the active trigger wiring:
+
+- Sale cost allocation is invoked by an `AFTER INSERT` trigger on `private.inventory_movements` for the allocation handler.
+- The handler's completed-order condition means an insert made while an order is merely confirmed exits without allocation.
+- The order completion trigger handles reservation finalization; there is no corresponding sale-cost allocation trigger on order status completion in the inspected trigger list.
+- The COGS journal trigger runs after an order-item cost snapshot update and requires full item quantity allocation and full sale-commit quantity.
+- Sale allocations, valuation events, cost source layers, and inventory movements are protected by immutable/no-update-delete triggers where inspected.
+
+A fresh aggregate query returned zero for sale-commit movements, sale allocation rows, valued order-item snapshots, sale-COGS journal entries, and completed tracked items without a cost snapshot. This is consistent with an absence of live sales fixtures, not a successful end-to-end costing test.
+
+## Repository branch artifact
+
+This audit was committed on the isolated branch `audit/migration-source-recovery`. It has not been merged into `main` and does not trigger a production deployment.
