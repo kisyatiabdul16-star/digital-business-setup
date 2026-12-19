@@ -49,6 +49,12 @@ const reviewedHistoricalAliases = new Map([
     localGitBlobSha: "2ce65d7187c84b31d29459bc1d27cc71bd9404f0",
     productionSqlMd5: "925d69559dbce306799c7e01b9e07d89",
     reason: "The same-version production history row contains the deployed SQL form of this inventory adjustment fix, with equivalent function behavior but different formatting and local variable names. Both exact SQL identities are pinned so the already-deployed historical migration is represented without replay."
+  }],
+  ["20261213161722_whatsapp_customer_credit_ledger.sql", {
+    productionVersion: "20261213161722",
+    localGitBlobSha: "f23f4764074ee8ef1e73ace2280217333a477c61",
+    productionSqlMd5: "71893067b7e28701839b34467caa92e1",
+    reason: "The exact local migration and deployed historical SQL identities are pinned. The production schema snapshot was independently checked to contain both credit-ledger tables, their constraints and indexes, RLS, append-only triggers, and all three RPCs; the live RPC definitions are further hardened than this historical migration. The already-deployed schema is represented without replay."
   }]
 ]);
 
