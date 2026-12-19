@@ -14,6 +14,13 @@ for (const token of [
   "KM_DEBTS",
   "DENI LANGU",
   "DENI ONGEZA",
+  "customer_credit_outstanding_by_shop_currency",
+  "credit_outstanding",
+  "Deni la wateja lililobaki",
+  "MADENI YALIYOSALIA",
+  "Outstanding customer credit",
+  "Reports, credit, branches",
+  "Ripoti, madeni, matawi",
 ]) assert.ok(!source.includes(token), "WhatsApp still exposes a customer debt workflow: " + token);
 
 assert.match(source, /KM_COSTS: "GHARAMA"/);
