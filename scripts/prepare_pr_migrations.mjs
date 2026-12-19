@@ -171,8 +171,26 @@ try {
           existing.name !== name ||
           normalizeSql(appliedSql) !== normalizeSql(sql)
         ) {
-          throw new Error(
-            `Local migration ${filename} does not exactly match production history for version ${version}; refusing to mark it applied.`
+          const approved = reviewedHistoricalAliases.get(filename);
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
+            .digest("hex");
+          const productionSqlMd5 = createHash("md5")
+            .update(appliedSql)
+            .digest("hex");
+          if (
+            !approved ||
+            approved.productionVersion !== version ||
+            existing.name !== name ||
+            localBlobSha !== approved.localGitBlobSha ||
+            productionSqlMd5 !== approved.productionSqlMd5
+          ) {
+            throw new Error(
+              `Local migration ${filename} does not exactly match production history for version ${version}; refusing to mark it applied.`
+            );
+          }
+          console.log(
+            `Reconciled reviewed same-version historical alias: ${filename}. ${approved.reason}`
           );
         }
         continue;
