@@ -168,7 +168,7 @@ try {
           .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
           .digest("hex");
         const remoteSql = remote && Array.isArray(remote.statements)
-          ? remote.statements.join("\\n")
+          ? remote.statements.join("\n")
           : "";
         const remoteSqlMd5 = remote
           ? createHash("md5").update(remoteSql).digest("hex")
