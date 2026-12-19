@@ -111,3 +111,29 @@ jobs:
         run: node scripts/check_whatsapp_webhook_recovery.mjs
       - name: Check WhatsApp operational health snapshot
         run: node scripts/check_whatsapp_operational_health.mjs
+
+  migration-reset:
+    name: Rebuild schema from all migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: v2.stable
+      - name: Verify CLI version
+        run: supabase --version
+      - name: Start isolated local Postgres
+        run: >-
+          supabase start
+          -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,
+          postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - name: Apply every repository migration to a clean local database
+        run: supabase db reset --local --no-seed
+      - name: Verify migration history is complete
+        run: supabase migration list --local
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup
