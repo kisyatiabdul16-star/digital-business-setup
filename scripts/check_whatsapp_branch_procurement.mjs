@@ -20,8 +20,21 @@ assert.match(tables, /whatsapp_branch_purchase_requests_converted_po_fk/);
 assert.match(core, /Staff operator is not assigned to this branch/);
 assert.match(core, /Only draft branch requests can be edited/);
 assert.match(core, /Submitted for central procurement review/);
+assert.match(core, /Active owner or manager required/);
+assert.match(core, /Target operator is not active/);
+assert.match(core, /Location assignments are only for staff operators/);
+assert.match(core, /Staff operator is not assigned to this branch/g);
+assert.match(core, /Only the request creator can edit this draft/);
+assert.match(core, /Only the request creator can submit this draft/);
+
 assert.match(workflow, /Requester cannot approve own branch request/);
 assert.match(workflow, /Manager-originated request requires owner approval/);
+assert.match(workflow, /Active owner or manager required/g);
+assert.match(workflow, /Requester cannot reject own branch request/);
+assert.match(workflow, /Requester cannot convert own branch request/);
+assert.match(snapshot, /v_role IN \\('owner','manager'\\) OR EXISTS/g);
+assert.match(snapshot, /CASE WHEN v_role IN \\('owner','manager'\\) THEN/);
+
 assert.match(workflow, /whatsapp_request_purchase_approval/);
 assert.match(idempotency, /\x27duplicate\x27,true/);
 assert.match(idempotency, /v_req.status=\x27converted\x27/);
