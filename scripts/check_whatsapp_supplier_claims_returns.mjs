@@ -69,7 +69,7 @@ for (const fn of protectedFunctions) {
 }
 assert.equal(authorizedMigration.split("public.whatsapp_manager_context(p_sender_hash)").length-1,6,
   "all six wrappers must validate the active sender context");
-assert.equal(authorizedMigration.split("v_context.operator_role NOT IN ('owner','manager')").length-1,6,
+assert.equal(authorizedMigration.split("COALESCE(v_context.operator_role,'') NOT IN ('owner','manager')").length-1,6,
   "all six wrappers must enforce owner/manager roles");
 for (const fn of protectedFunctions) {
   assert.ok(webhook.includes(`admin.rpc("${fn}_authorized"`), `webhook wrapper call missing: ${fn}`);
