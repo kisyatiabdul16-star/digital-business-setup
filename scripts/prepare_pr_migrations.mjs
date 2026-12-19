@@ -1,0 +1,150 @@
+import { readdir, readFile, writeFile } from "node:fs/promises";
+import { basename, join, resolve } from "node:path";
+import pg from "pg";
+
+const { Client } = pg;
+const mode = process.argv[2] ?? "prepare";
+const migrationDir = resolve("supabase/migrations");
+const localDbUrl = process.env.LOCAL_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+const changedPaths = (process.env.PR_MIGRATION_FILES ?? "")
+  .split(/\r?\n/)
+  .map((value) => value.trim())
+  .filter(Boolean);
+
+function parseMigration(filename) {
+  const match = filename.match(/^(\d{14})_(.+)\.sql$/);
+  if (!match) throw new Error(`Invalid migration filename: ${filename}`);
+  return { version: match[1], name: match[2] };
+}
+
+function normalizeSql(value) {
+  return String(value ?? "").replace(/\r\n/g, "\n").trim();
+}
+
+const client = new Client({ connectionString: localDbUrl });
+await client.connect();
+
+try {
+  const migrationFiles = (await readdir(migrationDir))
+    .filter((filename) => filename.endsWith(".sql"))
+    .sort();
+  const migrationSet = new Set(migrationFiles);
+
+  if (mode === "prepare") {
+    const result = await client.query(
+      "select version, name, statements from supabase_migrations.schema_migrations order by version"
+    );
+    const rows = result.rows;
+    const byVersion = new Map(rows.map((row) => [row.version, row]));
+    const byName = new Map();
+    for (const row of rows) {
+      if (!byName.has(row.name)) byName.set(row.name, []);
+      byName.get(row.name).push(row);
+    }
+    const maxRemoteVersion = rows.reduce(
+      (max, row) => row.version > max ? row.version : max,
+      ""
+    );
+
+    const pending = new Set();
+    const aliases = new Map();
+
+    for (const relativePath of changedPaths) {
+      if (!relativePath.startsWith("supabase/migrations/")) {
+        throw new Error(`Changed path is outside migrations: ${relativePath}`);
+      }
+      const filename = basename(relativePath);
+      if (!migrationSet.has(filename)) {
+        throw new Error(`Added migration is missing from checkout: ${filename}`);
+      }
+      const { version, name } = parseMigration(filename);
+      const sql = await readFile(join(migrationDir, filename), "utf8");
+      const existingVersion = byVersion.get(version);
+      const namedRows = byName.get(name) ?? [];
+      const exactNamedMatch = namedRows.find((row) => {
+        const appliedSql = Array.isArray(row.statements) ? row.statements.join("\n") : "";
+        return normalizeSql(appliedSql) === normalizeSql(sql);
+      });
+
+      if (existingVersion) {
+        const appliedSql = Array.isArray(existingVersion.statements)
+          ? existingVersion.statements.join("\n")
+          : "";
+        if (
+          existingVersion.name !== name ||
+          normalizeSql(appliedSql) !== normalizeSql(sql)
+        ) {
+          throw new Error(
+            `Migration version ${version} already exists in production history with different identity or SQL.`
+          );
+        }
+        continue;
+      }
+
+      if (namedRows.length > 0) {
+        if (!exactNamedMatch) {
+          throw new Error(
+            `Migration name "${name}" already exists in production, but its SQL differs. Refusing to replay it.`
+          );
+        }
+        aliases.set(filename, exactNamedMatch);
+        continue;
+      }
+
+      if (maxRemoteVersion && version <= maxRemoteVersion) {
+        throw new Error(
+          `New migration ${filename} is not newer than production history ${maxRemoteVersion}. Create a fresh timestamp.`
+        );
+      }
+      pending.add(filename);
+    }
+
+    for (const filename of migrationFiles) {
+      if (pending.has(filename)) continue;
+      const { version, name } = parseMigration(filename);
+      const existing = byVersion.get(version);
+      if (existing) {
+        if (existing.name !== name) {
+          throw new Error(
+            `Local migration ${filename} collides with production version ${version} (${existing.name}).`
+          );
+        }
+        continue;
+      }
+      const alias = aliases.get(filename);
+      await client.query(
+        `insert into supabase_migrations.schema_migrations (version, name, statements)
+         values ($1, $2, $3)
+         on conflict (version) do nothing`,
+        [version, name, alias?.statements ?? null]
+      );
+    }
+
+    const pendingFiles = [...pending].sort();
+    await writeFile("/tmp/pr-pending-migrations.txt", pendingFiles.join("\n"), "utf8");
+    console.log(
+      `Prepared schema snapshot history: ${migrationFiles.length - pendingFiles.length} historical/aliased files marked applied; ${pendingFiles.length} new PR migration(s) will execute.`
+    );
+    for (const filename of pendingFiles) console.log(`Pending: ${filename}`);
+  } else if (mode === "verify") {
+    const pendingText = await readFile("/tmp/pr-pending-migrations.txt", "utf8");
+    const pendingFiles = pendingText.split(/\r?\n/).filter(Boolean);
+    const result = await client.query(
+      "select version from supabase_migrations.schema_migrations"
+    );
+    const versions = new Set(result.rows.map((row) => row.version));
+    for (const filename of pendingFiles) {
+      const { version } = parseMigration(filename);
+      if (!versions.has(version)) {
+        throw new Error(`PR migration was not recorded as applied: ${filename}`);
+      }
+    }
+    console.log(
+      `Verified ${pendingFiles.length} PR migration(s); local history now contains ${versions.size} applied version(s).`
+    );
+  } else {
+    throw new Error(`Unknown mode: ${mode}`);
+  }
+} finally {
+  await client.end();
+}
