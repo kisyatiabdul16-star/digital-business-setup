@@ -56,6 +56,12 @@ const reviewedHistoricalAliases = new Map([
     productionSqlMd5: "71893067b7e28701839b34467caa92e1",
     reason: "The exact local migration and deployed historical SQL identities are pinned. The production schema snapshot was independently checked to contain both credit-ledger tables, their constraints and indexes, RLS, append-only triggers, and all three RPCs; the live RPC definitions are further hardened than this historical migration. The already-deployed schema is represented without replay."
   }],
+  ["20261213162431_whatsapp_customer_credit_order_and_payment_guards.sql", {
+    productionVersion: "20261213162431",
+    localGitBlobSha: "f8e8abcf32975e38f4473fcabbbebd203a9d22f2",
+    productionSqlMd5: "ed8209d2d28d283f05e91193adde2486",
+    reason: "The exact local Git blob and deployed SQL checksum are pinned. The only difference between the local file and deployed history SQL is the local file's 78-byte leading descriptive comment; the executable SQL body is identical. This already-deployed historical migration is represented without replay."
+  }],
   ["20261213162148_whatsapp_customer_credit_summary_manager_only.sql", {
     productionVersion: "20261213162148",
     localGitBlobSha: "5cf6c970de50905869713a432233b429db3d630e",
