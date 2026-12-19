@@ -37,6 +37,12 @@ const reviewedHistoricalAliases = new Map([
     localGitBlobSha: "98eb4e2e6d9cc29c1b2863895001850f866f9973",
     productionSqlMd5: "152efc7a82ca2b47c6c1ac2ab86bd24e",
     reason: "The deployed historical SQL contains an earlier reservation trigger design; subsequent production migrations replaced it with the active order-item reservation and order-finalization triggers present in the schema snapshot."
+  }],
+  ["20261213160433_inventory_order_item_reservation_hotfix.sql", {
+    productionVersion: "20261213160433",
+    localGitBlobSha: "d6334588a873332a155c2f3cb6417aafb4f554fc",
+    productionSqlMd5: "de9542362800c8f3c1750f8be9f6efc1",
+    reason: "The same-version production history row contains the deployed predecessor SQL for this inventory reservation hotfix; both the exact local Git blob and exact deployed SQL checksum are pinned so this historical migration is represented without replay."
   }]
 ]);
 
