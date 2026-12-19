@@ -171,6 +171,16 @@ jobs:
         run: |
           set -euo pipefail
           node -e 'const fs=require("fs"); const u=new URL(process.env.SUPABASE_DB_URL); if (u.hostname.endsWith(".pooler.supabase.com") && decodeURIComponent(u.username)==="postgres") u.username="postgres.mrtfagryspzupulbutra"; const values={PGHOST:u.hostname,PGPORT:u.port||"5432",PGUSER:decodeURIComponent(u.username),PGDATABASE:decodeURIComponent(u.pathname.slice(1)),PGPASSWORD:decodeURIComponent(u.password),PGSSLMODE:"require"}; if (!values.PGHOST || !values.PGUSER || !values.PGDATABASE || !values.PGPASSWORD) throw new Error("Incomplete PostgreSQL connection URI"); console.log("::add-mask::"+values.PGPASSWORD); for (const [k,v] of Object.entries(values)) fs.appendFileSync(process.env.GITHUB_ENV, k+"<<KHAN_ENV_END\n"+v+"\nKHAN_ENV_END\n"); console.log("PostgreSQL host="+values.PGHOST+" port="+values.PGPORT+" user="+values.PGUSER+" database="+values.PGDATABASE);'
+      - name: Diagnose direct PostgreSQL authentication safely
+        shell: bash
+        run: |
+          set -u
+          node -e 'const dns=require("node:dns").promises; const u=new URL(process.env.SUPABASE_DB_URL.trim()); const p=decodeURIComponent(u.password); console.log("Secret diagnostics: scheme="+u.protocol+" host="+u.hostname+" port="+(u.port||"5432")+" user="+decodeURIComponent(u.username)+" database="+u.pathname+" decoded_password_length="+p.length+" uri_length="+process.env.SUPABASE_DB_URL.length+" trimmed_uri_length="+process.env.SUPABASE_DB_URL.trim().length+" contains_percent_encoding="+/%[0-9a-fA-F]{2}/.test(u.password)); dns.lookup("db.mrtfagryspzupulbutra.supabase.co",{all:true}).then(a=>console.log("Direct DB DNS addresses="+a.map(x=>x.address+"(IPv"+x.family+")").join(","))).catch(e=>console.log("Direct DB DNS lookup failed: "+e.code));'
+          set +e
+          PGPASSWORD="$PGPASSWORD" psql "host=db.mrtfagryspzupulbutra.supabase.co port=5432 dbname=postgres user=postgres sslmode=require connect_timeout=8" -X -A -t -c "select current_user;"
+          direct_status=$?
+          echo "Direct PostgreSQL connection exit code=$direct_status (0 means credentials accepted; nonzero may indicate network/DNS/authentication)"
+          exit 0
       - name: Dump production schema and migration history only
         shell: bash
         run: |
