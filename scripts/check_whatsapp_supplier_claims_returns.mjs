@@ -31,12 +31,12 @@ assert.match(docs,/append-only audit events/i);
 // Every state-changing supplier-claim command must enforce the owner/manager
 // boundary in the webhook before its service-role RPC is called.
 const guardedClaimCalls = [
-  [/const claimOpenMatch=[\\s\\S]*?if\\(claimOpenMatch\\)\\s*\\{/, "whatsapp_open_supplier_claim"],
-  [/const claimResponseMatch=[\\s\\S]*?if\\(claimResponseMatch\\)\\s*\\{/, "whatsapp_respond_supplier_claim"],
-  [/const claimReturnMatch=[\\s\\S]*?if\\(claimReturnMatch\\)\\s*\\{/, "whatsapp_return_supplier_claim_goods"],
-  [/const claimReplacementMatch=[\\s\\S]*?if\\(claimReplacementMatch\\)\\s*\\{/, "whatsapp_receive_supplier_claim_replacement"],
-  [/const claimCloseMatch=[\\s\\S]*?if\\(claimCloseMatch\\)\\s*\\{/, "whatsapp_settle_supplier_claim"],
-  [/if\\(\\^CLAIMS\\$\\/i\\.test\\(message\\)\\)\\s*\\{/, "whatsapp_supplier_claim_snapshot"],
+  [/const claimOpenMatch=[\s\S]*?if\(claimOpenMatch\)\s*\{/, "whatsapp_open_supplier_claim"],
+  [/const claimResponseMatch=[\s\S]*?if\(claimResponseMatch\)\s*\{/, "whatsapp_respond_supplier_claim"],
+  [/const claimReturnMatch=[\s\S]*?if\(claimReturnMatch\)\s*\{/, "whatsapp_return_supplier_claim_goods"],
+  [/const claimReplacementMatch=[\s\S]*?if\(claimReplacementMatch\)\s*\{/, "whatsapp_receive_supplier_claim_replacement"],
+  [/const claimCloseMatch=[\s\S]*?if\(claimCloseMatch\)\s*\{/, "whatsapp_settle_supplier_claim"],
+  [/if\(\^CLAIMS\$\/i\.test\(message\)\)\s*\{/, "whatsapp_supplier_claim_snapshot"],
 ];
 for (const [branchPattern, rpcName] of guardedClaimCalls) {
   const branch = webhook.match(branchPattern);
@@ -45,11 +45,11 @@ for (const [branchPattern, rpcName] of guardedClaimCalls) {
   const rpcAt = webhook.indexOf(`admin.rpc("${rpcName}"`, start);
   assert.ok(rpcAt >= start && rpcAt - start < 900, `${rpcName} must be called inside its command handler`);
   const guardText = webhook.slice(start, rpcAt);
-  assert.match(guardText, /!\\["owner","manager"\\]\\.includes\\(String\\(operator\\.operator_role\\s*\\|\\|?\\s*""\\)\\.toLowerCase\\(\\)\\)/,
+  assert.match(guardText, /!\["owner","manager"\]\.includes\(String\(operator\.operator_role\s*\|\|?\s*""\)\.toLowerCase\(\)\)/,
     `${rpcName} must have an owner/manager guard before RPC`);
 }
-assert.match(variantMigration,/public\\.whatsapp_manager_context\\(p_sender_hash\\)/);
-assert.match(variantMigration,/v_role not in \\('owner','manager'\\)/);
-assert.match(variantMigration,/REVOKE ALL ON FUNCTION public\\.whatsapp_open_variant_supplier_claim.*FROM PUBLIC,anon,authenticated/i);
-assert.match(variantMigration,/GRANT EXECUTE ON FUNCTION public\\.whatsapp_open_variant_supplier_claim.*TO service_role/i);
+assert.match(variantMigration,/public\.whatsapp_manager_context\(p_sender_hash\)/);
+assert.match(variantMigration,/v_role not in \('owner','manager'\)/);
+assert.match(variantMigration,/REVOKE ALL ON FUNCTION public\.whatsapp_open_variant_supplier_claim.*FROM PUBLIC,anon,authenticated/i);
+assert.match(variantMigration,/GRANT EXECUTE ON FUNCTION public\.whatsapp_open_variant_supplier_claim.*TO service_role/i);
 console.log("KhanWHSP supplier claims and returns checks passed.");
