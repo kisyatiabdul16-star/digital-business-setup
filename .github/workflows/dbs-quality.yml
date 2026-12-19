@@ -223,6 +223,11 @@ jobs:
         run: |
           node scripts/prepare_pr_migrations.mjs verify
           supabase migration list --local
+      - name: Remove temporary historical migration markers
+        if: always()
+        env:
+          PGSSLMODE: disable
+        run: node scripts/prepare_pr_migrations.mjs cleanup
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup
