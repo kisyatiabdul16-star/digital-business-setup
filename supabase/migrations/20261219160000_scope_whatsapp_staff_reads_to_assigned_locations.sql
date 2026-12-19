@@ -47,27 +47,10 @@ BEGIN
       SELECT o.order_reference,o.status,
              CASE
                WHEN v_role IN ('owner','manager') THEN o.total_amount
-               ELSE (
-                 SELECT COALESCE(pg_catalog.sum(oi.line_total),0)
-                 FROM public.order_items AS oi
-                 WHERE oi.order_id = o.id
-                   AND EXISTS (
-                     SELECT 1
-                     FROM private.inventory_movements AS scoped_m
-                     JOIN private.whatsapp_operator_location_access AS scoped_a
-                       ON scoped_a.shop_id = scoped_m.shop_id
-                      AND scoped_a.location_id = scoped_m.location_id
-                      AND scoped_a.sender_hash = p_sender_hash
-                     JOIN private.inventory_locations AS scoped_l
-                       ON scoped_l.shop_id = scoped_a.shop_id
-                      AND scoped_l.id = scoped_a.location_id
-                      AND scoped_l.is_active = true
-                     WHERE scoped_m.shop_id = o.shop_id
-                       AND scoped_m.reference_type = 'order'
-                       AND scoped_m.reference_id = o.id
-                       AND scoped_m.order_item_id = oi.id
-                   )
-               )
+               -- A movement match does not establish the quantity/value attributable
+               -- to one branch. Hide monetary totals from staff until allocation
+               -- valuation exists at item-and-location granularity.
+               ELSE NULL
              END AS total_amount,
              o.currency,o.created_at
       FROM public.orders AS o
