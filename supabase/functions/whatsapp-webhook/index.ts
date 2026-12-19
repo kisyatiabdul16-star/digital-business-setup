@@ -318,7 +318,7 @@ async function sendShopManagerMenu(
         { id: "KM_DELIVERY", title: "Delivery", description: "Delivery progress and courier activity." },
         { id: "KM_STAFF", title: "Staff", description: "Team members and permissions." },
         { id: "KM_PURCHASES", title: "Purchases", description: "Suppliers and purchase orders." },
-        { id: "KM_MORE", title: "More services", description: "Reports, credit, branches and settings." },
+        { id: "KM_MORE", title: "More services", description: "Reports, stock valuation, branches and settings." },
       ]
     : [
         { id: "KM_SUMMARY", title: "Muhtasari", description: "Mauzo, oda na hali ya biashara." },
@@ -330,7 +330,7 @@ async function sendShopManagerMenu(
         { id: "KM_DELIVERY", title: "Delivery", description: "Ufuatiliaji na kazi za courier." },
         { id: "KM_STAFF", title: "Wafanyakazi", description: "Timu ya biashara na ruhusa." },
         { id: "KM_PURCHASES", title: "Manunuzi", description: "Suppliers na oda za manunuzi." },
-        { id: "KM_MORE", title: "Huduma zaidi", description: "Ripoti, madeni, matawi na mipangilio." },
+        { id: "KM_MORE", title: "Huduma zaidi", description: "Ripoti, thamani ya stock, matawi na mipangilio." },
       ];
   const visibleRows = role === "staff"
     ? rows.filter((row) => ["KM_SUMMARY", "KM_PRODUCTS", "KM_ORDERS", "KM_STOCK"].includes(row.id))
@@ -1367,7 +1367,7 @@ async function sendManagerMenu(recipient: string, language: "sw" | "en" = "sw", 
     { id: "KM_DELIVERY", title: "Delivery", description: en ? "Assign a courier and track deliveries." : "Panga courier na fuatilia usafirishaji." },
     { id: "KM_STAFF", title: en ? "Staff" : "Wafanyakazi", description: en ? "Manage your team and shop permissions." : "Dhibiti timu na ruhusa za duka." },
     { id: "KM_PURCHASES", title: en ? "Purchases" : "Manunuzi", description: en ? "Suppliers, purchase orders and stock." : "Suppliers, oda za manunuzi na stoo." },
-    { id: "KM_MORE", title: en ? "More services" : "Huduma zaidi", description: en ? "Credit, reports, branches, campaigns and settings." : "Madeni, ripoti, matawi, kampeni na mipangilio." },
+    { id: "KM_MORE", title: en ? "More services" : "Huduma zaidi", description: en ? "Reports, stock valuation, branches and campaigns." : "Ripoti, thamani ya stock, matawi na kampeni." },
   ];
   const visibleRows = role === "staff"
     ? rows.filter((row) => ["KM_SUMMARY", "KM_PRODUCTS", "KM_ORDERS", "KM_STOCK"].includes(row.id))
@@ -1482,8 +1482,6 @@ function localizeManagerResponse(text: string, language: "sw" | "en"): string {
     ["Oda zote:","Total orders:"],["Oda zinazosubiri:","Pending orders:"],["Oda za leo:","Today's orders:"],
     ["Zinazosubiri:","Pending:"],["Zilizothibitishwa:","Confirmed:"],["Zilizokamilika:","Completed:"],
     ["Zilizoghairiwa:","Cancelled:"],["Thamani ya oda zilizothibitishwa/kukamilika:","Value of confirmed/completed orders:"],
-    ["Malipo yaliyothibitishwa:","Verified payments:"],["Thamani ya oda ambazo bado hazijathibitishwa kulipwa:","Orders not yet confirmed as paid:"],
-    ["Deni la wateja lililobaki (jumla):","Outstanding customer credit (total):"],
     ["Rejea:","Reference:"],["Bidhaa:","Product:"],["Hali:","Status:"],["Eneo:","Location:"],
     ["Makadirio:","Estimate:"],["Iliyobaki:","Remaining:"],["Stock iliyopo:","Current stock:"],
     ["Hakuna wafanyakazi waliounganishwa.","No staff members are linked yet."],
@@ -2829,7 +2827,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       "KAMPENI ANZA jina | ujumbe — hifadhi draft ya tangazo",
       "KAMPENI ORODHA — angalia kampeni zako",
       "INTEL — bidhaa zinazouza, stock ndogo na delivery zinazochelewa",
-      "AKILI [7|30|90] — uchambuzi wa siku 7, 30 au 90 za mauzo, bidhaa, stock, delivery na madeni",
+      "AKILI [7|30|90] — uchambuzi wa siku 7, 30 au 90 za mauzo, bidhaa, stock na delivery",
       "REORDER — makadirio ya stock ya kuagiza tena",
       "SUPPLIER ONGEZA jina | simu | maelezo — sajili supplier",
       "SUPPLIERS — orodha ya suppliers",
@@ -2962,7 +2960,6 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     const top = Array.isArray(insight.top_products_by_completed_orders) ? insight.top_products_by_completed_orders : [];
     const low = Array.isArray(insight.low_stock_products) ? insight.low_stock_products : [];
     const delayed = Array.isArray(insight.delayed_deliveries) ? insight.delayed_deliveries : [];
-    const credit = Array.isArray(insight.customer_credit_outstanding_by_shop_currency) ? insight.customer_credit_outstanding_by_shop_currency : [];
     const sections = [
       periodDays === 7 ? "AKILI YA BIASHARA · SIKU 7" : "AKILI YA BIASHARA · SIKU " + periodDays,
       ...salesRows.map((row: any) =>
@@ -2985,11 +2982,6 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       ...(delayed.length ? delayed.slice(0, 5).map((row: any) =>
         row.order_reference + " — " + row.delivery_status
       ) : ["Hakuna delivery iliyovuka muda wa tahadhari."]),
-      "",
-      "MADENI YALIYOSALIA",
-      ...(credit.length ? credit.map((row: any) =>
-        money(row.outstanding, row.currency)
-      ) : ["Hakuna salio la deni lililorekodiwa."]),
       "",
       "Huu ni muhtasari wa kusaidia maamuzi; mfumo haujabadilisha stock, oda wala fulfillment."
     ];
@@ -3016,7 +3008,6 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
       "Zilizoghairiwa: " + report.orders_cancelled,
       "",
       "Thamani ya mauzo yaliyotokana na oda zilizokamilika: " + money(report.fulfilled_sales_value, currency),
-      "Deni la wateja lililobaki (jumla): " + money(report.credit_outstanding, currency),
     ].join("\n");
   }
 
@@ -3072,7 +3063,6 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
         "Oda zilizothibitishwa: " + Number(report.orders_confirmed || 0),
         "Oda zilizokamilika: " + Number(report.orders_completed || 0),
         "Thamani ya oda zilizokamilika: " + money(report.fulfilled_sales_value, currency),
-        "Deni la wateja lililobaki: " + money(report.credit_outstanding, currency),
       );
     }
     return lines.join("\n");
