@@ -301,13 +301,13 @@ try {
         const superseded = reviewedSupersededHistoricalAliases.get(filename);
         if (superseded) {
           const localBlobSha = createHash("sha1")
-            .update(`blob ${Buffer.byteLength(sql)}\\0${sql}`)
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
             .digest("hex");
           const replacement = rows.find(
             (row) => row.version === superseded.replacementVersion && row.name === superseded.replacementName
           );
           const replacementSql = replacement && Array.isArray(replacement.statements)
-            ? replacement.statements.join("\\n")
+            ? replacement.statements.join("\n")
             : "";
           const replacementSqlMd5 = replacement
             ? createHash("md5").update(replacementSql).digest("hex")
