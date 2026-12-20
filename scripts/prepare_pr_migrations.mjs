@@ -294,6 +294,43 @@ const reviewedLiveFunctionAliases = new Map([
 // Reconcile it only when the exact local blob, exact replacement migration SQL, and
 // the live function definition/security posture all match independently pinned values.
 const reviewedSupersededHistoricalAliases = new Map([
+  ["20261214130000_whatsapp_loyalty_points_v1.sql", {
+    localGitBlobSha: "de2a6432d203844bf04ac1e07853cd4c38c9fa95",
+    replacementVersion: "20261214055955",
+    replacementName: "whatsapp_loyalty_points_ledger_v1",
+    replacementSqlMd5: "208bb16eb44543947fa7ef899265f56f",
+    functionSignature: "public.whatsapp_loyalty_customer_statement(uuid,text,text)",
+    liveFunctionMd5: "074cea4d2316bf4284794785050b0b3a",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    requiredColumns: [
+      { schema: "private", table: "whatsapp_loyalty_settings", column: "shop_id", type: "uuid", nullable: "NO" },
+      { schema: "private", table: "whatsapp_loyalty_settings", column: "enabled", type: "boolean", nullable: "NO" },
+      { schema: "private", table: "whatsapp_loyalty_settings", column: "points_per_currency_unit", type: "numeric", nullable: "NO" },
+      { schema: "private", table: "whatsapp_loyalty_settings", column: "minimum_order_amount", type: "numeric", nullable: "NO" },
+      { schema: "private", table: "whatsapp_loyalty_ledger", column: "id", type: "uuid", nullable: "NO" },
+      { schema: "private", table: "whatsapp_loyalty_ledger", column: "shop_id", type: "uuid", nullable: "NO" },
+      { schema: "private", table: "whatsapp_loyalty_ledger", column: "customer_phone_hash", type: "text", nullable: "NO" },
+      { schema: "private", table: "whatsapp_loyalty_ledger", column: "order_id", type: "uuid", nullable: "YES" },
+      { schema: "private", table: "whatsapp_loyalty_ledger", column: "entry_type", type: "text", nullable: "NO" },
+      { schema: "private", table: "whatsapp_loyalty_ledger", column: "points", type: "integer", nullable: "NO" },
+      { schema: "private", table: "whatsapp_loyalty_ledger", column: "currency", type: "text", nullable: "NO" }
+    ],
+    expectedConstraints: [
+      { table: "whatsapp_loyalty_settings", name: "whatsapp_loyalty_points_rate_positive", definition: "CHECK (((points_per_currency_unit > (0)::numeric) AND (points_per_currency_unit <= (1)::numeric)))" },
+      { table: "whatsapp_loyalty_settings", name: "whatsapp_loyalty_minimum_positive", definition: "CHECK ((minimum_order_amount >= (0)::numeric))" },
+      { table: "whatsapp_loyalty_ledger", name: "whatsapp_loyalty_ledger_customer_phone_hash_check", definition: "CHECK (((length(customer_phone_hash) >= 32) AND (length(customer_phone_hash) <= 128)))" },
+      { table: "whatsapp_loyalty_ledger", name: "whatsapp_loyalty_ledger_entry_type_check", definition: "CHECK ((entry_type = ANY (ARRAY['earn'::text, 'redeem'::text, 'adjustment'::text, 'expire'::text])))" },
+      { table: "whatsapp_loyalty_ledger", name: "whatsapp_loyalty_ledger_points_check", definition: "CHECK ((points <> 0))" },
+      { table: "whatsapp_loyalty_ledger", name: "whatsapp_loyalty_ledger_currency_check", definition: "CHECK (((length(currency) >= 3) AND (length(currency) <= 8)))" },
+      { table: "whatsapp_loyalty_ledger", name: "whatsapp_loyalty_ledger_order_unique", definition: "UNIQUE (shop_id, order_id, entry_type)" }
+    ],
+    expectedTables: [
+      { name: "whatsapp_loyalty_settings", grants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:DELETE,service_role:INSERT,service_role:SELECT,service_role:UPDATE" },
+      { name: "whatsapp_loyalty_ledger", grants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:INSERT,service_role:SELECT" }
+    ],
+    reason: "The exact local SQL is retained in production history under replacement version 20261214055955 with the pinned checksum. The live loyalty RPC has since evolved to award points only for completed orders; its live function hash, SECURITY DEFINER setting, empty search_path, and postgres/service_role-only EXECUTE grants are pinned. Both private loyalty tables, required columns and constraints, RLS, zero client policies, and restricted service_role grants were independently verified. Represent the historical implementation in the isolated CI clone without replaying it, preserving the deployed completed-order behavior."
+  }],
   ["20261214090000_whatsapp_supplier_performance_snapshot.sql", {
     localGitBlobSha: "e2fc3a8187dfef33f1b65ee29157ecb05bdce743",
     replacementVersion: "20261214044126",
@@ -986,6 +1023,28 @@ try {
               missingColumns.push({ expected: column, actual });
             }
           }
+          const invalidTables = [];
+          for (const expected of superseded.expectedTables ?? []) {
+            const result = await productionClient.query(`
+              select c.relrowsecurity as rls_enabled,
+                     (select string_agg(
+                       case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end
+                       || ':' || acl.privilege_type,
+                       ',' order by case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end,
+                                acl.privilege_type
+                     )
+                      from aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) as acl
+                      left join pg_roles grantee_role on grantee_role.oid = acl.grantee) as grants,
+                     (select count(*)::integer from pg_policies
+                      where schemaname='private' and tablename=c.relname) as policy_count
+              from pg_class c join pg_namespace n on n.oid=c.relnamespace
+              where n.nspname='private' and c.relname=$1 and c.relkind='r'
+            `, [expected.name]);
+            const actual = result.rows[0];
+            if (!actual || actual.rls_enabled !== true || actual.grants !== expected.grants || actual.policy_count !== 0) {
+              invalidTables.push({ expected, actual });
+            }
+          }
           const missingConstraints = [];
           for (const expected of superseded.expectedConstraints ?? []) {
             const result = await productionClient.query(
@@ -1042,7 +1101,8 @@ try {
             live.grants !== superseded.expectedGrants ||
             invalidAdditionalFunctions.length > 0 ||
             missingColumns.length > 0 ||
-            missingConstraints.length > 0 ||
+            invalidTables.length > 0 ||
+             missingConstraints.length > 0 ||
             missingSupportingHistory.length > 0 ||
             (superseded.expectedAttemptConstraint && attemptConstraint !== superseded.expectedAttemptConstraint) ||
             (superseded.expectedDispatchIndex && dispatchIndex !== superseded.expectedDispatchIndex)
