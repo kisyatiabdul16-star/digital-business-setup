@@ -16,7 +16,7 @@ const requiredMigrationPatterns = [
   [/'order_fulfillment_exception'/, "exception adjustment movement reference is required"],
   [/'release'/, "reservation release movement is required"],
   [/'adjustment_out'/, "writeoff adjustment movement is required"],
-  [/SET CONSTRAINTS (?:private\\.)?inventory_cost_events_post_adjustment_writeoff_journal IMMEDIATE/, "writeoff journal must be forced and verified before success"],
+  [/SET CONSTRAINTS (?:private\.)?inventory_cost_events_post_adjustment_writeoff_journal IMMEDIATE/, "writeoff journal must be forced and verified before success"],
   [/v_line_count <> 2/, "writeoff journal must contain balanced debit/credit lines"],
   [/p_actor_role IS NULL OR p_actor_role NOT IN \('owner','manager'\)/, "only owner/manager may apply exceptions"],
   [/SET search_path TO ''/, "security-definer functions must use an empty search_path"],
