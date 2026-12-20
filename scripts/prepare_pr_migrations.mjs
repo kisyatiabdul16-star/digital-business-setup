@@ -232,7 +232,7 @@ const reviewedLiveFunctionAliases = new Map([
       "actor_role:text",
       "created_at:timestamp with time zone"
     ],
-    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:INSERT,service_role:SELECT",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:INSERT,service_role:SELECT",
     reason: "Production has no retained migration-history row for this historical partial-receipt migration. The exact local Git blob and live receive RPC checksum are pinned after read-only verification. The live RPC is SECURITY DEFINER with an empty search_path and EXECUTE only for postgres/service_role. Its private receipt ledger has RLS enabled, no anon/authenticated table grants or policies, service_role INSERT/SELECT only, and the expected receipt fields. Production has since added variant-aware columns; represent the already-deployed hardened function/schema in the isolated CI clone without replaying the older migration."
   }],
   ["20261214083500_whatsapp_webhook_recovery_snapshot.sql", {
