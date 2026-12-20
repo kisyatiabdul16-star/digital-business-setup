@@ -89,7 +89,7 @@ const reviewedHistoricalAliases = new Map([
   ["20261213164157_whatsapp_customer_delivery_tracking.sql", {
     productionVersion: "20261213164157",
     localGitBlobSha: "d876095a1044471dafa8839a7e927489c75c7186",
-    productionSqlMd5: "fd8b34de51140d30eb6ffc2a745e5949",
+    productionSqlMd5: "8491c6cbe1e5cba3bdba13489d8e13b2",
     reason: "The exact local Git blob and deployed migration-history SQL checksum are pinned. The production function was independently verified to have the same customer/shop-scoped lookup behavior, SECURITY DEFINER with an empty search_path, and execution restricted to service_role; the private fulfillment-event mutation guard is also revoked from public, anon, authenticated, and service_role. The deployed function body differs only in formatting. Represent this already-deployed historical migration without replay."
   }]
 ]);
