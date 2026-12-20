@@ -378,6 +378,33 @@ const reviewedLiveFunctionAliases = new Map([
         expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
       }
     ],
+    reason: "Production has no retained migration-history row for this historical WhatsApp variant lifecycle migration, but the exact local Git blob is pinned and all three deployed manager variant RPC definitions were independently verified. Each is SECURITY DEFINER with empty search_path and postgres/service_role-only EXECUTE (not anon or authenticated); the private product_variants table has RLS enabled, no client policies, and the expected restricted service_role grants and columns. Preserve the deployed functions and variant table from the production schema snapshot without replaying this historical SQL."
+  }],
+  ["20261216131500_whatsapp_variant_lifecycle_management.sql", {
+    localGitBlobSha: "27d916249fd3707fd25e0261fec2e18e21c7f3a1",
+    functionSignature: "public.whatsapp_manager_variant_list(text,text)",
+    liveFunctionMd5: "cc2c8b18595faa55920ce074b5ec40d9",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    sourceTable: "private.product_variants",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:INSERT,service_role:SELECT,service_role:UPDATE",
+    expectedColumns: ["id:uuid", "shop_id:uuid", "product_id:uuid", "sku:text", "name:text",
+      "attributes:jsonb", "price_override:numeric", "is_active:boolean",
+      "created_at:timestamp with time zone", "updated_at:timestamp with time zone"],
+    additionalFunctions: [
+      {
+        functionSignature: "public.whatsapp_manager_variant_save(text,text,text,text,jsonb,text,numeric)",
+        liveFunctionMd5: "ea8fef62b93455937138935924aaedce",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
+      },
+      {
+        functionSignature: "public.whatsapp_manager_variant_set_active(text,text,text,boolean)",
+        liveFunctionMd5: "d556846d5067456f22bed74192757885",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
+      }
+    ],
     reason: "Production has no retained migration-history row for this historical WhatsApp variant lifecycle migration, but the exact local Git blob and all three deployed manager variant RPC definitions are pinned. The live functions are SECURITY DEFINER with empty search_path and postgres/service_role-only EXECUTE. The private product_variants table has RLS enabled, no client policies, service_role limited to SELECT/INSERT/UPDATE, and the required variant fields/indexes. Represent the deployed lifecycle RPCs in the isolated CI clone without replaying historical SQL."
   }],
   ["20261216130000_variant_aware_stock_transfers.sql", {
