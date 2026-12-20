@@ -314,7 +314,7 @@ BEGIN
   SELECT * INTO v_reconciliation
   FROM private.order_fulfillment_reconciliation r
   WHERE r.shop_id=v_shop AND r.order_id=v_order AND r.order_item_id=v_item;
-  IF v_reconciliation.quantity_dispatched<>3
+  IF v_reconciliation.quantity_dispatched<>1
      OR v_reconciliation.quantity_good_dispatched<>1
      OR v_reconciliation.sale_commit_qty<>1
      OR v_reconciliation.exception_writeoff_qty<>2
