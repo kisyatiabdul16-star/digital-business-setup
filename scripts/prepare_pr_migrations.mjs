@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261214124340_finance_post_payroll_and_multicurrency_reporting.sql", {
+    productionVersion: "20261214124340",
+    productionName: "finance_post_payroll_and_multicurrency_reporting",
+    localGitBlobSha: "43ec0b93b97e3905ac6f20cd810ae1f0838da1ec",
+    productionSqlMd5: "8e43920d3c44e5716ccbb63bc3ecc692",
+    reason: "The exact local Git blob and deployed same-version migration-history SQL checksum are pinned. The production schema independently contains finance_payroll_runs.payment_method and payment_reference, and the live finance_mark_payroll_paid wrapper matches the expected function-definition hash, SECURITY INVOKER setting, empty search_path, and authenticated/postgres-only EXECUTE grants. The schema snapshot already contains these deployed payroll-payment fields and the hardened function, so the historical SQL is represented without replay."
+  }],
   ["20261214123558_fix_finance_journal_balance_trigger_record_fields.sql", {
     productionVersion: "20261214123558",
     productionName: "fix_finance_journal_balance_trigger_record_fields",
