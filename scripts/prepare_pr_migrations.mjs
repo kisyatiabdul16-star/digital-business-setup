@@ -26,6 +26,12 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261213185500_whatsapp_inventory_reconciliation_snapshot.sql", {
+    productionVersion: "20261213185521",
+    localGitBlobSha: "cf2d86f1ad36445e3a28a17dd3b138d079063870",
+    productionSqlMd5: "e7f15a1ae3baca9c00c6e143fa67ba4e",
+    reason: "The deployed production history contains the same reconciliation function at version 20261213185521. The exact local Git blob and deployed SQL checksum are pinned; comparison confirms the function logic and grants are equivalent, with only formatting and line-wrapping differences. Represent the already-deployed function without replay."
+  }],
   ["20261213152600_whatsapp_order_payment_lifecycle_foundation.sql", {
     productionVersion: "20261213153156",
     localGitBlobSha: "213544cf7df27a65062acbdb283f09436ab1a1a7",
