@@ -181,6 +181,30 @@ const reviewedHistoricalAliases = new Map([
   }]
 ]);
 
+// This migration has no surviving production history row, but its exact read-only
+// function is present in the schema snapshot. Reconcile only against pinned live
+// function identity, SECURITY DEFINER settings, ACL, and private source-table controls.
+const reviewedLiveFunctionAliases = new Map([
+  ["20261214083500_whatsapp_webhook_recovery_snapshot.sql", {
+    localGitBlobSha: "6195ab2c20ac24ccbbe1208a7b8184af21584cc0",
+    functionSignature: "public.whatsapp_webhook_recovery_snapshot()",
+    liveFunctionMd5: "f45bed9c9d352806513f87c751d17033",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    sourceTable: "private.whatsapp_webhook_events",
+    expectedColumns: [
+      "provider_message_id:text",
+      "message_type:text",
+      "processing_status:text",
+      "received_at:timestamp with time zone",
+      "attempt_count:integer",
+      "error_code:text"
+    ],
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+    reason: "Production has no retained migration-history row for this function. The exact local Git blob and live pg_get_functiondef checksum are pinned after direct comparison of the read-only aggregate implementation. The live function is SECURITY DEFINER with an empty search_path and EXECUTE only for postgres/service_role. Its private source table has RLS enabled, no client-role table grants, and the required event fields. Represent this already-deployed read-only function in the isolated CI clone without replay."
+  }]
+]);
+
 // A historical function-only migration was superseded by a later deployed migration.
 // Reconcile it only when the exact local blob, exact replacement migration SQL, and
 // the live function definition/security posture all match independently pinned values.
@@ -478,6 +502,92 @@ try {
         return normalizeSql(appliedSql) === normalizeSql(sql);
       });
       if (!exactNamedMatch) {
+        const liveAlias = reviewedLiveFunctionAliases.get(filename);
+        if (liveAlias) {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\\0${sql}`)
+            .digest("hex");
+          const liveCheck = await productionClient.query(`
+            select md5(pg_get_functiondef(p.oid)) as function_md5,
+                   p.prosecdef as security_definer,
+                   array_to_string(p.proconfig, ',') as function_config,
+                   (select string_agg(
+                     case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end
+                     || ':' || acl.privilege_type,
+                     ',' order by case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end,
+                              acl.privilege_type
+                   )
+                    from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) as acl
+                    left join pg_roles grantee_role on grantee_role.oid = acl.grantee
+                    where acl.privilege_type = 'EXECUTE') as grants
+            from pg_proc p
+            join pg_namespace n on n.oid=p.pronamespace
+            where n.nspname='public' and p.oid=$1::regprocedure
+          `, [liveAlias.functionSignature]);
+          const live = liveCheck.rows[0];
+          const tableCheck = await productionClient.query(`
+            select c.relrowsecurity as rls_enabled,
+                   (select string_agg(
+                     case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end
+                     || ':' || acl.privilege_type,
+                     ',' order by case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end,
+                              acl.privilege_type
+                   )
+                    from aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) as acl
+                    left join pg_roles grantee_role on grantee_role.oid = acl.grantee) as grants,
+                   (select count(*)::integer from pg_policies
+                    where schemaname='private' and tablename='whatsapp_webhook_events') as policy_count
+            from pg_class c
+            join pg_namespace n on n.oid=c.relnamespace
+            where n.nspname='private' and c.relname='whatsapp_webhook_events'
+          `);
+          const table = tableCheck.rows[0];
+          const columnCheck = await productionClient.query(`
+            select column_name || ':' || data_type as field
+            from information_schema.columns
+            where table_schema='private' and table_name='whatsapp_webhook_events'
+            order by ordinal_position
+          `);
+          const availableColumns = new Set(columnCheck.rows.map((row) => row.field));
+          const missingColumns = liveAlias.expectedColumns.filter((column) => !availableColumns.has(column));
+          if (
+            localBlobSha !== liveAlias.localGitBlobSha ||
+            !live ||
+            live.function_md5 !== liveAlias.liveFunctionMd5 ||
+            live.security_definer !== true ||
+            live.function_config !== liveAlias.expectedFunctionConfig ||
+            live.grants !== liveAlias.expectedGrants ||
+            !table ||
+            table.rls_enabled !== true ||
+            table.grants !== liveAlias.expectedTableGrants ||
+            table.policy_count !== 0 ||
+            missingColumns.length > 0
+          ) {
+            throw new Error(
+              `Live-function historical migration ${filename} failed its pinned identity/security checks. ` +
+              JSON.stringify({
+                localBlobSha, expectedLocalBlobSha: liveAlias.localGitBlobSha,
+                liveFunctionMd5: live?.function_md5, expectedLiveFunctionMd5: liveAlias.liveFunctionMd5,
+                securityDefiner: live?.security_definer,
+                functionConfig: live?.function_config, expectedFunctionConfig: liveAlias.expectedFunctionConfig,
+                grants: live?.grants, expectedGrants: liveAlias.expectedGrants,
+                table, expectedTableGrants: liveAlias.expectedTableGrants,
+                missingColumns
+              })
+            );
+          }
+          await client.query(
+            `insert into supabase_migrations.schema_migrations (version, name, statements)
+             values ($1, $2, $3)
+             on conflict (version) do nothing`,
+            [version, name, [sql]]
+          );
+          console.log(
+            `Reconciled reviewed live-function historical migration: ${filename}. ${liveAlias.reason}`
+          );
+          continue;
+        }
+
         const superseded = reviewedSupersededHistoricalAliases.get(filename);
         if (superseded) {
           const localBlobSha = createHash("sha1")
