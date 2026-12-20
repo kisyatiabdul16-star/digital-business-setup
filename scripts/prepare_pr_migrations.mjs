@@ -332,6 +332,21 @@ const reviewedHistoricalAliases = new Map([
 // function is present in the schema snapshot. Reconcile only against pinned live
 // function identity, SECURITY DEFINER settings, ACL, and private source-table controls.
 const reviewedLiveFunctionAliases = new Map([
+  ["20261216061000_variant_supplier_invoice_line_foundation.sql", {
+    localGitBlobSha: "d0a62d6dc421675baf71b373c22830e71cf22faf",
+    functionSignature: "public.whatsapp_add_supplier_invoice_item(text,text,text,text,bigint,numeric,numeric,uuid)",
+    liveFunctionMd5: "874469f96701e7dc0ffe1bb47e37956b",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    sourceTable: "private.whatsapp_supplier_invoice_items",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+    expectedColumns: ["id:uuid", "shop_id:uuid", "invoice_id:uuid", "purchase_order_item_id:uuid",
+      "product_id:uuid", "variant_id:uuid", "product_name_snapshot:text", "variant_name_snapshot:text",
+      "quantity_invoiced:bigint", "invoice_unit_cost:numeric", "line_amount:numeric",
+      "allocation_weight:numeric", "landed_cost_allocated:numeric", "landed_unit_cost:numeric",
+      "request_id:uuid", "created_at:timestamp with time zone"],
+    reason: "Production has no retained migration-history row for this historical variant supplier-invoice line foundation, but the exact local Git blob and live RPC definition checksum are pinned. The deployed RPC is SECURITY DEFINER with an empty search_path and postgres/service_role-only EXECUTE. The private invoice-line table has RLS enabled, no client policies or grants, and the expected variant/cost/request columns; both lookup indexes and the request/invoice uniqueness indexes were independently verified in pg_indexes. Represent the deployed supplier invoice foundation in the isolated CI clone without replaying historical SQL."
+  }],
   ["20261216054500_whatsapp_variant_catalog_sync.sql", {
     localGitBlobSha: "a75857a321b6d8cbb076ede5b15e5f4f15b48c24",
     functionSignature: "private.queue_whatsapp_variant_catalog_change()",
