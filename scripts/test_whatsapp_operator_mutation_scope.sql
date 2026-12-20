@@ -7,6 +7,7 @@ DECLARE
   v_user uuid := gen_random_uuid();
   v_wrong_user uuid := gen_random_uuid();
   v_shop uuid;
+  v_mismatch_shop uuid;
   v_a uuid := gen_random_uuid();
   v_b uuid := gen_random_uuid();
   v_inactive uuid := gen_random_uuid();
@@ -16,6 +17,9 @@ BEGIN
   INSERT INTO public.shops (owner_id, shop_name, slug, phone_whatsapp)
   VALUES (v_user, 'CI Operator Mutation Test', 'ci-operator-mutation-test', '255700000011')
   RETURNING id INTO v_shop;
+  INSERT INTO public.shops (owner_id, shop_name, slug, phone_whatsapp)
+  VALUES (v_wrong_user, 'CI Operator Mismatch Test', 'ci-operator-mismatch-test', '255700000012')
+  RETURNING id INTO v_mismatch_shop;
 
   INSERT INTO private.inventory_locations (id, shop_id, name, location_type, is_active)
   VALUES
@@ -31,7 +35,13 @@ BEGIN
     (v_shop, NULL, repeat('c',64), 'staff', 'active'),
     (v_shop, NULL, repeat('d',64), 'staff', 'active'),
     (v_shop, NULL, repeat('e',64), 'staff', 'active'),
-    (v_shop, NULL, repeat('f',64), 'staff', 'active');
+    (v_shop, NULL, repeat('f',64), 'staff', 'active'),
+    (v_shop, NULL, repeat('g',64), 'manager', 'revoked'),
+    (v_shop, NULL, repeat('h',64), 'manager', 'active'),
+    (v_mismatch_shop, v_user, repeat('i',64), 'owner', 'active');
+
+  UPDATE private.whatsapp_merchant_operators SET revoked_at=now()
+  WHERE shop_id=v_shop AND sender_hash IN (repeat('g',64),repeat('h',64));
 
   INSERT INTO private.whatsapp_operator_location_access
     (shop_id, sender_hash, location_id, granted_by_sender_hash)
@@ -57,6 +67,7 @@ BEGIN
   PERFORM set_config('khan_ci.mutation_branch_b', v_b::text, true);
   PERFORM set_config('khan_ci.mutation_inactive', v_inactive::text, true);
   PERFORM set_config('khan_ci.mutation_wrong_user', v_wrong_user::text, true);
+  PERFORM set_config('khan_ci.mutation_mismatch_shop_id', v_mismatch_shop::text, true);
 END;
 $fixture$;
 
@@ -97,12 +108,16 @@ DECLARE
   v_branch_b uuid := current_setting('khan_ci.mutation_branch_b')::uuid;
   v_inactive uuid := current_setting('khan_ci.mutation_inactive')::uuid;
   v_wrong_user uuid := current_setting('khan_ci.mutation_wrong_user')::uuid;
+  v_mismatch_shop uuid := current_setting('khan_ci.mutation_mismatch_shop_id')::uuid;
   v_owner text := repeat('a',64);
   v_manager text := repeat('b',64);
   v_staff_a text := repeat('c',64);
   v_staff_b text := repeat('d',64);
   v_unassigned text := repeat('e',64);
   v_inactive_staff text := repeat('f',64);
+  v_revoked_manager text := repeat('g',64);
+  v_stale_revoked_manager text := repeat('h',64);
+  v_mismatched_owner text := repeat('i',64);
   v_result jsonb;
   v_call text;
   v_fn text;
@@ -420,40 +435,46 @@ BEGIN
   END;
   IF NOT v_rejected THEN RAISE EXCEPTION 'Owner sender hash mutated a different shop'; END IF;
 
-  -- Manager context rejects revoked_at even if status is accidentally still active.
-  UPDATE private.whatsapp_merchant_operators SET revoked_at=now()
-  WHERE shop_id=v_shop AND sender_hash=v_manager;
-  IF EXISTS(SELECT 1 FROM public.whatsapp_manager_context(v_manager)) THEN
+  -- Revoked rows and inconsistent active+revoked_at rows fail closed.
+  IF EXISTS(SELECT 1 FROM public.whatsapp_manager_context(v_revoked_manager)) THEN
+    RAISE EXCEPTION 'Manager context accepted a revoked operator';
+  END IF;
+  IF EXISTS(SELECT 1 FROM public.whatsapp_manager_context(v_stale_revoked_manager)) THEN
     RAISE EXCEPTION 'Manager context accepted an operator with revoked_at set';
   END IF;
-  UPDATE private.whatsapp_merchant_operators SET status='revoked',revoked_at=now()
-  WHERE shop_id=v_shop AND sender_hash=v_manager;
 
   v_rejected:=false;
   BEGIN
-    PERFORM public.whatsapp_create_supplier_authorized(v_shop,v_manager,'Revoked Manager Supplier',NULL,NULL);
+    PERFORM public.whatsapp_create_supplier_authorized(v_shop,v_revoked_manager,'Revoked Manager Supplier',NULL,NULL);
   EXCEPTION WHEN OTHERS THEN
     GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
     IF v_message='Active owner or manager required' THEN v_rejected:=true; ELSE RAISE; END IF;
   END;
   IF NOT v_rejected THEN RAISE EXCEPTION 'Revoked manager performed a supplier mutation'; END IF;
 
+  v_rejected:=false;
+  BEGIN
+    PERFORM public.whatsapp_create_supplier_authorized(v_shop,v_stale_revoked_manager,'Stale Revoked Manager Supplier',NULL,NULL);
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
+    IF v_message='Active owner or manager required' THEN v_rejected:=true; ELSE RAISE; END IF;
+  END;
+  IF NOT v_rejected THEN RAISE EXCEPTION 'Operator with revoked_at performed a supplier mutation'; END IF;
+
   -- An owner-role row must still belong to shops.owner_id.
-  UPDATE private.whatsapp_merchant_operators SET user_id=v_wrong_user
-  WHERE shop_id=v_shop AND sender_hash=v_owner;
-  IF EXISTS(SELECT 1 FROM public.whatsapp_manager_context(v_owner)) THEN
+  IF EXISTS(SELECT 1 FROM public.whatsapp_manager_context(v_mismatched_owner)) THEN
     RAISE EXCEPTION 'Owner context accepted a WhatsApp owner link that does not match shops.owner_id';
   END IF;
   v_rejected:=false;
   BEGIN
-    PERFORM public.whatsapp_create_supplier_authorized(v_shop,v_owner,'Mismatched Owner Supplier',NULL,NULL);
+    PERFORM public.whatsapp_create_supplier_authorized(v_mismatch_shop,v_mismatched_owner,'Mismatched Owner Supplier',NULL,NULL);
   EXCEPTION WHEN OTHERS THEN
     GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
     IF v_message='Active owner or manager required' THEN v_rejected:=true; ELSE RAISE; END IF;
   END;
   IF NOT v_rejected THEN RAISE EXCEPTION 'Mismatched owner link performed a supplier mutation'; END IF;
 
-  RAISE NOTICE 'WhatsApp mutation role matrix passed: owner/manager supplier and PO actions, staff denial, branch-specific stock updates, branch purchase request scope, revoked operators, cross-shop rejection, owner-link integrity, legacy signature removal, invite expiry/replay protection, helper ACLs, and RPC grants.';
+  RAISE NOTICE 'WhatsApp mutation role matrix passed: owner/manager supplier and PO actions, staff denial, branch-specific stock updates, branch purchase request scope, revoked operators, cross-shop rejection, owner-link integrity, legacy RPC compatibility, invite expiry/replay protection, helper ACLs, and RPC grants.';
 END;
 $assertions$;
 
