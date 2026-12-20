@@ -1,6 +1,7 @@
 name: DBS Quality Checks
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -22,6 +23,8 @@ jobs:
           node-version: 22
       - name: Check inline JavaScript and HTML IDs
         run: python scripts/check_inline_js.py
+      - name: Check schema-baseline helper syntax
+        run: node --check scripts/prepare_pr_migrations.mjs
       - name: Check WhatsApp merchant menu contract
         run: node scripts/check_whatsapp_manager_menu.mjs
       - name: Check partial order fulfillment and WHSP store experience
@@ -111,3 +114,137 @@ jobs:
         run: node scripts/check_whatsapp_webhook_recovery.mjs
       - name: Check WhatsApp operational health snapshot
         run: node scripts/check_whatsapp_operational_health.mjs
+
+  migration-reset:
+    name: Test PR migrations against a schema-only production clone
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      LOCAL_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+    steps:
+      - name: Check out repository with migration history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Install PostgreSQL client and pinned pg driver
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          npm install --no-save --package-lock=false pg@8.16.3
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: v2.stable
+      - name: Require production DB URI for read-only schema/history dumps
+        run: |
+          if [ -z "${SUPABASE_DB_URL:-}" ]; then
+            echo "::error::Add the SUPABASE_DB_URL GitHub Actions secret (direct Postgres URI). Do not paste the password into repository files or chat."
+            exit 1
+          fi
+      - name: Start isolated schema-test PostgreSQL container
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --detach --name khan-ci-postgres --publish 54322:5432 \
+            --env POSTGRES_PASSWORD=postgres \
+            --health-cmd="pg_isready -U postgres -d postgres" \
+            --health-interval=2s --health-timeout=3s --health-retries=60 \
+            supabase/postgres:15.8.1.085
+          for attempt in $(seq 1 60); do
+            if docker inspect --format='{{.State.Health.Status}}' khan-ci-postgres | grep -q healthy; then
+              echo "Isolated PostgreSQL is ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs khan-ci-postgres
+          echo "::error::Isolated PostgreSQL did not become healthy within 120 seconds."
+          exit 1
+      - name: Prepare explicit Supabase PostgreSQL connection
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e 'const fs=require("fs"); const u=new URL(process.env.SUPABASE_DB_URL); if (u.hostname.endsWith(".pooler.supabase.com") && decodeURIComponent(u.username)==="postgres") u.username="postgres.mrtfagryspzupulbutra"; const values={PGHOST:u.hostname,PGPORT:u.port||"5432",PGUSER:decodeURIComponent(u.username),PGDATABASE:decodeURIComponent(u.pathname.slice(1)),PGPASSWORD:decodeURIComponent(u.password),PGSSLMODE:"require"}; if (!values.PGHOST || !values.PGUSER || !values.PGDATABASE || !values.PGPASSWORD) throw new Error("Incomplete PostgreSQL connection URI"); console.log("::add-mask::"+values.PGPASSWORD); for (const [k,v] of Object.entries(values)) fs.appendFileSync(process.env.GITHUB_ENV, k+"<<KHAN_ENV_END\n"+v+"\nKHAN_ENV_END\n"); console.log("PostgreSQL host="+values.PGHOST+" port="+values.PGPORT+" user="+values.PGUSER+" database="+values.PGDATABASE);'
+      - name: Dump production schema and migration history only
+        shell: bash
+        env:
+          PGCONNECT_TIMEOUT: "20"
+          PGOPTIONS: "-c default_transaction_read_only=on"
+        run: |
+          set -euo pipefail
+          echo "Checking read-only production PostgreSQL connection (host=$PGHOST port=$PGPORT database=$PGDATABASE user=$PGUSER)"
+          psql "host=$PGHOST port=$PGPORT user=$PGUSER dbname=$PGDATABASE sslmode=require connect_timeout=20" -v ON_ERROR_STOP=1 -c "select current_database(), current_user, now();" >/dev/null
+          echo "Dumping public/private schema definitions only"
+          pg_dump -v -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" --schema=public --schema=private --schema-only --no-owner --no-privileges -f /tmp/khan-production-schema.sql
+          echo "Dumping migration history rows only"
+          pg_dump -v -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" --schema=supabase_migrations --data-only --no-owner --no-privileges -f /tmp/khan-migration-history.sql
+          test -s /tmp/khan-production-schema.sql
+          test -s /tmp/khan-migration-history.sql
+          echo "Read-only production schema and migration history dumps completed."
+      - name: Restore schema-only baseline locally
+        env:
+          PGSSLMODE: disable
+        run: |
+          psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -c "CREATE SCHEMA IF NOT EXISTS extensions; CREATE SCHEMA IF NOT EXISTS vault; CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions; CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\" WITH SCHEMA extensions; CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions; CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA extensions; CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA pg_catalog; CREATE EXTENSION IF NOT EXISTS supabase_vault WITH SCHEMA vault;"
+          psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -c "DROP SCHEMA IF EXISTS public CASCADE; DROP SCHEMA IF EXISTS private CASCADE; DROP SCHEMA IF EXISTS supabase_migrations CASCADE;"
+          # pg_dump from newer PostgreSQL versions emits SET transaction_timeout, which PostgreSQL 15 does not support.
+          sed -i '/^SET transaction_timeout = /d' /tmp/khan-production-schema.sql
+          psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f /tmp/khan-production-schema.sql
+          psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -c "CREATE SCHEMA IF NOT EXISTS supabase_migrations; CREATE TABLE IF NOT EXISTS supabase_migrations.schema_migrations (version text NOT NULL PRIMARY KEY, statements text[], name text, created_by text, idempotency_key text UNIQUE, rollback text[]);"
+          # The production history dump can also contain newer PostgreSQL-only settings.
+          sed -i '/^SET transaction_timeout = /d' /tmp/khan-migration-history.sql
+          psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f /tmp/khan-migration-history.sql
+      - name: Identify migration files introduced by this change
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          BASE_SHA="$PUSH_BEFORE_SHA"
+          if [ "$EVENT_NAME" = "pull_request" ]; then BASE_SHA="$PR_BASE_SHA"; fi
+          : > /tmp/pr-migration-files.txt
+          if [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            git diff --name-status --no-renames "$BASE_SHA" "$HEAD_SHA" -- supabase/migrations/ > /tmp/migration-changes.txt
+            if awk '$1 != "A" { print; bad=1 } END { exit bad ? 0 : 1 }' /tmp/migration-changes.txt; then
+              echo "::error::Existing migration files must not be modified or deleted. Add a new timestamped migration instead."
+              exit 1
+            fi
+            awk '$1 == "A" { print $2 }' /tmp/migration-changes.txt > /tmp/pr-migration-files.txt
+          fi
+          {
+            echo "PR_MIGRATION_FILES<<KHAN_MIGRATIONS_EOF"
+            cat /tmp/pr-migration-files.txt
+            echo "KHAN_MIGRATIONS_EOF"
+          } >> "$GITHUB_ENV"
+      - name: Mark historical files as represented by the production snapshot
+        if: env.PR_MIGRATION_FILES != ''
+        env:
+          PGSSLMODE: disable
+        run: node scripts/prepare_pr_migrations.mjs prepare
+      - name: Apply only migrations added by this pull request
+        if: env.PR_MIGRATION_FILES != ''
+        env:
+          PGSSLMODE: disable
+        run: supabase migration up --db-url "$LOCAL_DB_URL"
+      - name: Verify local migration history and applied PR migrations
+        if: env.PR_MIGRATION_FILES != ''
+        env:
+          PGSSLMODE: disable
+        run: |
+          node scripts/prepare_pr_migrations.mjs verify
+          supabase migration list --db-url "$LOCAL_DB_URL"
+      - name: Remove temporary historical migration markers
+        if: always()
+        env:
+          PGSSLMODE: disable
+        run: node scripts/prepare_pr_migrations.mjs cleanup
+      - name: Stop local Supabase
+        if: always()
+        run: docker rm -f khan-ci-postgres || true
