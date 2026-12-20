@@ -22,7 +22,7 @@ manual_events AS (
   SELECT e.cost_source_layer_id,
          sum(e.total_cost_delta)::numeric(24,6) AS event_total_cost
   FROM private.inventory_cost_source_valuation_events e
-  WHERE e.event_type <> 'cost_writeoff'
+  WHERE NOT (e.event_type = 'cost_writeoff' AND e.source_table IN ('inventory_movements','whatsapp_supplier_claim_returns'))
   GROUP BY e.cost_source_layer_id
 )
 SELECT s.id AS cost_source_layer_id,
