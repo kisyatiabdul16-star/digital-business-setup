@@ -238,7 +238,7 @@ BEGIN
   -- Owner and manager can perform shop-wide supplier/PO actions.
   PERFORM public.whatsapp_create_supplier_authorized(v_shop,v_owner,'CI Owner Supplier',NULL,NULL);
   PERFORM public.whatsapp_create_supplier_authorized(v_shop,v_manager,'CI Manager Supplier',NULL,NULL);
-  v_result := public.whatsapp_create_purchase_order_by_name(
+  v_result := public.whatsapp_create_purchase_order_by_name_authorized(
     v_shop,v_manager,'CI Manager Supplier','CI Mutation Product',2,50,'TZS',NULL
   );
   IF v_result->>'order_reference' IS NULL OR v_result->>'status' IS DISTINCT FROM 'draft' THEN
