@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261215182459_fix_stock_transfer_greatest_expression.sql", {
+    productionVersion: "20261215182459",
+    productionName: "fix_stock_transfer_greatest_expression",
+    localGitBlobSha: "5cb2a2ed6b503d287f1fbfaa99b9038a1d19f340",
+    productionSqlMd5: "1f3dd31e424d3455a72ba916e3662d34",
+    reason: "The exact local Git blob and deployed same-version production-history SQL checksum are pinned. This historical patch still contains the pre-hardening stock-transfer function body; production now runs the independently pinned hardened create-transfer RPC with advisory-lock idempotency, payload comparison, ambiguity checks, and row locks. Replaying this predecessor would downgrade the deployed function. Represent the exact historical row without replay; the current function definition, empty search_path, grants, and private table controls are independently pinned by the preceding live-function alias."
+  }],
   ["20261215182429_fix_stock_transfer_request_operator_role_scope.sql", {
     productionVersion: "20261215182429",
     productionName: "fix_stock_transfer_request_operator_role_scope",
