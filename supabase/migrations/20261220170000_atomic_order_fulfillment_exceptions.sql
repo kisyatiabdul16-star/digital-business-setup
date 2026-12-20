@@ -445,7 +445,7 @@ GRANT EXECUTE ON FUNCTION public.whatsapp_manager_confirm_fulfillment_exception(
 GRANT EXECUTE ON FUNCTION public.whatsapp_manager_apply_fulfillment_exception(text,uuid,uuid,uuid,bigint,bigint,text)
   TO service_role;
 
--- Exception event quantities are not good dispatch quantities.
+-- Exception events consume reserved stock, but are not good dispatches.
 DO $patch$
 DECLARE v_def text; v_new text;
 BEGIN
@@ -455,34 +455,6 @@ BEGIN
     'IF v_order_item_id IS NULL OR v_qty IS NULL OR v_qty<=0 OR v_damaged<0 OR v_lost<0 OR v_damaged+v_lost>v_qty THEN RAISE EXCEPTION ''Invalid fulfillment quantities''; END IF;
   IF v_damaged<>0 OR v_lost<>0 THEN RAISE EXCEPTION ''Partial dispatch accepts good units only; damaged/lost stock requires a separate exception workflow''; END IF;');
   IF v_new=v_def THEN RAISE EXCEPTION 'Could not harden seller dispatch exception boundary'; END IF;
-  v_def:=replace(v_new,
-    'WHERE e.shop_id=v_shop_id AND e.order_id=p_order_id AND e.order_item_id=v_order_item_id;',
-    'WHERE e.shop_id=v_shop_id AND e.order_id=p_order_id AND e.order_item_id=v_order_item_id;');
-  IF v_def=v_new THEN RAISE EXCEPTION 'Could not isolate seller dispatch event totals'; END IF;
-  EXECUTE v_def;
-END
-$patch$;
-
-DO $patch$
-DECLARE v_def text; v_new text;
-BEGIN
-  SELECT pg_get_functiondef('public.whatsapp_manager_apply_partial_dispatch(text,uuid,uuid,jsonb,text)'::regprocedure) INTO v_def;
-  v_new:=replace(v_def,
-    'where e.shop_id=v_shop_id and e.order_id=p_order_id and e.order_item_id=v_order_item_id;',
-    'where e.shop_id=v_shop_id and e.order_id=p_order_id and e.order_item_id=v_order_item_id;');
-  IF v_new=v_def THEN RAISE EXCEPTION 'Could not isolate WhatsApp dispatch event totals'; END IF;
-  EXECUTE v_new;
-END
-$patch$;
-
-DO $patch$
-DECLARE v_def text; v_new text;
-BEGIN
-  SELECT pg_get_functiondef('public.whatsapp_manager_prepare_partial_dispatch(text,text,jsonb,text,text)'::regprocedure) INTO v_def;
-  v_new:=replace(v_def,
-    'on ev.shop_id=v_shop_id and ev.order_id=v_order_id and ev.order_item_id=oi.id',
-    'on ev.shop_id=v_shop_id and ev.order_id=v_order_id and ev.order_item_id=oi.id');
-  IF v_new=v_def THEN RAISE EXCEPTION 'Could not isolate WhatsApp prepare dispatch totals'; END IF;
   EXECUTE v_new;
 END
 $patch$;
@@ -492,12 +464,24 @@ DECLARE v_def text; v_new text;
 BEGIN
   SELECT pg_get_functiondef('public.seller_order_fulfillment_progress(uuid)'::regprocedure) INTO v_def;
   v_new:=replace(v_def,
-    'sum(quantity_dispatched)::bigint quantity_dispatched,',
-    'sum(quantity_dispatched) FILTER (WHERE event_type=''dispatch'')::bigint quantity_dispatched,');
+    'SELECT order_item_id,sum(quantity_dispatched)::bigint quantity_dispatched,
+          sum(quantity_damaged)::bigint quantity_damaged,
+          sum(quantity_lost)::bigint quantity_lost
+   FROM private.order_fulfillment_item_events',
+    'SELECT order_item_id,
+          sum(quantity_dispatched) FILTER (WHERE event_type=''dispatch'')::bigint quantity_dispatched,
+          sum(quantity_damaged)::bigint quantity_damaged,
+          sum(quantity_lost)::bigint quantity_lost,
+          sum(quantity_damaged+quantity_lost) FILTER (WHERE event_type=''delivery_exception'')::bigint exception_qty
+   FROM private.order_fulfillment_item_events');
+  v_new:=replace(v_new,
+    '''quantity_remaining'',greatest(0,oi.quantity-coalesce(e.quantity_dispatched,0)),',
+    '''quantity_remaining'',greatest(0,oi.quantity-coalesce(e.quantity_dispatched,0)-coalesce(e.exception_qty,0)),');
   v_new:=replace(v_new,
     'WHERE shop_id=v_shop_id AND order_id=p_order_id),',
     'WHERE shop_id=v_shop_id AND order_id=p_order_id AND event_type=''dispatch''),');
-  IF v_new=v_def THEN RAISE EXCEPTION 'Could not isolate seller fulfillment progress totals'; END IF;
+  IF v_new=v_def THEN RAISE EXCEPTION 'Could not patch seller fulfillment progress'; END IF;
+  IF position('exception_qty' in v_new)=0 THEN RAISE EXCEPTION 'Seller fulfillment progress exception quantity missing'; END IF;
   EXECUTE v_new;
 END
 $patch$;
@@ -507,12 +491,25 @@ DECLARE v_def text; v_new text;
 BEGIN
   SELECT pg_get_functiondef('public.whatsapp_manager_fulfillment_progress(text,text)'::regprocedure) INTO v_def;
   v_new:=replace(v_def,
-    'sum(ev.quantity_dispatched)::bigint quantity_dispatched,',
-    'sum(ev.quantity_dispatched) FILTER (WHERE ev.event_type=''dispatch'')::bigint quantity_dispatched,');
+    'select ev.order_item_id,
+      sum(ev.quantity_dispatched)::bigint quantity_dispatched,
+      sum(ev.quantity_damaged)::bigint quantity_damaged,
+      sum(ev.quantity_lost)::bigint quantity_lost
+    from private.order_fulfillment_item_events ev',
+    'select ev.order_item_id,
+      sum(ev.quantity_dispatched) FILTER (WHERE ev.event_type=''dispatch'')::bigint quantity_dispatched,
+      sum(ev.quantity_damaged)::bigint quantity_damaged,
+      sum(ev.quantity_lost)::bigint quantity_lost,
+      sum(ev.quantity_damaged+ev.quantity_lost) FILTER (WHERE ev.event_type=''delivery_exception'')::bigint exception_qty
+    from private.order_fulfillment_item_events ev');
+  v_new:=replace(v_new,
+    '''quantity_remaining'',greatest(0,oi.quantity-coalesce(e.quantity_dispatched,0)),',
+    '''quantity_remaining'',greatest(0,oi.quantity-coalesce(e.quantity_dispatched,0)-coalesce(e.exception_qty,0)),');
   v_new:=replace(v_new,
     'where ev.shop_id=v_shop_id and ev.order_id=v_order_id),',
     'where ev.shop_id=v_shop_id and ev.order_id=v_order_id and ev.event_type=''dispatch''),');
-  IF v_new=v_def THEN RAISE EXCEPTION 'Could not isolate WhatsApp fulfillment progress totals'; END IF;
+  IF v_new=v_def THEN RAISE EXCEPTION 'Could not patch WhatsApp fulfillment progress'; END IF;
+  IF position('exception_qty' in v_new)=0 THEN RAISE EXCEPTION 'WhatsApp fulfillment progress exception quantity missing'; END IF;
   EXECUTE v_new;
 END
 $patch$;
@@ -555,8 +552,7 @@ exception_cost_totals AS (
   LEFT JOIN private.inventory_cost_source_valuation_events e
     ON e.shop_id=m.shop_id AND e.source_table='inventory_movements'
     AND e.source_id=m.id AND e.event_type='cost_writeoff'
-  WHERE m.reference_type='order_fulfillment_exception'
-    AND m.movement_type='adjustment_out'
+  WHERE m.reference_type='order_fulfillment_exception' AND m.movement_type='adjustment_out'
   GROUP BY m.shop_id,m.reference_id,m.order_item_id
 ),
 exception_journal_totals AS (
@@ -569,8 +565,7 @@ exception_journal_totals AS (
     ON j.shop_id=m.shop_id AND j.source_type='inventory_writeoff'
     AND j.source_id=m.id AND j.status='posted'
   LEFT JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id
-  WHERE m.reference_type='order_fulfillment_exception'
-    AND m.movement_type='adjustment_out'
+  WHERE m.reference_type='order_fulfillment_exception' AND m.movement_type='adjustment_out'
   GROUP BY m.shop_id,m.reference_id,m.order_item_id
 )
 SELECT o.shop_id,o.id order_id,o.order_reference,o.status order_status,
