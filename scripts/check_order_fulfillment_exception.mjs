@@ -28,7 +28,7 @@ for (const [pattern, message] of requiredMigrationPatterns) {
 }
 
 const requiredWebhookPatterns = [
-  [/TATIZO\\s+ODA/, "WhatsApp damaged/lost command is missing"],
+  [/TATIZO\s+ODA/, "WhatsApp damaged/lost command is missing"],
   [/whatsapp_manager_prepare_delivery_exception/, "WhatsApp prepare RPC call is missing"],
   [/whatsapp_manager_confirm_delivery_exception/, "WhatsApp confirm RPC call is missing"],
   [/THIBITISHA EXCEPTION YA DELIVERY/, "WhatsApp confirmation preview is missing"],
