@@ -2039,7 +2039,7 @@ try {
     await writeFile("/tmp/pr-placeholder-migrations.txt", placeholders.join("\n"), "utf8");
     console.log(`Created ${placeholders.length} temporary markers for historical versions missing from Git.`);
     console.log(
-      `Prepared schema snapshot history: ${migrationFiles.length - pendingFiles.length} historical/aliased files marked applied; ${pendingFiles.length} new PR migration(s) will execute.`
+      `Prepared schema snapshot history: ${migrationFiles.length - pendingFiles.length} historical/aliased files marked applied; ${pendingFiles.length} pending baseline/PR migration(s) will execute in the isolated clone.`
     );
     for (const filename of pendingFiles) console.log(`Pending: ${filename}`);
   } else if (mode === "verify") {
@@ -2056,7 +2056,7 @@ try {
       }
     }
     console.log(
-      `Verified ${pendingFiles.length} PR migration(s); local history now contains ${versions.size} applied version(s).`
+      `Verified ${pendingFiles.length} pending baseline/PR migration(s); local history now contains ${versions.size} applied version(s).`
     );
   } else {
     throw new Error(`Unknown mode: ${mode}`);
