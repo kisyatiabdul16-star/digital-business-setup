@@ -149,6 +149,42 @@ const reviewedHistoricalAliases = new Map([
 // Reconcile it only when the exact local blob, exact replacement migration SQL, and
 // the live function definition/security posture all match independently pinned values.
 const reviewedSupersededHistoricalAliases = new Map([
+  ["20261214043000_whatsapp_notification_delivery_engine.sql", {
+    localGitBlobSha: "d63b5e04f0c8476d2483fba028b32da16c6b7648",
+    replacementVersion: "20261214041336",
+    replacementName: "whatsapp_notification_delivery_engine",
+    replacementSqlMd5: "9936289a782ba79d6a9c1e46c0aa36f8",
+    functionSignature: "public.whatsapp_claim_customer_notification_events(integer)",
+    liveFunctionMd5: "216ce5e4800d5f7327eb0c55c31a5a74",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    additionalFunctionChecks: [{
+      functionSignature: "public.whatsapp_finish_customer_notification_event(uuid,uuid,text,text)",
+      liveFunctionMd5: "0179ceaa9610168f75781bf410853504",
+      expectedFunctionConfig: 'search_path=""',
+      expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
+    }],
+    supportingHistory: [
+      { version: "20261214041351", name: "whatsapp_notification_claim_event_payload", sqlMd5: "06d7381c4f140a3755c8657757dc7e5a" },
+      { version: "20261214041607", name: "whatsapp_notification_send_fencing", sqlMd5: "98b75d3a4c900af9feb82a24986138fd" }
+    ],
+    requiredColumns: [
+      { schema: "private", table: "whatsapp_shop_connections", column: "order_update_template_name", type: "text", nullable: "YES" },
+      { schema: "private", table: "whatsapp_shop_connections", column: "order_update_template_language", type: "text", nullable: "YES" },
+      { schema: "private", table: "whatsapp_shop_connections", column: "order_update_template_approved_at", type: "timestamp with time zone", nullable: "YES" },
+      { schema: "private", table: "whatsapp_customer_notification_outbox", column: "claim_token", type: "uuid", nullable: "YES" },
+      { schema: "private", table: "whatsapp_customer_notification_outbox", column: "claimed_at", type: "timestamp with time zone", nullable: "YES" },
+      { schema: "private", table: "whatsapp_customer_notification_outbox", column: "attempt_count", type: "integer", nullable: "NO" },
+      { schema: "private", table: "whatsapp_customer_notification_outbox", column: "next_attempt_at", type: "timestamp with time zone", nullable: "NO" },
+      { schema: "private", table: "whatsapp_customer_notification_outbox", column: "send_started_at", type: "timestamp with time zone", nullable: "YES" },
+      { schema: "private", table: "whatsapp_customer_notification_outbox", column: "event_type", type: "text", nullable: "NO" },
+      { schema: "private", table: "whatsapp_customer_notification_outbox", column: "old_status", type: "text", nullable: "YES" },
+      { schema: "private", table: "whatsapp_customer_notification_outbox", column: "new_status", type: "text", nullable: "YES" }
+    ],
+    expectedAttemptConstraint: "CHECK (((attempt_count >= 0) AND (attempt_count <= 10)))",
+    expectedDispatchIndex: "CREATE INDEX whatsapp_customer_notification_outbox_dispatch_idx ON private.whatsapp_customer_notification_outbox USING btree (next_attempt_at, created_at) WHERE (delivery_policy_state = ANY (ARRAY['awaiting_meta_template_or_service_window'::text, 'ready_for_policy_check'::text]))",
+    reason: "This repository file is an older combined notification-delivery implementation, not safe to replay over production. The original deployed engine migration and its two subsequent claim-payload/send-fencing migrations are pinned by exact production history checksums. The current production claim/finish functions are independently pinned by definition hashes, SECURITY DEFINER, empty search_path, and postgres/service_role-only EXECUTE grants; required template, event payload, claim, retry, send-fencing columns, attempt constraint, and dispatch index are also verified on the live schema. The historical file is represented without replay so its older RPC definitions cannot downgrade the live event payload or send-fencing safeguards."
+  }],
   ["20261213221000_whatsapp_smart_reorder_forecast.sql", {
     localGitBlobSha: "4d3e0c9030a2049aaca08994900c0ada9f4939a9",
     replacementVersion: "20261214043826",
@@ -367,6 +403,70 @@ try {
             where n.nspname='public' and p.oid=$1::regprocedure
           `, [superseded.functionSignature]);
           const live = liveCheck.rows[0];
+          const additionalLiveChecks = [];
+          for (const check of superseded.additionalFunctionChecks ?? []) {
+            const result = await productionClient.query(`
+              select md5(pg_get_functiondef(p.oid)) as function_md5,
+                     p.prosecdef as security_definer,
+                     array_to_string(p.proconfig, ',') as function_config,
+                     (select string_agg(
+                       case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end
+                       || ':' || acl.privilege_type,
+                       ',' order by case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end,
+                                acl.privilege_type
+                     )
+                      from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) as acl
+                      left join pg_roles grantee_role on grantee_role.oid = acl.grantee
+                      where acl.privilege_type = 'EXECUTE') as grants
+              from pg_proc p
+              join pg_namespace n on n.oid=p.pronamespace
+              where n.nspname='public' and p.oid=$1::regprocedure
+            `, [check.functionSignature]);
+            additionalLiveChecks.push({ expected: check, actual: result.rows[0] });
+          }
+          const missingColumns = [];
+          for (const column of superseded.requiredColumns ?? []) {
+            const result = await productionClient.query(
+              `select data_type, is_nullable from information_schema.columns
+               where table_schema=$1 and table_name=$2 and column_name=$3`,
+              [column.schema, column.table, column.column]
+            );
+            const actual = result.rows[0];
+            if (!actual || actual.data_type !== column.type || actual.is_nullable !== column.nullable) {
+              missingColumns.push({ expected: column, actual });
+            }
+          }
+          let attemptConstraint = null;
+          if (superseded.expectedAttemptConstraint) {
+            const result = await productionClient.query(
+              `select pg_get_constraintdef(oid) as definition
+               from pg_constraint
+               where conrelid='private.whatsapp_customer_notification_outbox'::regclass
+                 and conname='whatsapp_customer_notification_outbox_attempt_count_check'`
+            );
+            attemptConstraint = result.rows[0]?.definition ?? null;
+          }
+          let dispatchIndex = null;
+          if (superseded.expectedDispatchIndex) {
+            const result = await productionClient.query(
+              `select indexdef from pg_indexes
+               where schemaname='private' and tablename='whatsapp_customer_notification_outbox'
+                 and indexname='whatsapp_customer_notification_outbox_dispatch_idx'`
+            );
+            dispatchIndex = result.rows[0]?.indexdef ?? null;
+          }
+          const missingSupportingHistory = (superseded.supportingHistory ?? []).filter((expected) => {
+            const row = rows.find((candidate) => candidate.version === expected.version && candidate.name === expected.name);
+            const statements = row && Array.isArray(row.statements) ? row.statements.join("\\n") : "";
+            return !row || createHash("md5").update(statements).digest("hex") !== expected.sqlMd5;
+          });
+          const invalidAdditionalFunctions = additionalLiveChecks.filter(({expected,actual}) =>
+            !actual ||
+            actual.function_md5 !== expected.liveFunctionMd5 ||
+            actual.security_definer !== true ||
+            actual.function_config !== expected.expectedFunctionConfig ||
+            actual.grants !== expected.expectedGrants
+          );
           if (
             localBlobSha !== superseded.localGitBlobSha ||
             !replacement ||
@@ -375,7 +475,12 @@ try {
             live.function_md5 !== superseded.liveFunctionMd5 ||
             live.security_definer !== true ||
             live.function_config !== superseded.expectedFunctionConfig ||
-            live.grants !== superseded.expectedGrants
+            live.grants !== superseded.expectedGrants ||
+            invalidAdditionalFunctions.length > 0 ||
+            missingColumns.length > 0 ||
+            missingSupportingHistory.length > 0 ||
+            (superseded.expectedAttemptConstraint && attemptConstraint !== superseded.expectedAttemptConstraint) ||
+            (superseded.expectedDispatchIndex && dispatchIndex !== superseded.expectedDispatchIndex)
           ) {
             throw new Error(
               `Superseded historical migration ${filename} failed its pinned local/replacement/live-function security checks. ` +
@@ -387,7 +492,14 @@ try {
                 securityDefiner: live?.security_definer,
                 functionConfig: live?.function_config,
                 expectedFunctionConfig: superseded.expectedFunctionConfig,
-                grants: live?.grants, expectedGrants: superseded.expectedGrants
+                grants: live?.grants, expectedGrants: superseded.expectedGrants,
+                invalidAdditionalFunctions,
+                missingColumns,
+                missingSupportingHistory,
+                attemptConstraint,
+                expectedAttemptConstraint: superseded.expectedAttemptConstraint,
+                dispatchIndex,
+                expectedDispatchIndex: superseded.expectedDispatchIndex
               })
             );
           }
