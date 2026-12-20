@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261218144000_add_seller_order_fulfillment_progress_snapshot.sql", {
+    productionVersion: "20261218133746",
+    productionName: "add_seller_order_fulfillment_progress_snapshot",
+    localGitBlobSha: "0136b5bcb937b01948a98d05a0e9381a0131b546",
+    productionSqlMd5: "f443adb651535f7006c6029cb1381893",
+    reason: "The exact local Git blob is pinned to the deployed same-name progress snapshot at production version 20261218133746, and the exact deployed SQL checksum is pinned. The local and deployed SQL implement the same owner-scoped progress read model and quantity aggregation; differences are formatting only. The live RPC remains SECURITY DEFINER with an empty search_path and authenticated/service_role EXECUTE. Represent the historical timestamp/format variant without replaying the already-deployed function."
+  }],
   ["20261218143000_add_partial_order_fulfillment_dispatch_ledger.sql", {
     productionVersion: "20261218133655",
     productionName: "add_partial_order_fulfillment_dispatch_ledger_v2",
