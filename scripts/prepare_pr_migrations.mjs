@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261214200000_whatsapp_cod_cash_collection_and_completion_guard.sql", {
+    productionVersion: "20261214063229",
+    productionName: "whatsapp_cod_cash_collection_and_completion_guard",
+    localGitBlobSha: "ca361364c5e33a7189adcd6e2cb2b653b652e764",
+    productionSqlMd5: "ef2e9077e9ae898433f445638ee44b3c",
+    reason: "The exact local Git blob is pinned to the deployed production-history row at version 20261214063229 under the same migration name, and the exact recorded SQL checksum is pinned. Production's current cash-collection RPC was independently inspected as SECURITY DEFINER with an empty search_path and postgres-only EXECUTE. The historical seller order-status guard and WhatsApp status functions have since been replaced by later operational-fulfillment implementations; replaying this older migration would restore the obsolete paid-before-completion behavior and widen the historical cash-collection grant. Represent the deployed historical row without replay so the schema-only clone retains current production definitions and ACLs."
+  }],
   ["20261214133000_harden_seller_order_status_rpc_wrapper.sql", {
     productionVersion: "20261214130212",
     productionName: "harden_seller_order_status_rpc_wrapper",
