@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261218140418_order_fulfillment_exception_reconciliation_audit.sql", {
+    productionVersion: "20261218140418",
+    productionName: "order_fulfillment_exception_reconciliation_audit",
+    localGitBlobSha: "384360acff9f253ab43b1574de51a6cca7e75ce9",
+    productionSqlMd5: "46b6e52b688890f96fc9f1bae0871591",
+    reason: "This is the exact same-version production history row, pinned by local Git blob SHA and the deployed statements checksum. The production view was independently inspected: its live definition retains the same event, inventory movement, and COGS reconciliation totals and status checks; the COGS condition is semantically equivalent after PostgreSQL normalization. The view has security_invoker=true and SELECT is granted only to service_role (besides owner privileges). The schema-only production snapshot preserves the deployed view and ACL; represent this historical formatting variant without replay."
+  }],
   ["20261216131500_whatsapp_variant_lifecycle_management.sql", {
     productionVersion: "20261216055101",
     productionName: "whatsapp_variant_lifecycle_management",
