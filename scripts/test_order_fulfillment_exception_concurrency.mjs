@@ -21,6 +21,9 @@ const hashB = "b".repeat(64);
 const seed = new Client({ connectionString, ssl: false });
 await seed.connect();
 try {
+  // The schema-only production snapshot omits Supabase's default public-schema USAGE ACL.
+  // Recreate that baseline permission in this isolated CI clone before exercising the seller RPC.
+  await seed.query("GRANT USAGE ON SCHEMA public TO authenticated");
   await seed.query("BEGIN");
   await seed.query("INSERT INTO auth.users(id) VALUES ($1)", [ownerId]);
   await seed.query(
