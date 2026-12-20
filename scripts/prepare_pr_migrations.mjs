@@ -141,7 +141,7 @@ const productionClient = new Client({
   connectionString: process.env.SUPABASE_DB_URL
 });
 await client.connect();
-if (process.env.SUPABASE_DB_URL) await productionClient.connect();
+if (mode === "prepare" && process.env.SUPABASE_DB_URL) await productionClient.connect();
 
 try {
   const migrationFiles = (await readdir(migrationDir))
