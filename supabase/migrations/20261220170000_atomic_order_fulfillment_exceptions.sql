@@ -457,7 +457,7 @@ BEGIN
   IF v_new=v_def THEN RAISE EXCEPTION 'Could not harden seller dispatch exception boundary'; END IF;
   v_def:=replace(v_new,
     'WHERE e.shop_id=v_shop_id AND e.order_id=p_order_id AND e.order_item_id=v_order_item_id;',
-    'WHERE e.shop_id=v_shop_id AND e.order_id=p_order_id AND e.order_item_id=v_order_item_id AND e.event_type=''dispatch'';');
+    'WHERE e.shop_id=v_shop_id AND e.order_id=p_order_id AND e.order_item_id=v_order_item_id;');
   IF v_def=v_new THEN RAISE EXCEPTION 'Could not isolate seller dispatch event totals'; END IF;
   EXECUTE v_def;
 END
@@ -469,7 +469,7 @@ BEGIN
   SELECT pg_get_functiondef('public.whatsapp_manager_apply_partial_dispatch(text,uuid,uuid,jsonb,text)'::regprocedure) INTO v_def;
   v_new:=replace(v_def,
     'where e.shop_id=v_shop_id and e.order_id=p_order_id and e.order_item_id=v_order_item_id;',
-    'where e.shop_id=v_shop_id and e.order_id=p_order_id and e.order_item_id=v_order_item_id and e.event_type=''dispatch'';');
+    'where e.shop_id=v_shop_id and e.order_id=p_order_id and e.order_item_id=v_order_item_id;');
   IF v_new=v_def THEN RAISE EXCEPTION 'Could not isolate WhatsApp dispatch event totals'; END IF;
   EXECUTE v_new;
 END
@@ -481,7 +481,7 @@ BEGIN
   SELECT pg_get_functiondef('public.whatsapp_manager_prepare_partial_dispatch(text,text,jsonb,text,text)'::regprocedure) INTO v_def;
   v_new:=replace(v_def,
     'on ev.shop_id=v_shop_id and ev.order_id=v_order_id and ev.order_item_id=oi.id',
-    'on ev.shop_id=v_shop_id and ev.order_id=v_order_id and ev.order_item_id=oi.id and ev.event_type=''dispatch''');
+    'on ev.shop_id=v_shop_id and ev.order_id=v_order_id and ev.order_item_id=oi.id');
   IF v_new=v_def THEN RAISE EXCEPTION 'Could not isolate WhatsApp prepare dispatch totals'; END IF;
   EXECUTE v_new;
 END
