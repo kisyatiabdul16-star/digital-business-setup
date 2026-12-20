@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261216053000_order_item_variant_snapshots.sql", {
+    productionVersion: "20261216052711",
+    productionName: "order_item_variant_snapshots",
+    localGitBlobSha: "8e5853c87885ffd33936b89d76c20c7135b5aee9",
+    productionSqlMd5: "d4eeb6df89baf3f1b445659687083ca3",
+    reason: "The exact local Git blob is pinned to the deployed same-name production-history row at version 20261216052711, and the exact recorded SQL checksum is pinned. Production schema independently contains all three variant snapshot columns with the expected types/default/nullability and the partial order_items_variant_id_idx. The live create_public_order RPC is SECURITY DEFINER with an empty search_path and postgres/service_role-only EXECUTE; its current definition has since evolved beyond this historical migration and is preserved from the production schema snapshot rather than replayed. This is a timestamp/format history alias, not a request to downgrade the live order function."
+  }],
   ["20261215184138_guard_null_action_in_multi_location_stock.sql", {
     productionVersion: "20261215184138",
     productionName: "guard_null_action_in_multi_location_stock",
