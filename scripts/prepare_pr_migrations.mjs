@@ -898,7 +898,7 @@ try {
         const liveIndexAlias = reviewedLiveIndexAliases.get(filename);
         if (liveIndexAlias) {
           const localBlobSha = createHash("sha1")
-            .update(`blob ${Buffer.byteLength(sql)}\\0${sql}`)
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
             .digest("hex");
           const indexChecks = [];
           for (const expected of liveIndexAlias.indexes) {
