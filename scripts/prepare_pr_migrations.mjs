@@ -149,6 +149,42 @@ const reviewedHistoricalAliases = new Map([
 // Reconcile it only when the exact local blob, exact replacement migration SQL, and
 // the live function definition/security posture all match independently pinned values.
 const reviewedSupersededHistoricalAliases = new Map([
+  ["20261214044000_whatsapp_notification_claim_event_payload.sql", {
+    localGitBlobSha: "7586c166b9a962a7ec863b91e218e2a79715190f",
+    replacementVersion: "20261214041351",
+    replacementName: "whatsapp_notification_claim_event_payload",
+    replacementSqlMd5: "06d7381c4f140a3755c8657757dc7e5a",
+    functionSignature: "public.whatsapp_claim_customer_notification_events(integer)",
+    liveFunctionMd5: "216ce5e4800d5f7327eb0c55c31a5a74",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    additionalFunctionChecks: [{
+      functionSignature: "public.whatsapp_finish_customer_notification_event(uuid,uuid,text,text)",
+      liveFunctionMd5: "0179ceaa9610168f75781bf410853504",
+      expectedFunctionConfig: 'search_path=""',
+      expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
+    }],
+    supportingHistory: [
+      { version: "20261214041336", name: "whatsapp_notification_delivery_engine", sqlMd5: "9936289a782ba79d6a9c1e46c0aa36f8" },
+      { version: "20261214041607", name: "whatsapp_notification_send_fencing", sqlMd5: "98b75d3a4c900af9feb82a24986138fd" }
+    ],
+    requiredColumns: [
+      { schema: "private", table: "whatsapp_shop_connections", column: "order_update_template_name", type: "text", nullable: "YES" },
+      { schema: "private", table: "whatsapp_shop_connections", column: "order_update_template_language", type: "text", nullable: "YES" },
+      { schema: "private", table: "whatsapp_shop_connections", column: "order_update_template_approved_at", type: "timestamp with time zone", nullable: "YES" },
+      { schema: "private", table: "whatsapp_customer_notification_outbox", column: "claim_token", type: "uuid", nullable: "YES" },
+      { schema: "private", table: "whatsapp_customer_notification_outbox", column: "claimed_at", type: "timestamp with time zone", nullable: "YES" },
+      { schema: "private", table: "whatsapp_customer_notification_outbox", column: "attempt_count", type: "integer", nullable: "NO" },
+      { schema: "private", table: "whatsapp_customer_notification_outbox", column: "next_attempt_at", type: "timestamp with time zone", nullable: "NO" },
+      { schema: "private", table: "whatsapp_customer_notification_outbox", column: "send_started_at", type: "timestamp with time zone", nullable: "YES" },
+      { schema: "private", table: "whatsapp_customer_notification_outbox", column: "event_type", type: "text", nullable: "NO" },
+      { schema: "private", table: "whatsapp_customer_notification_outbox", column: "old_status", type: "text", nullable: "YES" },
+      { schema: "private", table: "whatsapp_customer_notification_outbox", column: "new_status", type: "text", nullable: "NO" }
+    ],
+    expectedAttemptConstraint: "CHECK (((attempt_count >= 0) AND (attempt_count <= 10)))",
+    expectedDispatchIndex: "CREATE INDEX whatsapp_customer_notification_outbox_dispatch_idx ON private.whatsapp_customer_notification_outbox USING btree (next_attempt_at, created_at) WHERE (delivery_policy_state = ANY (ARRAY['awaiting_meta_template_or_service_window'::text, 'ready_for_policy_check'::text]))",
+    reason: "This older claim-event-payload migration is superseded by the deployed claim-event implementation and subsequent send-fencing hardening. Exact local blob, deployed replacement and supporting history checksums, live claim/finish function definitions, SECURITY DEFINER, empty search_path, service-role-only EXECUTE grants, and the required event/claim/send-fencing schema are pinned. It is represented without replay so its older claim RPC cannot replace the hardened event payload or send-start fence."
+  }],
   ["20261214043000_whatsapp_notification_delivery_engine.sql", {
     localGitBlobSha: "d63b5e04f0c8476d2483fba028b32da16c6b7648",
     replacementVersion: "20261214041336",
