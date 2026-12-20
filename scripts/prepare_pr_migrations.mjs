@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261214100000_whatsapp_supplier_claims_returns.sql", {
+    productionVersion: "20261214045103",
+    productionName: "whatsapp_supplier_claims_returns",
+    localGitBlobSha: "b45723448e69485dd3f1b8935fbcef012834e5c0",
+    productionSqlMd5: "c1a445ee44236b88bf355f0179c3ec70",
+    reason: "The exact local Git blob and deployed production-history SQL checksum are pinned to the original supplier-claims migration at production version 20261214045103. Later deployed migrations extend claims with returns/replacements, variant-aware claim isolation, and strict request-ID replay validation (20261214045322, 20261216055954, and 20261216195936 through 20261216200008). The live open/respond/settle/snapshot RPCs were independently verified as SECURITY DEFINER with an empty search_path and EXECUTE restricted to postgres/service_role; the production claims and event tables have RLS enabled and no client-role table grants. Their live schema includes the variant linkage and expanded return/replacement event states. This historical file is represented by the pinned deployed history row only; it must not be replayed over the later hardened claim workflow."
+  }],
   ["20261214080000_whatsapp_operational_health_snapshot.sql", {
     productionVersion: "20261214043218",
     localGitBlobSha: "c25ac1158dbf5391d002d74a7049dc00d99cb8fa",
