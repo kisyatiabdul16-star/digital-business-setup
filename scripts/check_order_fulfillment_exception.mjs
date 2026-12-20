@@ -5,6 +5,7 @@ const migrationPath = "supabase/migrations/20261220180000_atomic_damaged_lost_fu
 const migration = fs.readFileSync(migrationPath, "utf8");
 const webhook = fs.readFileSync("supabase/functions/whatsapp-webhook/index.ts", "utf8");
 const integration = fs.readFileSync("scripts/test_order_fulfillment_exception.sql", "utf8");
+const orders = fs.readFileSync("orders.html", "utf8");
 
 const requiredMigrationPatterns = [
   [/WHERE e\.event_type <> 'cost_writeoff'/, "base FIFO valuation must exclude cost_writeoff events"],
@@ -52,5 +53,15 @@ const requiredIntegrationPatterns = [
 for (const [pattern, message] of requiredIntegrationPatterns) {
   assert.match(integration, pattern, message);
 }
+
+
+assert.match(migration, /quantity_dispatched\) FILTER\(WHERE e\.event_type='dispatch'\)/, "reconciliation must exclude exception units from good dispatches");
+assert.match(migration, /exception_journal_mismatch/, "reconciliation must audit balanced exception journals");
+assert.match(migration, /exception_valuation_mismatch/, "reconciliation must audit complete exception FIFO valuation");
+assert.match(migration, /exception_qty/, "seller and WhatsApp progress must subtract exception quantities from remaining units");
+assert.match(orders, /seller_prepare_order_fulfillment_exception/, "seller UI must prepare exception confirmation");
+assert.match(orders, /seller_confirm_order_fulfillment_exception/, "seller UI must confirm exception writeoff");
+assert.match(orders, /data-damaged/, "seller UI must collect damaged quantities");
+assert.match(orders, /data-lost/, "seller UI must collect lost quantities");
 
 console.log("Order fulfillment exception static security checks passed.");
