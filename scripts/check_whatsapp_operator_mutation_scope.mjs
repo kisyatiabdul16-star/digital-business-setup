@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const migration = await readFile(new URL("../supabase/migrations/20261220160000_whatsapp_operator_mutation_scope.sql", import.meta.url), "utf8");
+const webhook = await readFile(new URL("../supabase/functions/whatsapp-webhook/index.ts", import.meta.url), "utf8");
+const test = await readFile(new URL("./test_whatsapp_operator_mutation_scope.sql", import.meta.url), "utf8");
+
+const protectedRpcs = [
+  "whatsapp_create_supplier",
+  "whatsapp_create_purchase_order",
+  "whatsapp_create_purchase_order_by_name",
+  "whatsapp_register_supplier_invoice",
+  "whatsapp_record_supplier_invoice_payment",
+  "whatsapp_apply_supplier_credit_note",
+  "whatsapp_receive_purchase_order",
+  "whatsapp_receive_purchase_order_inspected",
+  "whatsapp_submit_purchase_order",
+  "whatsapp_set_purchase_order_commitment",
+];
+
+assert.match(migration, /o\.status='active'[\s\S]*o\.revoked_at IS NULL[\s\S]*s\.status='active'/i);
+assert.match(migration, /o\.operator_role <> 'owner' OR o\.user_id = s\.owner_id/i);
+assert.match(migration, /WHERE o\.sender_hash=p_sender_hash AND o\.status='active' AND o\.revoked_at IS NULL/i);
+for (const name of protectedRpcs) {
+  assert.ok(migration.includes(`FUNCTION public.${name}(`), `missing guarded overload: ${name}`);
+  assert.ok(migration.includes(`DROP FUNCTION IF EXISTS public.${name}(`), `missing legacy signature removal: ${name}`);
+}
+for (const name of protectedRpcs.filter(n => n !== "whatsapp_create_purchase_order")) {
+  const start = webhook.indexOf(`rpc("${name}"`);
+  assert.notEqual(start, -1, `missing webhook call: ${name}`);
+  const end = webhook.indexOf("});", start);
+  assert.notEqual(end, -1, `unterminated webhook call: ${name}`);
+  assert.match(webhook.slice(start, end), /p_sender_hash\s*:\s*senderHash/, `${name} must pass sender identity to SQL`);
+}
+assert.match(migration, /public\.whatsapp_create_purchase_order\(p_shop_id,p_sender_hash,v_supplier,v_product/);
+assert.match(test, /Staff reached protected mutation RPC/);
+assert.match(test, /cross-branch staff attempt/);
+assert.match(test, /revoked_at set/);
+assert.match(test, /owner-link integrity/);
+console.log("WhatsApp operator mutation scope checks passed.");
