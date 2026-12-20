@@ -270,7 +270,8 @@ BEGIN
     shop_id,user_id,sender_hash,operator_role,status
   ) VALUES
     (v_shop,v_user,repeat('a',64),'owner','active'),
-    (v_shop,NULL,repeat('b',64),'manager','active');
+    (v_shop,NULL,repeat('b',64),'manager','active'),
+    (v_shop,NULL,repeat('d',64),'staff','active');
 
   -- Damaged-only, exact cost, reservation release, and idempotent replay.
   v_product := pg_temp.seed_product(v_shop,'CI Damaged Only');
@@ -676,6 +677,18 @@ BEGIN
      OR (v_result->'exception'->>'writeoff_cost')::numeric <> 90 THEN
     RAISE EXCEPTION 'WhatsApp manager exception path failed: %',v_result;
   END IF;
+
+  -- An active staff operator must not be allowed to prepare an exception.
+  BEGIN
+    PERFORM public.whatsapp_manager_prepare_delivery_exception(
+      repeat('d',64),current_setting('khan_ci.whatsapp_order_reference'),
+      jsonb_build_array(jsonb_build_object('order_item_id',v_item,'quantity_damaged',0,'quantity_lost',1)),
+      'staff should be denied',repeat('e',64)
+    );
+    RAISE EXCEPTION 'Staff operator unexpectedly prepared a delivery exception';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
 END;
 $whatsapp_wrapper$;
 RESET ROLE;
