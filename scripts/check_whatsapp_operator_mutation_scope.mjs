@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 const migration = await readFile(new URL("../supabase/migrations/20261220160000_whatsapp_operator_mutation_scope.sql", import.meta.url), "utf8");
 const webhook = await readFile(new URL("../supabase/functions/whatsapp-webhook/index.ts", import.meta.url), "utf8");
 const test = await readFile(new URL("./test_whatsapp_operator_mutation_scope.sql", import.meta.url), "utf8");
+const migrationPrep = await readFile(new URL("./prepare_pr_migrations.mjs", import.meta.url), "utf8");
+const workflow = await readFile(new URL("../.github/workflows/dbs-quality.yml", import.meta.url), "utf8");
 
 const protectedRpcs = [
   "whatsapp_create_supplier",
@@ -40,6 +42,9 @@ assert.match(test, /owner-link integrity/);
 assert.match(test, /wrong_sender/);
 assert.match(test, /expired_or_used/);
 assert.match(test, /already an active operator/);
+assert.match(migrationPrep, /Keeping merged baseline migration pending for isolated CI application/);
+assert.match(migrationPrep, /20261219160000_scope_whatsapp_staff_reads_to_assigned_locations\.sql/);
+assert.match(workflow, /test_whatsapp_operator_mutation_scope\.sql/);
 assert.ok(migration.includes("REVOKE ALL ON FUNCTION public.whatsapp_manager_context(text) FROM PUBLIC, anon, authenticated"));
 assert.ok(migration.includes("REVOKE ALL ON FUNCTION public.whatsapp_manager_create_operator_invite("));
 console.log("WhatsApp operator mutation scope checks passed.");
