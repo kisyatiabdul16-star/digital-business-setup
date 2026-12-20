@@ -1934,6 +1934,26 @@ try {
           continue;
         }
 
+        if (filename === "20261219160000_scope_whatsapp_staff_reads_to_assigned_locations.sql") {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
+            .digest("hex");
+          if (
+            changedPaths.includes(filename) ||
+            localBlobSha !== "3277cb34ecf4216a661fade4973a850f5ba3503c"
+          ) {
+            throw new Error(
+              `Merged but not yet deployed baseline migration changed unexpectedly: ${filename}. ` +
+              JSON.stringify({localBlobSha, expectedLocalBlobSha:"3277cb34ecf4216a661fade4973a850f5ba3503c"})
+            );
+          }
+          pending.add(filename);
+          console.log(
+            `Keeping merged baseline migration pending for isolated CI application: ${filename}. It is absent from production migration history and must be applied before this PR migration in the local schema clone only.`
+          );
+          continue;
+        }
+
         const approved = reviewedHistoricalAliases.get(filename);
         let remote = approved
           ? rows.find((row) => row.version === approved.productionVersion && row.name === (approved.productionName ?? name))
@@ -2019,7 +2039,7 @@ try {
     await writeFile("/tmp/pr-placeholder-migrations.txt", placeholders.join("\n"), "utf8");
     console.log(`Created ${placeholders.length} temporary markers for historical versions missing from Git.`);
     console.log(
-      `Prepared schema snapshot history: ${migrationFiles.length - pendingFiles.length} historical/aliased files marked applied; ${pendingFiles.length} new PR migration(s) will execute.`
+      `Prepared schema snapshot history: ${migrationFiles.length - pendingFiles.length} historical/aliased files marked applied; ${pendingFiles.length} pending baseline/PR migration(s) will execute in the isolated clone.`
     );
     for (const filename of pendingFiles) console.log(`Pending: ${filename}`);
   } else if (mode === "verify") {
@@ -2036,7 +2056,7 @@ try {
       }
     }
     console.log(
-      `Verified ${pendingFiles.length} PR migration(s); local history now contains ${versions.size} applied version(s).`
+      `Verified ${pendingFiles.length} pending baseline/PR migration(s); local history now contains ${versions.size} applied version(s).`
     );
   } else {
     throw new Error(`Unknown mode: ${mode}`);
