@@ -231,6 +231,41 @@ const reviewedSupersededHistoricalAliases = new Map([
     ],
     reason: "The exact local Git blob and deployed replacement migration checksum are pinned to production version 20261214044126. The local historical function predates promised-delivery and inspected-damage metrics; the deployed replacement adds expected delivery dates, damaged/inspected receipt totals, on-time and overdue measures, and a more complete supplier performance read model. The live function definition is independently pinned, SECURITY DEFINER with an empty search_path, and EXECUTE is restricted to postgres/service_role. Required delivery-date and damaged-quantity columns are verified on production. Represent the older migration without replay so it cannot downgrade the deployed supplier-performance snapshot."
   }],
+  ["20261214095000_whatsapp_supplier_commitments_quality.sql", {
+    localGitBlobSha: "254eaad28c74dbd1a82645fabc6d9f1bf5b1e026",
+    replacementVersion: "20261214044126",
+    replacementName: "whatsapp_supplier_performance_snapshot",
+    replacementSqlMd5: "9907c410c80596cc0fca8ad6c73717e2",
+    functionSignature: "public.whatsapp_supplier_performance_snapshot(uuid)",
+    liveFunctionMd5: "aaa0f8d7c73f36b13a953fce5834ac5a",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    additionalFunctionChecks: [
+      {
+        functionSignature: "public.whatsapp_set_purchase_order_commitment(uuid,text,date,uuid)",
+        liveFunctionMd5: "bba12facbc2a82b7c1bf36cd4737c026",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
+      },
+      {
+        functionSignature: "public.whatsapp_receive_purchase_order_inspected(uuid,text,text,bigint,bigint,text,text,uuid,uuid)",
+        liveFunctionMd5: "c2f2cd89a6f1dd21bf29bc0273858dc6",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
+      }
+    ],
+    requiredColumns: [
+      { schema: "private", table: "whatsapp_purchase_orders", column: "expected_delivery_date", type: "date", nullable: "YES" },
+      { schema: "private", table: "whatsapp_purchase_receipts", column: "quantity_damaged", type: "bigint", nullable: "NO" },
+      { schema: "private", table: "whatsapp_purchase_receipts", column: "quality_status", type: "text", nullable: "NO" },
+      { schema: "private", table: "whatsapp_purchase_receipts", column: "quality_note", type: "text", nullable: "YES" }
+    ],
+    expectedConstraints: [
+      { table: "whatsapp_purchase_receipts", name: "whatsapp_purchase_receipts_damaged_qty_check", definition: "CHECK (((quantity_damaged >= 0) AND (quantity_damaged <= quantity_received)))" },
+      { table: "whatsapp_purchase_receipts", name: "whatsapp_purchase_receipts_quality_status_check", definition: "CHECK ((quality_status = ANY (ARRAY['good'::text, 'partially_damaged'::text, 'damaged'::text])))" }
+    ],
+    reason: "The exact local Git blob is pinned. Production has no retained history row for this historical migration, but its effects are present and further hardened: promised-delivery and inspected-receipt columns and constraints exist; the commitment RPC is SECURITY DEFINER with an empty search_path and service-role-only execution; the inspected-receipt RPC is likewise restricted and includes advisory-lock idempotency, exact replay validation, and variant isolation beyond this historical implementation; and the supplier performance snapshot is represented by the pinned deployed replacement migration. The local historical implementation is represented only in the isolated CI clone so it cannot overwrite hardened production behavior."
+  }],
   ["20261214045000_whatsapp_notification_send_fencing.sql", {
     localGitBlobSha: "d227f5dd0324a44061ac95a6533f0a810d8e3b46",
     replacementVersion: "20261214041607",
@@ -678,6 +713,20 @@ try {
               missingColumns.push({ expected: column, actual });
             }
           }
+          const missingConstraints = [];
+          for (const expected of superseded.expectedConstraints ?? []) {
+            const result = await productionClient.query(
+              `select pg_get_constraintdef(oid) as definition
+               from pg_constraint
+               where conrelid=format('%I.%I', 'private', $1)::regclass
+                 and conname=$2`,
+              [expected.table, expected.name]
+            );
+            const actual = result.rows[0]?.definition ?? null;
+            if (actual !== expected.definition) {
+              missingConstraints.push({ expected, actual });
+            }
+          }
           let attemptConstraint = null;
           if (superseded.expectedAttemptConstraint) {
             const result = await productionClient.query(
@@ -720,6 +769,7 @@ try {
             live.grants !== superseded.expectedGrants ||
             invalidAdditionalFunctions.length > 0 ||
             missingColumns.length > 0 ||
+            missingConstraints.length > 0 ||
             missingSupportingHistory.length > 0 ||
             (superseded.expectedAttemptConstraint && attemptConstraint !== superseded.expectedAttemptConstraint) ||
             (superseded.expectedDispatchIndex && dispatchIndex !== superseded.expectedDispatchIndex)
@@ -737,6 +787,7 @@ try {
                 grants: live?.grants, expectedGrants: superseded.expectedGrants,
                 invalidAdditionalFunctions,
                 missingColumns,
+                missingConstraints,
                 missingSupportingHistory,
                 attemptConstraint,
                 expectedAttemptConstraint: superseded.expectedAttemptConstraint,
