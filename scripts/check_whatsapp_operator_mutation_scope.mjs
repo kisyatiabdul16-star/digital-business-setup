@@ -25,7 +25,7 @@ assert.match(migration, /o\.operator_role <> 'owner' OR o\.user_id = s\.owner_id
 assert.match(migration, /WHERE o\.sender_hash=p_sender_hash AND o\.status='active' AND o\.revoked_at IS NULL/i);
 for (const name of protectedRpcs) {
   assert.ok(migration.includes(`FUNCTION public.${name}(`), `missing guarded overload: ${name}`);
-  assert.ok(migration.includes(`DROP FUNCTION IF EXISTS public.${name}(`), `missing legacy signature removal: ${name}`);
+  assert.ok(migration.includes(`GRANT EXECUTE ON FUNCTION public.${name}(`), `missing service-role grant: ${name}`);
 }
 for (const name of protectedRpcs.filter(n => n !== "whatsapp_create_purchase_order_authorized")) {
   const start = webhook.indexOf(`rpc("${name}"`);
