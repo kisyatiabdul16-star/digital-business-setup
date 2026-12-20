@@ -296,6 +296,26 @@ const reviewedLiveFunctionAliases = new Map([
     liveFunctionMd5: "f37c675a1a5c9d912dbf350a67d2611a",
     expectedFunctionConfig: 'search_path=""',
     expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    additionalFunctions: [{
+      functionSignature: "public.whatsapp_inventory_summary(text)",
+      liveFunctionMd5: "94da4816b2a5829e25ac76a98730792e",
+      expectedFunctionConfig: 'search_path=""',
+      expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
+    }],
+    sourceTable: "private.whatsapp_operator_location_access",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:DELETE,service_role:INSERT,service_role:SELECT",
+    expectedColumns: [
+      "id:uuid", "shop_id:uuid", "sender_hash:text", "location_id:uuid",
+      "granted_by_sender_hash:text", "created_at:timestamp with time zone"
+    ],
+    reason: "Production has no retained migration-history row for this historical staff inventory scope migration, but both exact live functions are deployed. Their function-definition hashes, SECURITY DEFINER settings, empty search_path values, and postgres/service_role-only EXECUTE grants are pinned. The private operator-location access table has RLS enabled, zero client policies, only the expected postgres/service_role privileges, and all required assignment columns. The deployed functions fail closed for staff without active location assignments and scope inventory reads to assigned active locations. Represent the deployed scoped functions and table in the isolated CI clone without replaying historical SQL."
+  }],
+  ["20261214260000_whatsapp_staff_inventory_location_scope.sql", {
+    localGitBlobSha: "827c2b324314123217d486ec712efcc2c9a2014f",
+    functionSignature: "public.whatsapp_inventory_products(text)",
+    liveFunctionMd5: "f37c675a1a5c9d912dbf350a67d2611a",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
     sourceTable: "private.whatsapp_operator_location_access",
     expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:DELETE,service_role:INSERT,service_role:SELECT",
     expectedColumns: ["id:uuid", "shop_id:uuid", "sender_hash:text", "location_id:uuid",
