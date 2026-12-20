@@ -339,6 +339,22 @@ DECLARE
   v_existing_event private.order_fulfillment_item_events%ROWTYPE;
   v_existing_written bigint;
   v_existing_released bigint;
+  v_existing_movement record;
+  v_existing_valued_qty bigint;
+  v_existing_cost numeric(24,6);
+  v_existing_currency text;
+  v_existing_currency_count bigint;
+  v_existing_journal_id uuid;
+  v_existing_journal_currency text;
+  v_existing_journal_status text;
+  v_existing_line_count bigint;
+  v_existing_debits numeric(24,6);
+  v_existing_credits numeric(24,6);
+  v_existing_journal_ids uuid[] := ARRAY[]::uuid[];
+  v_existing_total_cost numeric(24,6) := 0;
+  v_existing_total_damaged bigint := 0;
+  v_existing_total_lost bigint := 0;
+  v_existing_total_qty bigint := 0;
   v_order_reference text;
   v_i integer;
   v_message text;
@@ -415,14 +431,69 @@ BEGIN
       IF v_existing_written <> v_exception_qty OR v_existing_released <> v_exception_qty THEN
         RAISE EXCEPTION 'Existing fulfillment exception is missing its complete stock ledger';
       END IF;
+
+      v_existing_total_damaged := v_existing_total_damaged + v_existing_event.quantity_damaged;
+      v_existing_total_lost := v_existing_total_lost + v_existing_event.quantity_lost;
+      v_existing_total_qty := v_existing_total_qty + v_existing_event.quantity_dispatched;
+
+      FOR v_existing_movement IN
+        SELECT m.id,m.quantity
+        FROM private.inventory_movements m
+        WHERE m.shop_id=p_shop_id AND m.reference_type='order_fulfillment_exception'
+          AND m.reference_id=p_order_id AND m.order_item_id=v_item_id
+          AND m.movement_type='adjustment_out'
+          AND m.request_id=md5(v_existing_event.id::text||':'||m.location_id::text||':adjustment_out')::uuid
+      LOOP
+        SELECT coalesce(sum(e.quantity_affected),0)::bigint,
+               coalesce(sum(-e.total_cost_delta),0)::numeric(24,6),
+               count(DISTINCT e.currency),min(e.currency)
+        INTO v_existing_valued_qty,v_existing_cost,v_existing_currency_count,v_existing_currency
+        FROM private.inventory_cost_source_valuation_events e
+        WHERE e.event_type='cost_writeoff' AND e.source_table='inventory_movements'
+          AND e.source_id=v_existing_movement.id AND e.shop_id=p_shop_id;
+        IF v_existing_valued_qty<>v_existing_movement.quantity
+           OR v_existing_currency_count<>1
+           OR v_existing_currency IS DISTINCT FROM v_shop.currency
+           OR v_existing_cost<=0 THEN
+          RAISE EXCEPTION 'Existing fulfillment exception has incomplete FIFO valuation';
+        END IF;
+
+        SELECT j.id,j.currency,j.status
+        INTO v_existing_journal_id,v_existing_journal_currency,v_existing_journal_status
+        FROM private.finance_journal_entries j
+        WHERE j.shop_id=p_shop_id AND j.source_type='inventory_writeoff'
+          AND j.source_id=v_existing_movement.id;
+        IF NOT FOUND OR v_existing_journal_status<>'posted'
+           OR v_existing_journal_currency IS DISTINCT FROM v_shop.currency THEN
+          RAISE EXCEPTION 'Existing fulfillment exception has no posted writeoff journal';
+        END IF;
+        SELECT count(*)::bigint,coalesce(sum(l.debit),0)::numeric(24,6),
+               coalesce(sum(l.credit),0)::numeric(24,6)
+        INTO v_existing_line_count,v_existing_debits,v_existing_credits
+        FROM private.finance_journal_lines l
+        WHERE l.journal_entry_id=v_existing_journal_id;
+        IF v_existing_line_count<>2
+           OR round(v_existing_debits,6)<>round(v_existing_credits,6)
+           OR round(v_existing_debits,6)<>round(v_existing_cost,6) THEN
+          RAISE EXCEPTION 'Existing fulfillment exception writeoff journal is unbalanced';
+        END IF;
+        v_existing_total_cost := v_existing_total_cost + v_existing_cost;
+        v_existing_journal_ids := array_append(v_existing_journal_ids,v_existing_journal_id);
+      END LOOP;
     END LOOP;
+
+    SELECT o.order_reference INTO v_order_reference
+    FROM public.orders o WHERE o.id=p_order_id AND o.shop_id=p_shop_id;
 
     RETURN jsonb_build_object(
       'success',true,'already_applied',true,'request_id',p_request_id,
-      'order_id',p_order_id,'quantity_written_off',
-      (SELECT coalesce(sum(e.quantity_dispatched),0)::bigint
-       FROM private.order_fulfillment_item_events e
-       WHERE e.shop_id=p_shop_id AND e.request_id=p_request_id)
+      'order_id',p_order_id,'order_reference',v_order_reference,
+      'quantity_damaged',v_existing_total_damaged,
+      'quantity_lost',v_existing_total_lost,
+      'quantity_written_off',v_existing_total_qty,
+      'writeoff_cost',round(v_existing_total_cost,6),
+      'currency',v_shop.currency,
+      'journal_entry_ids',to_jsonb(v_existing_journal_ids)
     );
   END IF;
 
