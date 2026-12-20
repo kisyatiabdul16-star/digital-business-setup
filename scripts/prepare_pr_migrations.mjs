@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261218150000_harden_partial_fulfillment_completion.sql", {
+    productionVersion: "20261218134013",
+    productionName: "harden_partial_fulfillment_completion_and_payload_validation",
+    localGitBlobSha: "d36b664075b4a43423c1d0bb0bab32390d0c4bbe",
+    productionSqlMd5: "7ecb76c74f3696a95fb6a890e85b3062",
+    reason: "The exact local Git blob is pinned to the deployed hardened fulfillment migration at production version 20261218134013, and the exact deployed SQL checksum is pinned. The deployed migration includes both NULL-payload and duplicate-order-item guards plus the partial-completion reservation-release patch. Production confirms both guards remain in the live dispatch RPC; it is SECURITY DEFINER with empty search_path and authenticated/service_role EXECUTE. The private reservation finalizer is SECURITY DEFINER with empty search_path and postgres-only EXECUTE, and the fulfillment event ledger has RLS enabled. Represent this timestamp/name history variant without replaying the already-deployed hardening."
+  }],
   ["20261218144000_add_seller_order_fulfillment_progress_snapshot.sql", {
     productionVersion: "20261218133746",
     productionName: "add_seller_order_fulfillment_progress_snapshot",
