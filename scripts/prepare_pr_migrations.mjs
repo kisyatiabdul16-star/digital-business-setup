@@ -1893,6 +1893,25 @@ try {
           continue;
         }
 
+        if (filename === "20261219103000_supplier_claim_rpc_operator_context.sql") {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
+            .digest("hex");
+          if (
+            changedPaths.includes(filename) ||
+            localBlobSha !== "d2f6d03103403b6a696b94eba35ed0682e6facc6"
+          ) {
+            throw new Error(
+              `Unapplied supplier-claim baseline migration changed unexpectedly: ${filename}. ` +
+              JSON.stringify({localBlobSha, expectedLocalBlobSha:"d2f6d03103403b6a696b94eba35ed0682e6facc6"})
+            );
+          }
+          console.log(
+            `Skipped unchanged, unapplied baseline migration: ${filename}. Production history has no corresponding row and the authorized wrapper RPCs are absent from production; this file is not part of the current PR, so it is not marked applied or replayed. The PR migration is independent of supplier-claim RPCs.`
+          );
+          continue;
+        }
+
         const approved = reviewedHistoricalAliases.get(filename);
         let remote = approved
           ? rows.find((row) => row.version === approved.productionVersion && row.name === (approved.productionName ?? name))
