@@ -111,16 +111,16 @@ DECLARE
     'public.whatsapp_set_purchase_order_commitment_authorized(uuid,text,text,date,uuid)'
   ];
   v_old_signatures text[] := ARRAY[
-    'public.whatsapp_create_supplier_authorized(uuid,text,text,text)',
-    'public.whatsapp_create_purchase_order_authorized(uuid,uuid,uuid,bigint,numeric,text,uuid)',
-    'public.whatsapp_create_purchase_order_by_name_authorized(uuid,text,text,bigint,numeric,text,uuid)',
-    'public.whatsapp_register_supplier_invoice_authorized(uuid,text,text,numeric,date,date,text,uuid,uuid)',
-    'public.whatsapp_record_supplier_invoice_payment_authorized(uuid,text,numeric,text,text,text,uuid,uuid)',
-    'public.whatsapp_apply_supplier_credit_note_authorized(uuid,text,text,text,numeric,text,uuid,uuid)',
-    'public.whatsapp_receive_purchase_order_authorized(uuid,text,text,bigint,text,uuid,uuid)',
-    'public.whatsapp_receive_purchase_order_inspected_authorized(uuid,text,text,bigint,bigint,text,text,uuid,uuid)',
-    'public.whatsapp_submit_purchase_order_authorized(uuid,text,uuid)',
-    'public.whatsapp_set_purchase_order_commitment_authorized(uuid,text,date,uuid)'
+    'public.whatsapp_create_supplier(uuid,text,text,text)',
+    'public.whatsapp_create_purchase_order(uuid,uuid,uuid,bigint,numeric,text,uuid)',
+    'public.whatsapp_create_purchase_order_by_name(uuid,text,text,bigint,numeric,text,uuid)',
+    'public.whatsapp_register_supplier_invoice(uuid,text,text,numeric,date,date,text,uuid,uuid)',
+    'public.whatsapp_record_supplier_invoice_payment(uuid,text,numeric,text,text,text,uuid,uuid)',
+    'public.whatsapp_apply_supplier_credit_note(uuid,text,text,text,numeric,text,uuid,uuid)',
+    'public.whatsapp_receive_purchase_order(uuid,text,text,bigint,text,uuid,uuid)',
+    'public.whatsapp_receive_purchase_order_inspected(uuid,text,text,bigint,bigint,text,text,uuid,uuid)',
+    'public.whatsapp_submit_purchase_order(uuid,text,uuid)',
+    'public.whatsapp_set_purchase_order_commitment(uuid,text,date,uuid)'
   ];
 BEGIN
   IF current_user <> 'service_role' THEN
