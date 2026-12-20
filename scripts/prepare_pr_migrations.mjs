@@ -105,7 +105,13 @@ const reviewedHistoricalAliases = new Map([
     reason: "The exact local Git blob and deployed SQL checksum are pinned. The production function was independently verified as SECURITY DEFINER with an empty search_path; its current ACL grants no execution to PUBLIC, anon, authenticated, or service_role. Production has subsequently hardened refund callbacks with amount/currency/reference validation, unique refund records, and strict idempotent replay checks. The deployed schema also contains the provider transaction uniqueness index. Represent this already-deployed historical migration without replay."
   }],
 
-  ["20261213185154_whatsapp_payment_recovery_queue.sql", {
+  ["20261213190000_whatsapp_checkout_flow_sessions.sql", {
+    productionVersion: "20261213180745",
+    localGitBlobSha: "71b20fdcb510c45589707d6a6c6a2d294f191f1f",
+    productionSqlMd5: "ef5ca83c6d36c103ea67caf8628110c0",
+    reason: "The exact local Git blob and deployed migration-history SQL checksum are pinned. The production history contains the same checkout-session table, constraints, pending-session index, and both SECURITY DEFINER RPC implementations; the SQL differs in formatting only. The current production ACL is more restrictive than the historical migration grant (only postgres retains EXECUTE), and the schema-only production snapshot preserves that hardened state. Represent the already-deployed historical migration without replay."
+  }],
+  ["20261213185154_whatsapp_payment_recovery_queue.sql",
     productionVersion: "20261213185154",
     localGitBlobSha: "f7eb0417944cb90cc5ffe0680203358e3e2cd29c",
     productionSqlMd5: "76f81898ec82bace597c603cfc75c3ce",
