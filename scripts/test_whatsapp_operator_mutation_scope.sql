@@ -53,7 +53,6 @@ $fixture$;
 
 -- The production schema clone omits grants; recreate only the intended test-role access.
 GRANT USAGE ON SCHEMA public, private TO service_role;
-GRANT EXECUTE ON FUNCTION public.whatsapp_manager_context(text) TO service_role;
 GRANT EXECUTE ON FUNCTION private.whatsapp_inventory_update_stock_at_location(text,text,text,text,bigint,uuid,text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.whatsapp_create_branch_purchase_request(uuid,text,text,text,text,uuid) TO service_role;
 
@@ -122,6 +121,77 @@ BEGIN
       RAISE EXCEPTION 'Legacy unscoped RPC overload still exists: %',v_fn;
     END IF;
   END LOOP;
+
+  -- Identity and invitation helpers are server-only; clients must never execute them.
+  IF NOT has_function_privilege('service_role','public.whatsapp_manager_context(text)','EXECUTE')
+     OR has_function_privilege('anon','public.whatsapp_manager_context(text)','EXECUTE')
+     OR has_function_privilege('authenticated','public.whatsapp_manager_context(text)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.whatsapp_manager_create_operator_invite(text,text,text,text,text)','EXECUTE')
+     OR has_function_privilege('anon','public.whatsapp_manager_create_operator_invite(text,text,text,text,text)','EXECUTE')
+     OR has_function_privilege('authenticated','public.whatsapp_manager_create_operator_invite(text,text,text,text,text)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.whatsapp_complete_operator_invite(text,text)','EXECUTE')
+     OR has_function_privilege('anon','public.whatsapp_complete_operator_invite(text,text)','EXECUTE')
+     OR has_function_privilege('authenticated','public.whatsapp_complete_operator_invite(text,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'Operator identity/invitation helpers are not service-role-only';
+  END IF;
+
+  -- Only the real owner can create invites; wrong sender, stale code, and replay fail closed.
+  v_result := public.whatsapp_manager_create_operator_invite(
+    v_owner,repeat('7',64),'CI Wrong Sender Invite','staff',repeat('8',64)
+  );
+  IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'Owner could not create a valid operator invite: %',v_result;
+  END IF;
+
+  v_result := public.whatsapp_complete_operator_invite(repeat('8',64),repeat('9',64));
+  IF v_result->>'linked' <> 'false' OR v_result->>'reason' <> 'wrong_sender' THEN
+    RAISE EXCEPTION 'Invitation accepted from a sender other than the invited number: %',v_result;
+  END IF;
+
+  UPDATE private.whatsapp_operator_invites
+  SET expires_at=now()-interval '1 minute'
+  WHERE shop_id=v_shop AND code_hash=repeat('8',64);
+  v_result := public.whatsapp_complete_operator_invite(repeat('8',64),repeat('7',64));
+  IF v_result->>'linked' <> 'false' OR v_result->>'reason' <> 'expired_or_used' THEN
+    RAISE EXCEPTION 'Expired operator invitation was accepted: %',v_result;
+  END IF;
+
+  v_rejected:=false;
+  BEGIN
+    PERFORM public.whatsapp_manager_create_operator_invite(
+      v_manager,repeat('6',64),'CI Manager Invite Attempt','staff',repeat('5',64)
+    );
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
+    IF v_message='Only shop owner can invite operators' THEN v_rejected:=true; ELSE RAISE; END IF;
+  END;
+  IF NOT v_rejected THEN RAISE EXCEPTION 'Manager created an owner-only operator invitation'; END IF;
+
+  v_result := public.whatsapp_manager_create_operator_invite(
+    v_owner,repeat('6',64),'CI Reusable Invite','staff',repeat('5',64)
+  );
+  IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
+    RAISE EXCEPTION 'Owner could not create the replay test invite: %',v_result;
+  END IF;
+  v_result := public.whatsapp_complete_operator_invite(repeat('5',64),repeat('6',64));
+  IF v_result->>'linked' <> 'true' THEN
+    RAISE EXCEPTION 'Valid operator invitation did not link: %',v_result;
+  END IF;
+  v_result := public.whatsapp_complete_operator_invite(repeat('5',64),repeat('6',64));
+  IF v_result->>'linked' <> 'false' OR v_result->>'reason' <> 'expired_or_used' THEN
+    RAISE EXCEPTION 'Reused invitation code was accepted: %',v_result;
+  END IF;
+
+  v_rejected:=false;
+  BEGIN
+    PERFORM public.whatsapp_manager_create_operator_invite(
+      v_owner,repeat('6',64),'CI Duplicate Sender','staff',repeat('4',64)
+    );
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
+    IF v_message='This number is already an active operator' THEN v_rejected:=true; ELSE RAISE; END IF;
+  END;
+  IF NOT v_rejected THEN RAISE EXCEPTION 'An already-active sender hash was invited again'; END IF;
 
   -- Owner and manager can perform shop-wide supplier/PO actions.
   PERFORM public.whatsapp_create_supplier(v_shop,v_owner,'CI Owner Supplier',NULL,NULL);
@@ -283,7 +353,7 @@ BEGIN
   END;
   IF NOT v_rejected THEN RAISE EXCEPTION 'Mismatched owner link performed a supplier mutation'; END IF;
 
-  RAISE NOTICE 'WhatsApp mutation role matrix passed: owner/manager supplier and PO actions, staff denial, branch-specific stock updates, branch purchase request scope, revoked operators, cross-shop rejection, owner-link integrity, legacy signature removal, and RPC grants.';
+  RAISE NOTICE 'WhatsApp mutation role matrix passed: owner/manager supplier and PO actions, staff denial, branch-specific stock updates, branch purchase request scope, revoked operators, cross-shop rejection, owner-link integrity, legacy signature removal, invite expiry/replay protection, helper ACLs, and RPC grants.';
 END;
 $assertions$;
 
