@@ -590,7 +590,7 @@ try {
           : null;
         if (supplierFinanceAlias) {
           const localBlobSha = createHash("sha1")
-            .update(`blob ${Buffer.byteLength(sql)}\\0${sql}`)
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
             .digest("hex");
           const functionChecks = [];
           for (const expected of supplierFinanceAlias.functions) {
