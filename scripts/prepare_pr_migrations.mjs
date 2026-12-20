@@ -137,6 +137,9 @@ const reviewedSupersededHistoricalAliases = new Map([
 ]);
 
 const client = new Client({ connectionString: localDbUrl });
+const productionClient = new Client({
+  connectionString: process.env.SUPABASE_DB_URL
+});
 await client.connect();
 
 try {
@@ -312,13 +315,22 @@ try {
           const replacementSqlMd5 = replacement
             ? createHash("md5").update(replacementSql).digest("hex")
             : "";
-          const liveCheck = await client.query(`
+          // The schema-only dump intentionally excludes ACLs. Inspect the live
+          // production function over the read-only source connection, not the local
+          // restored clone (whose default ACLs are not production security evidence).
+          const liveCheck = await productionClient.query(`
             select md5(pg_get_functiondef(p.oid)) as function_md5,
                    p.prosecdef as security_definer,
                    array_to_string(p.proconfig, ',') as function_config,
-                   (select string_agg(grantee||':'||privilege_type, ',' order by grantee, privilege_type)
-                    from information_schema.routine_privileges
-                    where specific_schema='public' and routine_name=p.proname) as grants
+                   (select string_agg(
+                     case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end
+                     || ':' || acl.privilege_type,
+                     ',' order by case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end,
+                              acl.privilege_type
+                   )
+                    from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) as acl
+                    left join pg_roles grantee_role on grantee_role.oid = acl.grantee
+                    where acl.privilege_type = 'EXECUTE') as grants
             from pg_proc p
             join pg_namespace n on n.oid=p.pronamespace
             where n.nspname='public' and p.oid=$1::regprocedure
@@ -447,4 +459,5 @@ try {
   }
 } finally {
   await client.end();
+  if (process.env.SUPABASE_DB_URL) await productionClient.end();
 }
