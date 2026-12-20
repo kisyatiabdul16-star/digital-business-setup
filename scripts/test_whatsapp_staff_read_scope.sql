@@ -132,11 +132,25 @@ BEGIN
     RAISE EXCEPTION 'Owner must see both standard and variant-backed products';
   END IF;
 
+  v_products := public.whatsapp_manager_products(repeat('b',64));
+  IF jsonb_array_length(v_products) <> 2 THEN
+    RAISE EXCEPTION 'Manager must see both standard and variant-backed products';
+  END IF;
+
   v_summary := public.whatsapp_manager_summary(repeat('b',64));
   IF (v_summary->>'products_total')::integer <> 2
      OR (v_summary->>'orders_total')::integer <> 2
-     OR (v_summary->>'orders_pending')::integer <> 2 THEN
+     OR (v_summary->>'orders_pending')::integer <> 2
+     OR (v_summary->>'orders_today')::integer <> 2 THEN
     RAISE EXCEPTION 'Manager summary must include both branches: %', v_summary;
+  END IF;
+
+  v_summary := public.whatsapp_manager_summary(repeat('a',64));
+  IF (v_summary->>'products_total')::integer <> 2
+     OR (v_summary->>'orders_total')::integer <> 2
+     OR (v_summary->>'orders_pending')::integer <> 2
+     OR (v_summary->>'orders_today')::integer <> 2 THEN
+    RAISE EXCEPTION 'Owner summary must include both branches: %', v_summary;
   END IF;
 
   -- Staff A sees only standard-product stock and orders associated with branch A.
@@ -156,7 +170,8 @@ BEGIN
   v_summary := public.whatsapp_manager_summary(repeat('c',64));
   IF (v_summary->>'products_total')::integer <> 1
      OR (v_summary->>'orders_total')::integer <> 1
-     OR (v_summary->>'orders_pending')::integer <> 1 THEN
+     OR (v_summary->>'orders_pending')::integer <> 1
+     OR (v_summary->>'orders_today')::integer <> 1 THEN
     RAISE EXCEPTION 'Branch A staff summary leaked or lost branch data: %', v_summary;
   END IF;
 
@@ -177,7 +192,8 @@ BEGIN
   v_summary := public.whatsapp_manager_summary(repeat('d',64));
   IF (v_summary->>'products_total')::integer <> 1
      OR (v_summary->>'orders_total')::integer <> 1
-     OR (v_summary->>'orders_pending')::integer <> 1 THEN
+     OR (v_summary->>'orders_pending')::integer <> 1
+     OR (v_summary->>'orders_today')::integer <> 1 THEN
     RAISE EXCEPTION 'Branch B staff summary leaked or lost branch data: %', v_summary;
   END IF;
 
