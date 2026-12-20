@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261218131020_remove_customer_sale_payment_workflows.sql", {
+    productionVersion: "20261218131020",
+    productionName: "remove_customer_sale_payment_workflows",
+    localGitBlobSha: "eb8aa02b4d8cbb3b93f4b478e992b799544e3d42",
+    productionSqlMd5: "32a5bb2acab58267694583736adb39d3",
+    reason: "The exact local Git blob and exact production migration-history SQL checksum are pinned for the same version and name. The local and deployed SQL contain the same ten REVOKE statements and the same two function replacements: the order-completion guard is a no-op and seller_update_order_status_impl preserves authentication, owner scoping, row locking, and valid status transitions. The production copy adds explanatory comments and formatting only. This is a reviewed exact-version formatting/comment variant; represent the already-deployed migration without replay."
+  }],
   ["20261216153000_variant_multi_line_purchase_orders.sql", {
     productionVersion: "20261216060243",
     productionName: "variant_multi_line_purchase_orders",
