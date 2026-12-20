@@ -958,3 +958,163 @@ GRANT EXECUTE ON FUNCTION public.whatsapp_manager_prepare_delivery_exception(tex
   TO service_role;
 GRANT EXECUTE ON FUNCTION public.whatsapp_manager_confirm_delivery_exception(text,text)
   TO service_role;
+
+
+-- Progress reports distinguish good dispatches from separately recorded exceptions.
+DO $patch$
+DECLARE v_def text; v_new text;
+BEGIN
+  SELECT pg_get_functiondef('public.seller_order_fulfillment_progress(uuid)'::regprocedure) INTO v_def;
+  v_new:=replace(v_def,
+    'SELECT order_item_id,sum(quantity_dispatched)::bigint quantity_dispatched,
+          sum(quantity_damaged)::bigint quantity_damaged,
+          sum(quantity_lost)::bigint quantity_lost
+   FROM private.order_fulfillment_item_events',
+    'SELECT order_item_id,
+          sum(quantity_dispatched) FILTER (WHERE event_type=''dispatch'')::bigint quantity_dispatched,
+          sum(quantity_damaged)::bigint quantity_damaged,
+          sum(quantity_lost)::bigint quantity_lost,
+          sum(quantity_damaged+quantity_lost) FILTER (WHERE event_type=''delivery_exception'')::bigint exception_qty
+   FROM private.order_fulfillment_item_events');
+  v_new:=replace(v_new,
+    '''quantity_remaining'',greatest(0,oi.quantity-coalesce(e.quantity_dispatched,0)),',
+    '''quantity_remaining'',greatest(0,oi.quantity-coalesce(e.quantity_dispatched,0)-coalesce(e.exception_qty,0)),');
+  v_new:=replace(v_new,
+    'WHERE shop_id=v_shop_id AND order_id=p_order_id),',
+    'WHERE shop_id=v_shop_id AND order_id=p_order_id AND event_type=''dispatch''),');
+  IF v_new=v_def OR position('exception_qty' in v_new)=0 THEN
+    RAISE EXCEPTION 'Could not patch seller fulfillment progress exception totals';
+  END IF;
+  EXECUTE v_new;
+END
+$patch$;
+
+DO $patch$
+DECLARE v_def text; v_new text;
+BEGIN
+  SELECT pg_get_functiondef('public.whatsapp_manager_fulfillment_progress(text,text)'::regprocedure) INTO v_def;
+  v_new:=replace(v_def,
+    'select ev.order_item_id,
+      sum(ev.quantity_dispatched)::bigint quantity_dispatched,
+      sum(ev.quantity_damaged)::bigint quantity_damaged,
+      sum(ev.quantity_lost)::bigint quantity_lost
+    from private.order_fulfillment_item_events ev',
+    'select ev.order_item_id,
+      sum(ev.quantity_dispatched) FILTER (WHERE ev.event_type=''dispatch'')::bigint quantity_dispatched,
+      sum(ev.quantity_damaged)::bigint quantity_damaged,
+      sum(ev.quantity_lost)::bigint quantity_lost,
+      sum(ev.quantity_damaged+ev.quantity_lost) FILTER (WHERE ev.event_type=''delivery_exception'')::bigint exception_qty
+    from private.order_fulfillment_item_events ev');
+  v_new:=replace(v_new,
+    '''quantity_remaining'',greatest(0,oi.quantity-coalesce(e.quantity_dispatched,0)),',
+    '''quantity_remaining'',greatest(0,oi.quantity-coalesce(e.quantity_dispatched,0)-coalesce(e.exception_qty,0)),');
+  v_new:=replace(v_new,
+    'where ev.shop_id=v_shop_id and ev.order_id=v_order_id),',
+    'where ev.shop_id=v_shop_id and ev.order_id=v_order_id and ev.event_type=''dispatch''),');
+  IF v_new=v_def OR position('exception_qty' in v_new)=0 THEN
+    RAISE EXCEPTION 'Could not patch WhatsApp fulfillment progress exception totals';
+  END IF;
+  EXECUTE v_new;
+END
+$patch$;
+
+-- The reconciliation view must treat delivery_exception rows as stock write-offs,
+-- never as good dispatches or sale COGS.
+CREATE OR REPLACE VIEW private.order_fulfillment_reconciliation
+WITH (security_invoker=true)
+AS
+WITH event_totals AS (
+  SELECT e.shop_id,e.order_id,e.order_item_id,
+    coalesce(sum(e.quantity_dispatched) FILTER(WHERE e.event_type='dispatch'),0)::bigint dispatched_qty,
+    coalesce(sum(e.quantity_damaged),0)::bigint damaged_qty,
+    coalesce(sum(e.quantity_lost),0)::bigint lost_qty,
+    coalesce(sum(e.quantity_damaged) FILTER(WHERE e.event_type='dispatch'),0)::bigint legacy_dispatch_damaged_qty,
+    coalesce(sum(e.quantity_lost) FILTER(WHERE e.event_type='dispatch'),0)::bigint legacy_dispatch_lost_qty
+  FROM private.order_fulfillment_item_events e
+  GROUP BY e.shop_id,e.order_id,e.order_item_id
+),
+movement_totals AS (
+  SELECT m.shop_id,m.reference_id order_id,m.order_item_id,
+    coalesce(sum(m.quantity) FILTER(WHERE m.movement_type='sale_commit' AND m.reference_type='order'),0)::bigint sale_commit_qty,
+    coalesce(sum(m.quantity) FILTER(WHERE m.movement_type='adjustment_out' AND m.reference_type='order_fulfillment_exception'),0)::bigint exception_writeoff_qty,
+    coalesce(sum(m.delta_reserved) FILTER(WHERE m.movement_type IN ('reserve','release','sale_commit')),0)::bigint current_reserved_ledger_qty,
+    count(*) FILTER(WHERE m.movement_type='adjustment_out' AND m.reference_type='order_fulfillment_exception')::bigint exception_movement_count
+  FROM private.inventory_movements m
+  WHERE m.reference_type IN ('order','order_fulfillment_exception')
+  GROUP BY m.shop_id,m.reference_id,m.order_item_id
+),
+cost_totals AS (
+  SELECT a.shop_id,a.order_id,a.order_item_id,
+    sum(a.quantity_allocated)::bigint cogs_allocated_qty,
+    sum(a.total_cost)::numeric(24,6) cogs_allocated_cost
+  FROM private.inventory_cost_source_sale_allocations a
+  GROUP BY a.shop_id,a.order_id,a.order_item_id
+),
+exception_cost_totals AS (
+  SELECT m.shop_id,m.reference_id order_id,m.order_item_id,
+    coalesce(sum(e.quantity_affected),0)::bigint valued_qty,
+    coalesce(sum(-e.total_cost_delta),0)::numeric(24,6) writeoff_cost
+  FROM private.inventory_movements m
+  LEFT JOIN private.inventory_cost_source_valuation_events e
+    ON e.shop_id=m.shop_id AND e.source_table='inventory_movements'
+    AND e.source_id=m.id AND e.event_type='cost_writeoff'
+  WHERE m.reference_type='order_fulfillment_exception' AND m.movement_type='adjustment_out'
+  GROUP BY m.shop_id,m.reference_id,m.order_item_id
+),
+exception_journal_totals AS (
+  SELECT m.shop_id,m.reference_id order_id,m.order_item_id,
+    count(DISTINCT j.id)::bigint journal_count,
+    coalesce(sum(l.debit),0)::numeric(24,6) journal_debit,
+    coalesce(sum(l.credit),0)::numeric(24,6) journal_credit
+  FROM private.inventory_movements m
+  LEFT JOIN private.finance_journal_entries j
+    ON j.shop_id=m.shop_id AND j.source_type='inventory_writeoff'
+    AND j.source_id=m.id AND j.status='posted'
+  LEFT JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id
+  WHERE m.reference_type='order_fulfillment_exception' AND m.movement_type='adjustment_out'
+  GROUP BY m.shop_id,m.reference_id,m.order_item_id
+)
+SELECT o.shop_id,o.id order_id,o.order_reference,o.status order_status,
+  oi.id order_item_id,oi.product_name_snapshot,oi.variant_name_snapshot,
+  oi.quantity quantity_ordered,
+  coalesce(e.dispatched_qty,0)::bigint quantity_dispatched,
+  coalesce(e.damaged_qty,0)::bigint quantity_damaged,
+  coalesce(e.lost_qty,0)::bigint quantity_lost,
+  greatest(0,coalesce(e.dispatched_qty,0)-coalesce(e.legacy_dispatch_damaged_qty,0)-coalesce(e.legacy_dispatch_lost_qty,0))::bigint quantity_good_dispatched,
+  coalesce(m.sale_commit_qty,0)::bigint sale_commit_qty,
+  coalesce(m.exception_writeoff_qty,0)::bigint exception_writeoff_qty,
+  coalesce(m.current_reserved_ledger_qty,0)::bigint reservation_ledger_balance,
+  coalesce(c.cogs_allocated_qty,0)::bigint cogs_allocated_qty,
+  coalesce(c.cogs_allocated_cost,0)::numeric(24,6) cogs_allocated_cost,
+  CASE
+    WHEN NOT oi.inventory_tracking_enabled_at_creation THEN 'not_tracked'
+    WHEN coalesce(e.dispatched_qty,0)>oi.quantity THEN 'dispatch_over_ordered'
+    WHEN coalesce(e.damaged_qty,0)+coalesce(e.lost_qty,0)>coalesce(e.dispatched_qty,0)+coalesce(m.exception_writeoff_qty,0) THEN 'exception_over_dispatch'
+    WHEN coalesce(m.sale_commit_qty,0)<>greatest(0,coalesce(e.dispatched_qty,0)-coalesce(e.legacy_dispatch_damaged_qty,0)-coalesce(e.legacy_dispatch_lost_qty,0)) THEN 'sale_commit_mismatch'
+    WHEN coalesce(m.exception_writeoff_qty,0)<>coalesce(e.damaged_qty,0)+coalesce(e.lost_qty,0) THEN 'exception_writeoff_mismatch'
+    WHEN coalesce(m.current_reserved_ledger_qty,0)<0 THEN 'negative_reservation_ledger'
+    WHEN o.status='completed' AND coalesce(m.current_reserved_ledger_qty,0)<>0 THEN 'completed_with_reserved_balance'
+    WHEN coalesce(c.cogs_allocated_qty,0) NOT IN (0,coalesce(m.sale_commit_qty,0)) THEN 'cogs_allocation_mismatch'
+    WHEN coalesce(ec.valued_qty,0)<>coalesce(m.exception_writeoff_qty,0) THEN 'exception_valuation_mismatch'
+    WHEN coalesce(e.damaged_qty,0)+coalesce(e.lost_qty,0)>0
+      AND (coalesce(ej.journal_count,0)<>coalesce(m.exception_movement_count,0)
+        OR coalesce(ej.journal_debit,0)<>coalesce(ec.writeoff_cost,0)
+        OR coalesce(ej.journal_credit,0)<>coalesce(ec.writeoff_cost,0)) THEN 'exception_journal_mismatch'
+    ELSE 'reconciled'
+  END reconciliation_status,
+  coalesce(ec.valued_qty,0)::bigint exception_valued_qty,
+  coalesce(ec.writeoff_cost,0)::numeric(24,6) exception_writeoff_cost,
+  coalesce(m.exception_movement_count,0)::bigint exception_movement_count,
+  coalesce(ej.journal_count,0)::bigint exception_journal_count,
+  coalesce(ej.journal_debit,0)::numeric(24,6) exception_journal_debit,
+  coalesce(ej.journal_credit,0)::numeric(24,6) exception_journal_credit
+FROM public.orders o
+JOIN public.order_items oi ON oi.order_id=o.id
+LEFT JOIN event_totals e ON e.shop_id=o.shop_id AND e.order_id=o.id AND e.order_item_id=oi.id
+LEFT JOIN movement_totals m ON m.shop_id=o.shop_id AND m.order_id=o.id AND m.order_item_id=oi.id
+LEFT JOIN cost_totals c ON c.shop_id=o.shop_id AND c.order_id=o.id AND c.order_item_id=oi.id
+LEFT JOIN exception_cost_totals ec ON ec.shop_id=o.shop_id AND ec.order_id=o.id AND ec.order_item_id=oi.id
+LEFT JOIN exception_journal_totals ej ON ej.shop_id=o.shop_id AND ej.order_id=o.id AND ej.order_item_id=oi.id;
+
+REVOKE ALL ON private.order_fulfillment_reconciliation FROM PUBLIC,anon,authenticated;
+GRANT SELECT ON private.order_fulfillment_reconciliation TO service_role;
