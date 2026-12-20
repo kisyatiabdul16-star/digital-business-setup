@@ -1,6 +1,6 @@
 -- Enforce active owner/manager identity at the final supplier and purchase-order mutation boundary.
 
--- Old service-role-only signatures are removed to avoid ambiguous PostgREST overloads.
+-- New RPCs use distinct names for a safe rolling deploy. Legacy service-role-only RPCs remain until the new Edge Function is verified; remove them in a later cleanup migration.
 
 CREATE OR REPLACE FUNCTION public.whatsapp_manager_context(p_sender_hash text)
  RETURNS TABLE(shop_id uuid, shop_name text, user_id uuid, operator_role text)
@@ -17,7 +17,7 @@ AS $function$
 $function$
 ;
 
-CREATE OR REPLACE FUNCTION public.whatsapp_apply_supplier_credit_note(p_shop_id uuid, p_sender_hash text, p_invoice_reference text, p_claim_reference text, p_credit_note_number text, p_amount numeric, p_note text, p_request_id uuid, p_actor_user_id uuid DEFAULT NULL::uuid)
+CREATE OR REPLACE FUNCTION public.whatsapp_apply_supplier_credit_note_authorized(p_shop_id uuid, p_sender_hash text, p_invoice_reference text, p_claim_reference text, p_credit_note_number text, p_amount numeric, p_note text, p_request_id uuid, p_actor_user_id uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -134,7 +134,7 @@ end;
 $function$
 ;
 
-CREATE OR REPLACE FUNCTION public.whatsapp_create_purchase_order(p_shop_id uuid, p_sender_hash text, p_supplier_id uuid, p_product_id uuid, p_quantity bigint, p_unit_cost numeric, p_currency text DEFAULT 'TZS'::text, p_created_by uuid DEFAULT NULL::uuid)
+CREATE OR REPLACE FUNCTION public.whatsapp_create_purchase_order_authorized(p_shop_id uuid, p_sender_hash text, p_supplier_id uuid, p_product_id uuid, p_quantity bigint, p_unit_cost numeric, p_currency text DEFAULT 'TZS'::text, p_created_by uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -175,7 +175,7 @@ BEGIN
 END; $function$
 ;
 
-CREATE OR REPLACE FUNCTION public.whatsapp_create_purchase_order_by_name(p_shop_id uuid, p_sender_hash text, p_supplier_name text, p_product_name text, p_quantity bigint, p_unit_cost numeric, p_currency text DEFAULT 'TZS'::text, p_created_by uuid DEFAULT NULL::uuid)
+CREATE OR REPLACE FUNCTION public.whatsapp_create_purchase_order_by_name_authorized(p_shop_id uuid, p_sender_hash text, p_supplier_name text, p_product_name text, p_quantity bigint, p_unit_cost numeric, p_currency text DEFAULT 'TZS'::text, p_created_by uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -207,11 +207,11 @@ BEGIN
  WHERE shop_id=p_shop_id AND is_available AND lower(name)=lower(btrim(p_product_name))
  ORDER BY created_at DESC LIMIT 1;
  IF v_product IS NULL THEN RAISE EXCEPTION 'Product not found'; END IF;
- RETURN public.whatsapp_create_purchase_order(p_shop_id,p_sender_hash,v_supplier,v_product,p_quantity,p_unit_cost,p_currency,p_created_by);
+ RETURN public.whatsapp_create_purchase_order_authorized(p_shop_id,p_sender_hash,v_supplier,v_product,p_quantity,p_unit_cost,p_currency,p_created_by);
 END; $function$
 ;
 
-CREATE OR REPLACE FUNCTION public.whatsapp_create_supplier(p_shop_id uuid, p_sender_hash text, p_supplier_name text, p_contact_phone text DEFAULT NULL::text, p_notes text DEFAULT NULL::text)
+CREATE OR REPLACE FUNCTION public.whatsapp_create_supplier_authorized(p_shop_id uuid, p_sender_hash text, p_supplier_name text, p_contact_phone text DEFAULT NULL::text, p_notes text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -245,7 +245,7 @@ BEGIN
 END; $function$
 ;
 
-CREATE OR REPLACE FUNCTION public.whatsapp_receive_purchase_order(p_shop_id uuid, p_sender_hash text, p_order_reference text, p_product_name text, p_quantity bigint, p_location_name text, p_request_id uuid, p_actor_user_id uuid DEFAULT NULL::uuid)
+CREATE OR REPLACE FUNCTION public.whatsapp_receive_purchase_order_authorized(p_shop_id uuid, p_sender_hash text, p_order_reference text, p_product_name text, p_quantity bigint, p_location_name text, p_request_id uuid, p_actor_user_id uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -371,7 +371,7 @@ END;
 $function$
 ;
 
-CREATE OR REPLACE FUNCTION public.whatsapp_receive_purchase_order_inspected(p_shop_id uuid, p_sender_hash text, p_order_reference text, p_product_name text, p_quantity_received bigint, p_quantity_damaged bigint, p_location_name text, p_quality_note text, p_request_id uuid, p_actor_user_id uuid DEFAULT NULL::uuid)
+CREATE OR REPLACE FUNCTION public.whatsapp_receive_purchase_order_inspected_authorized(p_shop_id uuid, p_sender_hash text, p_order_reference text, p_product_name text, p_quantity_received bigint, p_quantity_damaged bigint, p_location_name text, p_quality_note text, p_request_id uuid, p_actor_user_id uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -513,7 +513,7 @@ END;
 $function$
 ;
 
-CREATE OR REPLACE FUNCTION public.whatsapp_record_supplier_invoice_payment(p_shop_id uuid, p_sender_hash text, p_invoice_reference text, p_amount numeric, p_payment_method text, p_payment_reference text, p_note text, p_request_id uuid, p_actor_user_id uuid DEFAULT NULL::uuid)
+CREATE OR REPLACE FUNCTION public.whatsapp_record_supplier_invoice_payment_authorized(p_shop_id uuid, p_sender_hash text, p_invoice_reference text, p_amount numeric, p_payment_method text, p_payment_reference text, p_note text, p_request_id uuid, p_actor_user_id uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -602,7 +602,7 @@ end;
 $function$
 ;
 
-CREATE OR REPLACE FUNCTION public.whatsapp_register_supplier_invoice(p_shop_id uuid, p_sender_hash text, p_order_reference text, p_supplier_invoice_number text, p_amount numeric, p_invoice_date date, p_due_date date, p_note text, p_request_id uuid, p_actor_user_id uuid DEFAULT NULL::uuid)
+CREATE OR REPLACE FUNCTION public.whatsapp_register_supplier_invoice_authorized(p_shop_id uuid, p_sender_hash text, p_order_reference text, p_supplier_invoice_number text, p_amount numeric, p_invoice_date date, p_due_date date, p_note text, p_request_id uuid, p_actor_user_id uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -684,7 +684,7 @@ END;
 $function$
 ;
 
-CREATE OR REPLACE FUNCTION public.whatsapp_set_purchase_order_commitment(p_shop_id uuid, p_sender_hash text, p_order_reference text, p_expected_delivery_date date, p_actor_user_id uuid DEFAULT NULL::uuid)
+CREATE OR REPLACE FUNCTION public.whatsapp_set_purchase_order_commitment_authorized(p_shop_id uuid, p_sender_hash text, p_order_reference text, p_expected_delivery_date date, p_actor_user_id uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -727,7 +727,7 @@ END;
 $function$
 ;
 
-CREATE OR REPLACE FUNCTION public.whatsapp_submit_purchase_order(p_shop_id uuid, p_sender_hash text, p_order_reference text, p_actor_user_id uuid DEFAULT NULL::uuid)
+CREATE OR REPLACE FUNCTION public.whatsapp_submit_purchase_order_authorized(p_shop_id uuid, p_sender_hash text, p_order_reference text, p_actor_user_id uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -761,65 +761,55 @@ END;
 $function$
 ;
 
-DROP FUNCTION IF EXISTS public.whatsapp_create_purchase_order_by_name(uuid,text,text,bigint,numeric,text,uuid);
 
-DROP FUNCTION IF EXISTS public.whatsapp_create_purchase_order(uuid,uuid,uuid,bigint,numeric,text,uuid);
 
-DROP FUNCTION IF EXISTS public.whatsapp_apply_supplier_credit_note(uuid,text,text,text,numeric,text,uuid,uuid);
 
-DROP FUNCTION IF EXISTS public.whatsapp_create_supplier(uuid,text,text,text);
 
-DROP FUNCTION IF EXISTS public.whatsapp_receive_purchase_order(uuid,text,text,bigint,text,uuid,uuid);
 
-DROP FUNCTION IF EXISTS public.whatsapp_receive_purchase_order_inspected(uuid,text,text,bigint,bigint,text,text,uuid,uuid);
 
-DROP FUNCTION IF EXISTS public.whatsapp_record_supplier_invoice_payment(uuid,text,numeric,text,text,text,uuid,uuid);
 
-DROP FUNCTION IF EXISTS public.whatsapp_register_supplier_invoice(uuid,text,text,numeric,date,date,text,uuid,uuid);
 
-DROP FUNCTION IF EXISTS public.whatsapp_set_purchase_order_commitment(uuid,text,date,uuid);
 
-DROP FUNCTION IF EXISTS public.whatsapp_submit_purchase_order(uuid,text,uuid);
 
-REVOKE ALL ON FUNCTION public.whatsapp_apply_supplier_credit_note(uuid,text,text,text,text,numeric,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.whatsapp_apply_supplier_credit_note_authorized(uuid,text,text,text,text,numeric,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
 
-GRANT EXECUTE ON FUNCTION public.whatsapp_apply_supplier_credit_note(uuid,text,text,text,text,numeric,text,uuid,uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.whatsapp_apply_supplier_credit_note_authorized(uuid,text,text,text,text,numeric,text,uuid,uuid) TO service_role;
 
-REVOKE ALL ON FUNCTION public.whatsapp_create_purchase_order(uuid,text,uuid,uuid,bigint,numeric,text,uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.whatsapp_create_purchase_order_authorized(uuid,text,uuid,uuid,bigint,numeric,text,uuid) FROM PUBLIC, anon, authenticated;
 
-GRANT EXECUTE ON FUNCTION public.whatsapp_create_purchase_order(uuid,text,uuid,uuid,bigint,numeric,text,uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.whatsapp_create_purchase_order_authorized(uuid,text,uuid,uuid,bigint,numeric,text,uuid) TO service_role;
 
-REVOKE ALL ON FUNCTION public.whatsapp_create_purchase_order_by_name(uuid,text,text,text,bigint,numeric,text,uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.whatsapp_create_purchase_order_by_name_authorized(uuid,text,text,text,bigint,numeric,text,uuid) FROM PUBLIC, anon, authenticated;
 
-GRANT EXECUTE ON FUNCTION public.whatsapp_create_purchase_order_by_name(uuid,text,text,text,bigint,numeric,text,uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.whatsapp_create_purchase_order_by_name_authorized(uuid,text,text,text,bigint,numeric,text,uuid) TO service_role;
 
-REVOKE ALL ON FUNCTION public.whatsapp_create_supplier(uuid,text,text,text,text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.whatsapp_create_supplier_authorized(uuid,text,text,text,text) FROM PUBLIC, anon, authenticated;
 
-GRANT EXECUTE ON FUNCTION public.whatsapp_create_supplier(uuid,text,text,text,text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.whatsapp_create_supplier_authorized(uuid,text,text,text,text) TO service_role;
 
-REVOKE ALL ON FUNCTION public.whatsapp_receive_purchase_order(uuid,text,text,text,bigint,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.whatsapp_receive_purchase_order_authorized(uuid,text,text,text,bigint,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
 
-GRANT EXECUTE ON FUNCTION public.whatsapp_receive_purchase_order(uuid,text,text,text,bigint,text,uuid,uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.whatsapp_receive_purchase_order_authorized(uuid,text,text,text,bigint,text,uuid,uuid) TO service_role;
 
-REVOKE ALL ON FUNCTION public.whatsapp_receive_purchase_order_inspected(uuid,text,text,text,bigint,bigint,text,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.whatsapp_receive_purchase_order_inspected_authorized(uuid,text,text,text,bigint,bigint,text,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
 
-GRANT EXECUTE ON FUNCTION public.whatsapp_receive_purchase_order_inspected(uuid,text,text,text,bigint,bigint,text,text,uuid,uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.whatsapp_receive_purchase_order_inspected_authorized(uuid,text,text,text,bigint,bigint,text,text,uuid,uuid) TO service_role;
 
-REVOKE ALL ON FUNCTION public.whatsapp_record_supplier_invoice_payment(uuid,text,text,numeric,text,text,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.whatsapp_record_supplier_invoice_payment_authorized(uuid,text,text,numeric,text,text,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
 
-GRANT EXECUTE ON FUNCTION public.whatsapp_record_supplier_invoice_payment(uuid,text,text,numeric,text,text,text,uuid,uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.whatsapp_record_supplier_invoice_payment_authorized(uuid,text,text,numeric,text,text,text,uuid,uuid) TO service_role;
 
-REVOKE ALL ON FUNCTION public.whatsapp_register_supplier_invoice(uuid,text,text,text,numeric,date,date,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.whatsapp_register_supplier_invoice_authorized(uuid,text,text,text,numeric,date,date,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
 
-GRANT EXECUTE ON FUNCTION public.whatsapp_register_supplier_invoice(uuid,text,text,text,numeric,date,date,text,uuid,uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.whatsapp_register_supplier_invoice_authorized(uuid,text,text,text,numeric,date,date,text,uuid,uuid) TO service_role;
 
-REVOKE ALL ON FUNCTION public.whatsapp_set_purchase_order_commitment(uuid,text,text,date,uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.whatsapp_set_purchase_order_commitment_authorized(uuid,text,text,date,uuid) FROM PUBLIC, anon, authenticated;
 
-GRANT EXECUTE ON FUNCTION public.whatsapp_set_purchase_order_commitment(uuid,text,text,date,uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.whatsapp_set_purchase_order_commitment_authorized(uuid,text,text,date,uuid) TO service_role;
 
-REVOKE ALL ON FUNCTION public.whatsapp_submit_purchase_order(uuid,text,text,uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.whatsapp_submit_purchase_order_authorized(uuid,text,text,uuid) FROM PUBLIC, anon, authenticated;
 
-GRANT EXECUTE ON FUNCTION public.whatsapp_submit_purchase_order(uuid,text,text,uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.whatsapp_submit_purchase_order_authorized(uuid,text,text,uuid) TO service_role;
 
 
 
