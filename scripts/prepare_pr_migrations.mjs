@@ -91,6 +91,12 @@ const reviewedHistoricalAliases = new Map([
     localGitBlobSha: "d876095a1044471dafa8839a7e927489c75c7186",
     productionSqlMd5: "8491c6cbe1e5cba3bdba13489d8e13b2",
     reason: "The exact local Git blob and deployed migration-history SQL checksum are pinned. The production function was independently verified to have the same customer/shop-scoped lookup behavior, SECURITY DEFINER with an empty search_path, and execution restricted to service_role; the private fulfillment-event mutation guard is also revoked from public, anon, authenticated, and service_role. The deployed function body differs only in formatting. Represent this already-deployed historical migration without replay."
+  ["20261213172744_whatsapp_payment_callback_integrity.sql", {
+    productionVersion: "20261213172744",
+    localGitBlobSha: "5e701d9a8eef406fbd3dfec94985aea3946f0bc8",
+    productionSqlMd5: "6623a08dc66bb13d348804726fc849e7",
+    reason: "The exact local Git blob and deployed SQL checksum are pinned. The production function was independently verified as SECURITY DEFINER with an empty search_path; its current ACL grants no execution to PUBLIC, anon, authenticated, or service_role. Production has subsequently hardened refund callbacks with amount/currency/reference validation, unique refund records, and strict idempotent replay checks. The deployed schema also contains the provider transaction uniqueness index. Represent this already-deployed historical migration without replay."
+  }],
   }]
 ]);
 
