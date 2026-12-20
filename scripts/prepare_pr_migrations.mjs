@@ -602,7 +602,9 @@ const reviewedSupersededHistoricalAliases = new Map([
 
 const client = new Client({ connectionString: localDbUrl });
 const productionClient = new Client({
-  connectionString: process.env.SUPABASE_DB_URL
+  connectionString: process.env.SUPABASE_DB_URL,
+  // Guard every production connection against accidental writes during CI.
+  options: "-c default_transaction_read_only=on"
 });
 await client.connect();
 let productionConnected = false;
