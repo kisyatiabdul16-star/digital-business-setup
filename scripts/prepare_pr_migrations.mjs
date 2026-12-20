@@ -40,6 +40,13 @@ const reviewedHistoricalAliases = new Map([
     productionSqlMd5: "b92fbec56248e4b5af126766ebf5cbcd",
     reason: "The exact local Git blob and deployed same-version migration-history SQL checksum are pinned. The production schema independently contains finance_tax_profiles.currency and the finance_tax_assessments table with the expected tax, journal, request-id, and audit columns; its RLS is enabled with no client policies, and table privileges are limited to postgres/service_role. The deployed table retains the amount/rate/currency constraints and request/reference uniqueness, with additional lookup indexes. The live finance_record_tax_assessment wrapper matches the pinned definition hash, SECURITY INVOKER setting, empty search_path, and authenticated/postgres-only EXECUTE grants. The schema-only snapshot already contains the deployed tax assessment objects, so historical SQL is represented without replay."
   }],
+  ["20261214124755_finance_private_definer_implementations_public_invoker_wrappers.sql", {
+    productionVersion: "20261214124755",
+    productionName: "finance_private_definer_implementations_public_invoker_wrappers",
+    localGitBlobSha: "4e55bbc0b376f791da3b48bd2e81cbd8deec10f3",
+    productionSqlMd5: "f622f10bf9ffd4fb2da7369f9672a65a",
+    reason: "The exact local Git blob and deployed same-version migration-history SQL checksum are pinned. The production history includes the complete wrapper ACL statements omitted from this historical local copy, so replaying it is neither necessary nor safe: the schema-only snapshot already contains all ten public SECURITY INVOKER wrappers and their private SECURITY DEFINER implementations. Every wrapper and implementation has an empty search_path; private implementation grants are retained only for the intended authenticated/postgres callers (with report snapshot's additional service_role grant), and refund request/approval execution is further restricted to postgres only. The live wrapper and implementation definitions and their effective grants were independently verified on production. Represent this deployed migration without replay, preserving the production ACL hardening."
+  }],
   ["20261214123558_fix_finance_journal_balance_trigger_record_fields.sql", {
     productionVersion: "20261214123558",
     productionName: "fix_finance_journal_balance_trigger_record_fields",
