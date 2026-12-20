@@ -36,8 +36,8 @@ for (const name of protectedRpcs.filter(n => n !== "whatsapp_create_purchase_ord
 }
 assert.match(migration, /public\.whatsapp_create_purchase_order_authorized\(p_shop_id,p_sender_hash,v_supplier,v_product/);
 assert.match(test, /Staff reached protected mutation RPC/);
-assert.match(test, /v_result := public\\.whatsapp_create_purchase_order_by_name_authorized\\(/);
-assert.doesNotMatch(test, /v_result := public\\.whatsapp_create_purchase_order_by_name\\(/);
+assert.match(test, /v_result := public\.whatsapp_create_purchase_order_by_name_authorized\(/);
+assert.doesNotMatch(test, /v_result := public\.whatsapp_create_purchase_order_by_name\(/);
 assert.match(test, /Legacy RPC compatibility path is not service-role-only/);
 assert.match(migration, /Legacy service-role-only RPCs remain until the new Edge Function is verified/);
 assert.ok(!migration.includes("DROP FUNCTION IF EXISTS public.whatsapp_"), "legacy RPCs must remain for rolling deployment");
