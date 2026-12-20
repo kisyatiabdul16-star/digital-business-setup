@@ -200,7 +200,7 @@ const reviewedLiveFunctionAliases = new Map([
       "attempt_count:integer",
       "error_code:text"
     ],
-    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
     reason: "Production has no retained migration-history row for this function. The exact local Git blob and live pg_get_functiondef checksum are pinned after direct comparison of the read-only aggregate implementation. The live function is SECURITY DEFINER with an empty search_path and EXECUTE only for postgres/service_role. Its private source table has RLS enabled, no client-role table grants, and the required event fields. Represent this already-deployed read-only function in the isolated CI clone without replay."
   }]
 ]);
@@ -505,7 +505,7 @@ try {
         const liveAlias = reviewedLiveFunctionAliases.get(filename);
         if (liveAlias) {
           const localBlobSha = createHash("sha1")
-            .update(`blob ${Buffer.byteLength(sql)}\\0${sql}`)
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
             .digest("hex");
           const liveCheck = await productionClient.query(`
             select md5(pg_get_functiondef(p.oid)) as function_md5,
