@@ -308,13 +308,13 @@ jobs:
       - name: Apply only migrations added by this pull request
         env:
           PGSSLMODE: disable
-        run: supabase migration up --local
+        run: supabase migration up --db-url "$LOCAL_DB_URL"
       - name: Verify local migration history and applied PR migrations
         env:
           PGSSLMODE: disable
         run: |
           node scripts/prepare_pr_migrations.mjs verify
-          supabase migration list --local
+          supabase migration list --db-url "$LOCAL_DB_URL"
       - name: Remove temporary historical migration markers
         if: always()
         env:
@@ -322,4 +322,4 @@ jobs:
         run: node scripts/prepare_pr_migrations.mjs cleanup
       - name: Stop local Supabase
         if: always()
-        run: supabase stop --no-backup
+        run: docker rm -f khan-ci-postgres || true
