@@ -3214,6 +3214,70 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     ].filter(Boolean).join("\n");
   }
 
+  const fulfillmentExceptionMatch = message.match(/^(?:UHARIBIFU|EXCEPTION)\s+ODA\s+([A-Za-z0-9_-]{3,80})\s*\|\s*([0-9]{1,2})\s*\|\s*([0-9]{1,9})\s*\|\s*([0-9]{1,9})(?:\s*\|\s*(.{1,300}))?$/i);
+  if (fulfillmentExceptionMatch) {
+    const orderReference = fulfillmentExceptionMatch[1];
+    const itemNumber = Number(fulfillmentExceptionMatch[2]);
+    const quantityDamaged = Number(fulfillmentExceptionMatch[3]);
+    const quantityLost = Number(fulfillmentExceptionMatch[4]);
+    const exceptionQuantity = quantityDamaged + quantityLost;
+    if (!Number.isSafeInteger(itemNumber) || itemNumber < 1 ||
+        !Number.isSafeInteger(quantityDamaged) || quantityDamaged < 0 ||
+        !Number.isSafeInteger(quantityLost) || quantityLost < 0 ||
+        !Number.isSafeInteger(exceptionQuantity) || exceptionQuantity < 1 ||
+        exceptionQuantity > 1000000000) {
+      return "Muundo si sahihi. Mfano: UHARIBIFU ODA KD-12345 | 1 | 2 | 1 | Maelezo";
+    }
+    const progress = await admin.rpc("whatsapp_manager_fulfillment_progress", {
+      p_sender_hash: senderHash,
+      p_order_reference: orderReference,
+    });
+    if (progress.error) {
+      const detail = String(progress.error.message || "");
+      if (detail.includes("Permission denied")) return "Mmiliki au meneja pekee ndiye anayeweza kurekodi uharibifu au upotevu.";
+      if (detail.includes("not found") || detail.includes("ambiguous")) return "Sijaipata oda hiyo. Angalia rejea ya oda.";
+      throw new Error("whatsapp_fulfillment_exception_progress_failed");
+    }
+    const snapshot = progress.data || {};
+    if (String(snapshot.status || "") !== "confirmed") return "Oda lazima iwe imethibitishwa kabla ya kurekodi exception.";
+    const items = Array.isArray(snapshot.items) ? snapshot.items : [];
+    const selected = items[itemNumber - 1];
+    if (!selected) return "Namba ya bidhaa haipo. Tuma UTIMIZAJI ODA " + orderReference + " kuona orodha.";
+    if (!selected.inventory_tracked) return "Bidhaa hii haifuatiliwi kwa stock; haiwezi kurekodiwa kama stock exception.";
+    const remaining = Number(selected.quantity_remaining || 0);
+    if (exceptionQuantity > remaining) return "Kiasi cha uharibifu/upotevu kimezidi stock iliyohifadhiwa kwa oda. Kilichobaki: " + remaining + ".";
+    const confirmationCode = randomNumericCode(8);
+    const prepared = await admin.rpc("whatsapp_manager_prepare_fulfillment_exception", {
+      p_sender_hash: senderHash,
+      p_order_reference: orderReference,
+      p_order_item_id: selected.order_item_id,
+      p_quantity_damaged: quantityDamaged,
+      p_quantity_lost: quantityLost,
+      p_note: fulfillmentExceptionMatch[5] || null,
+      p_confirmation_hash: await sha256(confirmationCode),
+    });
+    if (prepared.error) {
+      const detail = String(prepared.error.message || "");
+      if (detail.includes("Permission denied")) return "Mmiliki au meneja pekee ndiye anayeweza kurekodi exception.";
+      if (detail.includes("reserved stock") || detail.includes("outstanding")) return "Hakuna stock ya kutosha iliyohifadhiwa kwa exception hiyo.";
+      if (detail.includes("not found")) return "Oda au bidhaa haijapatikana.";
+      throw new Error("whatsapp_fulfillment_exception_prepare_failed");
+    }
+    return [
+      "THIBITISHA UHARIBIFU / UPOTEVU WA STOCK",
+      "Oda: " + snapshot.order_reference,
+      "Bidhaa: " + [selected.product_name, selected.variant_name].filter(Boolean).join(" / "),
+      "Imeharibika: " + quantityDamaged,
+      "Imepotea: " + quantityLost,
+      "Jumla itakayoandikwa off: " + exceptionQuantity,
+      fulfillmentExceptionMatch[5] ? "Maelezo: " + fulfillmentExceptionMatch[5] : "",
+      "",
+      "Uthibitisho huu utapunguza reserved stock na kuandika FIFO inventory loss journal.",
+      "Tuma THIBITISHA " + confirmationCode + " kutekeleza ndani ya dakika 5.",
+      "Tuma GHAIRI " + confirmationCode + " kuacha.",
+    ].filter(Boolean).join("\n");
+  }
+
   const fulfillmentProgressMatch = message.match(/^(?:UTIMIZAJI|FULFILLMENT|DISPATCH\s+PROGRESS)\s+ODA\s+([A-Za-z0-9_-]{3,80})$/i);
   if (fulfillmentProgressMatch) {
     const result = await admin.rpc("whatsapp_manager_fulfillment_progress", {
@@ -3615,6 +3679,22 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     }
     if (partialDispatchResult.data?.reason === "confirmation_expired") return "Muda wa uthibitisho umeisha. Anzisha ombi jipya.";
     if (partialDispatchResult.data?.reason === "permission_denied") return "Ruhusa yako imeondolewa. Wasiliana na mmiliki wa duka.";
+
+    const exceptionResult = await admin.rpc("whatsapp_manager_confirm_fulfillment_exception", {
+      p_sender_hash: senderHash,
+      p_confirmation_hash: confirmationHash,
+    });
+    if (exceptionResult.error) throw new Error("whatsapp_fulfillment_exception_confirm_failed");
+    if (exceptionResult.data?.success === true) {
+      const exception = exceptionResult.data.exception || {};
+      return "UHARIBIFU / UPOTEVU UMEANDIKWA ✓\nOda: " + exceptionResult.data.order_reference +
+        "\nImeharibika: " + Number(exception.quantity_damaged || 0) +
+        "\nImepotea: " + Number(exception.quantity_lost || 0) +
+        "\nThamani ya write-off: " + money(exception.writeoff_cost || 0, exception.currency || currency) +
+        "\nStock, FIFO valuation na journal vimehifadhiwa pamoja.";
+    }
+    if (exceptionResult.data?.reason === "confirmation_expired") return "Muda wa uthibitisho wa exception umeisha. Anzisha ombi jipya.";
+    if (exceptionResult.data?.reason === "permission_denied") return "Ruhusa yako imeondolewa. Wasiliana na mmiliki wa duka.";
 
     const fulfillmentResult = await admin.rpc("whatsapp_manager_confirm_fulfillment", {
       p_sender_hash: senderHash,

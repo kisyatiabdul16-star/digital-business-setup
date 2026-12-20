@@ -6,6 +6,7 @@ const webhook = await readFile(new URL("../supabase/functions/whatsapp-webhook/i
 const progressMigration = await readFile(new URL("../supabase/migrations/20261218144000_add_seller_order_fulfillment_progress_snapshot.sql", import.meta.url), "utf8");
 const dispatchMigration = await readFile(new URL("../supabase/migrations/20261218143000_add_partial_order_fulfillment_dispatch_ledger.sql", import.meta.url), "utf8");
 const hardeningMigration = await readFile(new URL("../supabase/migrations/20261218150000_harden_partial_fulfillment_completion.sql", import.meta.url), "utf8");
+const exceptionMigration = await readFile(new URL("../supabase/migrations/20261220170000_atomic_order_fulfillment_exceptions.sql", import.meta.url), "utf8");
 const whatsappDispatchMigration = await readFile(new URL("../supabase/migrations/20261218153000_add_whatsapp_partial_order_dispatch.sql", import.meta.url), "utf8");
 const has = (source, fragment, label) => assert.ok(source.includes(fragment), label || ("Missing: " + fragment));
 
@@ -60,6 +61,27 @@ for (const item of [
 
 has(webhook, "whatsapp_manager_prepare_partial_dispatch", "WhatsApp command must prepare partial dispatch.");
 has(webhook, "whatsapp_manager_confirm_partial_dispatch", "WhatsApp command must confirm partial dispatch.");
+
+for (const item of [
+  "apply_order_fulfillment_exception",
+  "seller_record_order_fulfillment_exception",
+  "whatsapp_manager_prepare_fulfillment_exception",
+  "whatsapp_manager_confirm_fulfillment_exception",
+  "whatsapp_manager_apply_fulfillment_exception",
+  "order_fulfillment_exception_requests",
+  "FOR UPDATE",
+  "full single-currency confirmed FIFO cost coverage",
+  "SET CONSTRAINTS inventory_cost_events_post_adjustment_writeoff_journal IMMEDIATE",
+  "exception_journal_mismatch",
+  "exception_valuation_mismatch",
+  "delivery_exception",
+  "Partial dispatch accepts good units only",
+]) has(exceptionMigration, item, "Atomic fulfillment exception migration missing: " + item);
+
+has(webhook, "UHARIBIFU ODA", "WhatsApp command must prepare damaged/lost exceptions.");
+has(webhook, "whatsapp_manager_prepare_fulfillment_exception", "WhatsApp exception command must require confirmation.");
+has(webhook, "whatsapp_manager_confirm_fulfillment_exception", "WhatsApp exception command must confirm atomically.");
+
 has(webhook, "TUMA ODA", "WhatsApp command must support partial order dispatch.");
 has(webhook, "WHSP YAKO NDIO DUKA LAKO", "WhatsApp menu must show the official Swahili slogan.");
 has(webhook, "YOUR WHSP IS YOUR STORE", "WhatsApp menu must show the English slogan.");
