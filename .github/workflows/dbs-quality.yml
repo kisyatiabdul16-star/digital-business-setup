@@ -250,7 +250,7 @@ jobs:
             fi
           }
           trap restore_skipped_migration EXIT
-          supabase migration up --db-url "$LOCAL_DB_URL"
+          supabase migration up --include-all --db-url "$LOCAL_DB_URL"
           restore_skipped_migration
           trap - EXIT
       - name: Verify local migration history and applied PR migrations
