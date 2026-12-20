@@ -718,6 +718,12 @@ BEGIN
        'private.apply_order_fulfillment_exception(uuid,uuid,uuid,jsonb,text,uuid,text,text)','EXECUTE') THEN
     RAISE EXCEPTION 'WhatsApp/core exception RPC grants are too broad or missing';
   END IF;
+
+  IF has_table_privilege('authenticated','private.order_fulfillment_reconciliation','SELECT')
+     OR has_table_privilege('anon','private.order_fulfillment_reconciliation','SELECT')
+     OR NOT has_table_privilege('service_role','private.order_fulfillment_reconciliation','SELECT') THEN
+    RAISE EXCEPTION 'Fulfillment reconciliation view must be service-role-only';
+  END IF;
 END;
 $acl$;
 
