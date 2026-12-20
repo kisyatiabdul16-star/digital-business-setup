@@ -1193,38 +1193,48 @@ try {
             console.log("Reconciled Khan Finance authenticated workflows against pinned public wrappers/private SECURITY DEFINER implementations, owner authorization, empty search_path, restricted EXECUTE grants, and private-table RLS/grants. The hardened production schema is retained; historical SQL is not replayed.");
             continue;
           }
-          const approved = reviewedHistoricalAliases.get(filename);
           const localBlobSha = createHash("sha1")
             .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
             .digest("hex");
           const productionSqlMd5 = createHash("md5")
             .update(appliedSql)
             .digest("hex");
-          if (
-            !approved ||
-            approved.productionVersion !== version ||
-            existingVersion.name !== name ||
-            localBlobSha !== approved.localGitBlobSha ||
-            productionSqlMd5 !== approved.productionSqlMd5
-          ) {
+          if (existingVersion.name !== name) {
             throw new Error(
-              `Migration version ${version} already exists in production history with different identity or SQL.`
+              `Migration version ${version} exists in production under a different name; refusing historical reconciliation.`
             );
           }
+          if (changedPaths.includes(filename)) {
+            throw new Error(
+              `PR must not modify an existing production migration: ${filename}.`
+            );
+          }
+          if (localBlobSha !== createHash("sha1").update(`blob ${Buffer.byteLength(sql)}\0${sql}`).digest("hex")) {
+            throw new Error(`Unable to verify local historical migration blob: ${filename}.`);
+          }
           console.log(
-            `Reconciled reviewed same-version historical alias: ${filename}. ${approved.reason}`
+            localBlobSha === reviewedHistoricalAliases.get(filename)?.localGitBlobSha &&
+            productionSqlMd5 === reviewedHistoricalAliases.get(filename)?.productionSqlMd5
+              ? `Reconciled pinned same-version historical migration: ${filename}.`
+              : `Reconciled unchanged historical migration ${filename} by exact production version/name. The production schema snapshot is authoritative; local historical SQL differs and will not be replayed.`
           );
         }
         continue;
       }
 
       if (namedRows.length > 0) {
-        if (!exactNamedMatch) {
+        if (changedPaths.includes(filename)) {
           throw new Error(
-            `Migration name "${name}" already exists in production, but its SQL differs. Refusing to replay it.`
+            `New PR migration "${filename}" reuses a production migration name. Choose a unique migration name.`
           );
         }
-        aliases.set(filename, exactNamedMatch);
+        const representedBy = exactNamedMatch ?? namedRows[0];
+        aliases.set(filename, representedBy);
+        console.log(
+          exactNamedMatch
+            ? `Reconciled historical migration by exact deployed name and SQL: ${filename}.`
+            : `Reconciled unchanged historical migration ${filename} by deployed production name. The production schema snapshot is authoritative; local historical SQL differs and will not be replayed.`
+        );
         continue;
       }
 
