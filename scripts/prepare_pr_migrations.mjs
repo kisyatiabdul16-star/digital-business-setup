@@ -213,6 +213,28 @@ const reviewedHistoricalAliases = new Map([
 // function is present in the schema snapshot. Reconcile only against pinned live
 // function identity, SECURITY DEFINER settings, ACL, and private source-table controls.
 const reviewedLiveFunctionAliases = new Map([
+  ["20261214120000_whatsapp_stock_transfer_partial_receiving.sql", {
+    localGitBlobSha: "6a4bf1853ab65b723ff1cdaff59011d60a8f3a36",
+    functionSignature: "public.whatsapp_receive_stock_transfer(uuid,text,text,uuid,bigint,bigint,bigint,text)",
+    liveFunctionMd5: "81d3ae8f510f8b417274adaf292a6f30",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    sourceTable: "private.whatsapp_stock_transfer_receipts",
+    expectedColumns: [
+      "shop_id:uuid",
+      "transfer_id:uuid",
+      "request_id:uuid",
+      "good_units:bigint",
+      "damaged_units:bigint",
+      "lost_units:bigint",
+      "note:text",
+      "actor_sender_hash:text",
+      "actor_role:text",
+      "created_at:timestamp with time zone"
+    ],
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:INSERT,service_role:SELECT",
+    reason: "Production has no retained migration-history row for this historical partial-receipt migration. The exact local Git blob and live receive RPC checksum are pinned after read-only verification. The live RPC is SECURITY DEFINER with an empty search_path and EXECUTE only for postgres/service_role. Its private receipt ledger has RLS enabled, no anon/authenticated table grants or policies, service_role INSERT/SELECT only, and the expected receipt fields. Production has since added variant-aware columns; represent the already-deployed hardened function/schema in the isolated CI clone without replaying the older migration."
+  }],
   ["20261214083500_whatsapp_webhook_recovery_snapshot.sql", {
     localGitBlobSha: "6195ab2c20ac24ccbbe1208a7b8184af21584cc0",
     functionSignature: "public.whatsapp_webhook_recovery_snapshot()",
@@ -684,6 +706,7 @@ try {
             where n.nspname='public' and p.oid=$1::regprocedure
           `, [liveAlias.functionSignature]);
           const live = liveCheck.rows[0];
+          const [sourceSchema, sourceTableName] = liveAlias.sourceTable.split(".");
           const tableCheck = await productionClient.query(`
             select c.relrowsecurity as rls_enabled,
                    (select string_agg(
@@ -695,18 +718,18 @@ try {
                     from aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) as acl
                     left join pg_roles grantee_role on grantee_role.oid = acl.grantee) as grants,
                    (select count(*)::integer from pg_policies
-                    where schemaname='private' and tablename='whatsapp_webhook_events') as policy_count
+                    where schemaname=$1 and tablename=$2) as policy_count
             from pg_class c
             join pg_namespace n on n.oid=c.relnamespace
-            where n.nspname='private' and c.relname='whatsapp_webhook_events'
-          `);
+            where n.nspname=$1 and c.relname=$2
+          `, [sourceSchema, sourceTableName]);
           const table = tableCheck.rows[0];
           const columnCheck = await productionClient.query(`
             select column_name || ':' || data_type as field
             from information_schema.columns
-            where table_schema='private' and table_name='whatsapp_webhook_events'
+            where table_schema=$1 and table_name=$2
             order by ordinal_position
-          `);
+          `, [sourceSchema, sourceTableName]);
           const availableColumns = new Set(columnCheck.rows.map((row) => row.field));
           const missingColumns = liveAlias.expectedColumns.filter((column) => !availableColumns.has(column));
           if (
