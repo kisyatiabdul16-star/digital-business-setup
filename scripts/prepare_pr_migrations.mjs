@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261218153000_add_whatsapp_partial_order_dispatch.sql", {
+    productionVersion: "20261218135520",
+    productionName: "add_whatsapp_partial_order_dispatch",
+    localGitBlobSha: "841937dd6aa79600905a4b5b958d1ad60293a17e",
+    productionSqlMd5: "2d342a6a79f49b172dd8c263b7a95a73",
+    reason: "The exact local Git blob is pinned to the deployed WhatsApp partial-dispatch migration at production version 20261218135520, and the exact deployed SQL checksum is pinned. The production migration contains the same prepare/confirm/apply three-stage confirmation workflow. The live three RPCs were independently verified as SECURITY DEFINER with empty search_path and postgres/service_role-only EXECUTE; later production migrations further harden dispatch validation and preserve the current implementations. Represent the historical timestamp/format variant without replay."
+  }],
   ["20261218150000_harden_partial_fulfillment_completion.sql", {
     productionVersion: "20261218134013",
     productionName: "harden_partial_fulfillment_completion_and_payload_validation",
