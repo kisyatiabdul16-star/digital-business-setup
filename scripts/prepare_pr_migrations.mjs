@@ -33,6 +33,13 @@ const reviewedHistoricalAliases = new Map([
     productionSqlMd5: "8e43920d3c44e5716ccbb63bc3ecc692",
     reason: "The exact local Git blob and deployed same-version migration-history SQL checksum are pinned. The production schema independently contains finance_payroll_runs.payment_method and payment_reference, and the live finance_mark_payroll_paid wrapper matches the expected function-definition hash, SECURITY INVOKER setting, empty search_path, and authenticated/postgres-only EXECUTE grants. The schema snapshot already contains these deployed payroll-payment fields and the hardened function, so the historical SQL is represented without replay."
   }],
+  ["20261214124441_finance_tax_assessment_and_liability_posting.sql", {
+    productionVersion: "20261214124441",
+    productionName: "finance_tax_assessment_and_liability_posting",
+    localGitBlobSha: "00fd984158ee68f2a1644fe0d8977c49640548e3",
+    productionSqlMd5: "b92fbec56248e4b5af126766ebf5cbcd",
+    reason: "The exact local Git blob and deployed same-version migration-history SQL checksum are pinned. The production schema independently contains finance_tax_profiles.currency and the finance_tax_assessments table with the expected tax, journal, request-id, and audit columns; its RLS is enabled with no client policies, and table privileges are limited to postgres/service_role. The deployed table retains the amount/rate/currency constraints and request/reference uniqueness, with additional lookup indexes. The live finance_record_tax_assessment wrapper matches the pinned definition hash, SECURITY INVOKER setting, empty search_path, and authenticated/postgres-only EXECUTE grants. The schema-only snapshot already contains the deployed tax assessment objects, so historical SQL is represented without replay."
+  }],
   ["20261214123558_fix_finance_journal_balance_trigger_record_fields.sql", {
     productionVersion: "20261214123558",
     productionName: "fix_finance_journal_balance_trigger_record_fields",
