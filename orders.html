@@ -21,8 +21,8 @@ const SUPABASE_URL="https://mrtfagryspzupulbutra.supabase.co";
 const SUPABASE_KEY="sb_publishable_K8BBuF6ZJgqDpha-ItDSOg_L13kax0b";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const words={
-sw:{title:"Oda za Wateja",dashboard:"Rudi Dashboard",intro:"Oda zilizowekwa na wateja wa duka lako.",search:"Tafuta kwa namba ya oda, jina au simu",searchLabel:"Tafuta oda kwa namba, jina au simu",refresh:"Pakia upya",loading:"Inapakia oda...",empty:"Bado hakuna oda zilizopokelewa.",loadError:"Imeshindikana kupakia oda: ",pending:"Inasubiri",confirmed:"Imethibitishwa",completed:"Imekamilika",cancelled:"Imeghairiwa",customer:"Mteja",phone:"Simu",address:"Maelezo / eneo",date:"Tarehe",items:"Bidhaa zilizoagizwa",product:"Bidhaa",qty:"Idadi",unit:"Bei",line:"Jumla",total:"Jumla ya oda",confirm:"Thibitisha oda",complete:"Weka imekamilika",cancel:"Ghairi oda",working:"Inasasisha...",updated:"Hali ya oda imesasishwa.",updateError:"Imeshindikana kusasisha oda: ",noMatch:"Hakuna oda inayolingana na utafutaji.",confirmCancel:"Una uhakika unataka kughairi oda hii?",badTransition:"Mabadiliko haya ya hali hayaruhusiwi.",notLogged:"Tafadhali ingia tena.",noShop:"Akaunti hii haina duka lililosanidiwa.",loadMore:"Pakia oda zaidi",loadingMore:"Inapakia oda zaidi...",searchLoaded:"Utafutaji unahusu oda zilizopakiwa. Pakia zaidi kutafuta oda za zamani.",loadMoreError:"Imeshindikana kupakia oda zaidi: ",fulfillment:"Utekelezaji wa oda",dispatch:"Rekodi vilivyosafirishwa",dispatching:"Inarekodi...",dispatchSaved:"Dispatch imerekodiwa; stock imesasishwa.",dispatchError:"Imeshindikana kurekodi dispatch: ",remaining:"Vilivyosalia",dispatched:"Vilivyotumwa",damaged:"Vilivyoharibika",lost:"Vilivyopotea",note:"Maelezo (hiari)",trackedOnly:"Bidhaa zinazofuatiliwa kwenye stock pekee ndizo zinazoonekana hapa."},
-en:{title:"Customer Orders",dashboard:"Back to Dashboard",intro:"Orders placed by customers of your shop.",search:"Search by order number, name or phone",searchLabel:"Search orders by number, name or phone",refresh:"Refresh",loading:"Loading orders...",empty:"No orders have been received yet.",loadError:"Unable to load orders: ",pending:"Pending",confirmed:"Confirmed",completed:"Completed",cancelled:"Cancelled",customer:"Customer",phone:"Phone",address:"Notes / delivery area",date:"Date",items:"Ordered items",product:"Product",qty:"Qty",unit:"Unit price",line:"Line total",total:"Order total",confirm:"Confirm order",complete:"Mark completed",cancel:"Cancel order",working:"Updating...",updated:"Order status updated.",updateError:"Unable to update order: ",noMatch:"No orders match your search.",confirmCancel:"Are you sure you want to cancel this order?",badTransition:"This status transition is not allowed.",notLogged:"Please sign in again.",noShop:"This account has no configured shop.",loadMore:"Load more orders",loadingMore:"Loading more orders...",searchLoaded:"Search covers the orders loaded so far. Load more to include older orders.",loadMoreError:"Unable to load more orders: ",fulfillment:"Order fulfillment",dispatch:"Record dispatched",dispatching:"Recording...",dispatchSaved:"Dispatch recorded; stock has been updated.",dispatchError:"Could not record dispatch: ",remaining:"Remaining",dispatched:"Dispatched",damaged:"Damaged",lost:"Lost",note:"Note (optional)",trackedOnly:"Only inventory-tracked products are shown here."}
+sw:{title:"Oda za Wateja",dashboard:"Rudi Dashboard",intro:"Oda zilizowekwa na wateja wa duka lako.",search:"Tafuta kwa namba ya oda, jina au simu",searchLabel:"Tafuta oda kwa namba, jina au simu",refresh:"Pakia upya",loading:"Inapakia oda...",empty:"Bado hakuna oda zilizopokelewa.",loadError:"Imeshindikana kupakia oda: ",pending:"Inasubiri",confirmed:"Imethibitishwa",completed:"Imekamilika",cancelled:"Imeghairiwa",customer:"Mteja",phone:"Simu",address:"Maelezo / eneo",date:"Tarehe",items:"Bidhaa zilizoagizwa",product:"Bidhaa",qty:"Idadi",unit:"Bei",line:"Jumla",total:"Jumla ya oda",confirm:"Thibitisha oda",complete:"Weka imekamilika",cancel:"Ghairi oda",working:"Inasasisha...",updated:"Hali ya oda imesasishwa.",updateError:"Imeshindikana kusasisha oda: ",noMatch:"Hakuna oda inayolingana na utafutaji.",confirmCancel:"Una uhakika unataka kughairi oda hii?",badTransition:"Mabadiliko haya ya hali hayaruhusiwi.",notLogged:"Tafadhali ingia tena.",noShop:"Akaunti hii haina duka lililosanidiwa.",loadMore:"Pakia oda zaidi",loadingMore:"Inapakia oda zaidi...",searchLoaded:"Utafutaji unahusu oda zilizopakiwa. Pakia zaidi kutafuta oda za zamani.",loadMoreError:"Imeshindikana kupakia oda zaidi: ",fulfillment:"Utekelezaji wa oda",dispatch:"Rekodi vilivyosafirishwa",dispatching:"Inarekodi...",dispatchSaved:"Dispatch imerekodiwa; stock imesasishwa.",dispatchError:"Imeshindikana kurekodi dispatch: ",remaining:"Vilivyosalia",dispatched:"Vilivyotumwa",damaged:"Vilivyoharibika",lost:"Vilivyopotea",note:"Maelezo (hiari)",trackedOnly:"Bidhaa zinazofuatiliwa kwenye stock pekee ndizo zinazoonekana hapa.",recordException:"Rekodi uharibifu/upotevu",confirmException:"Thibitisha write-off",exceptionPrepared:"Kagua kiasi kisha thibitisha write-off.",exceptionSaved:"Exception imehifadhiwa pamoja na FIFO valuation na journal.",exceptionError:"Exception haikuhifadhiwa: ",preparingException:"Inaandaa...",confirmingException:"Inathibitisha..."},
+en:{title:"Customer Orders",dashboard:"Back to Dashboard",intro:"Orders placed by customers of your shop.",search:"Search by order number, name or phone",searchLabel:"Search orders by number, name or phone",refresh:"Refresh",loading:"Loading orders...",empty:"No orders have been received yet.",loadError:"Unable to load orders: ",pending:"Pending",confirmed:"Confirmed",completed:"Completed",cancelled:"Cancelled",customer:"Customer",phone:"Phone",address:"Notes / delivery area",date:"Date",items:"Ordered items",product:"Product",qty:"Qty",unit:"Unit price",line:"Line total",total:"Order total",confirm:"Confirm order",complete:"Mark completed",cancel:"Cancel order",working:"Updating...",updated:"Order status updated.",updateError:"Unable to update order: ",noMatch:"No orders match your search.",confirmCancel:"Are you sure you want to cancel this order?",badTransition:"This status transition is not allowed.",notLogged:"Please sign in again.",noShop:"This account has no configured shop.",loadMore:"Load more orders",loadingMore:"Loading more orders...",searchLoaded:"Search covers the orders loaded so far. Load more to include older orders.",loadMoreError:"Unable to load more orders: ",fulfillment:"Order fulfillment",dispatch:"Record dispatched",dispatching:"Recording...",dispatchSaved:"Dispatch recorded; stock has been updated.",dispatchError:"Could not record dispatch: ",remaining:"Remaining",dispatched:"Dispatched",damaged:"Damaged",lost:"Lost",note:"Note (optional)",trackedOnly:"Only inventory-tracked products are shown here.",recordException:"Record damage/loss",confirmException:"Confirm write-off",exceptionPrepared:"Review the quantities, then confirm the write-off.",exceptionSaved:"Exception saved with FIFO valuation and journal.",exceptionError:"Could not save exception: ",preparingException:"Preparing...",confirmingException:"Confirming..."}
 };
 let lang=localStorage.getItem("dbs-language")||"sw";if(!words[lang])lang="sw";
 let shop=null,allOrders=[],ordersOffset=0,ordersHasMore=false,ordersLoading=false;
@@ -78,9 +78,65 @@ if(!tracked.length)return;
 panel.hidden=false;
 const rows=tracked.map(i=>{
 const remaining=Number(i.quantity_remaining||0);
-return '<div class="fulfillment-row" data-item="'+safe(i.order_item_id)+'"><div><strong>'+safe(i.product_name||"Product")+'</strong><br><small>'+t("remaining")+': '+remaining+' · '+t("dispatched")+': '+Number(i.quantity_dispatched||0)+'</small></div><input type="number" min="0" max="'+remaining+'" step="1" value="0" aria-label="'+t("dispatch")+'" data-qty '+(remaining===0?'disabled':'')+'></div>';
+return '<div class="fulfillment-row" data-item="'+safe(i.order_item_id)+'"><div><strong>'+safe(i.product_name||"Product")+'</strong><br><small>'+t("remaining")+': '+remaining+' · '+t("dispatched")+': '+Number(i.quantity_dispatched||0)+' · '+t("damaged")+': '+Number(i.quantity_damaged||0)+' · '+t("lost")+': '+Number(i.quantity_lost||0)+'</small></div><input type="number" min="0" max="'+remaining+'" step="1" value="0" aria-label="'+t("dispatch")+'" placeholder="'+t("dispatch")+'" data-qty '+(remaining===0?'disabled':'')+'><input type="number" min="0" max="'+remaining+'" step="1" value="0" aria-label="'+t("damaged")+'" placeholder="'+t("damaged")+'" data-damaged '+(remaining===0?'disabled':'')+'><input type="number" min="0" max="'+remaining+'" step="1" value="0" aria-label="'+t("lost")+'" placeholder="'+t("lost")+'" data-lost '+(remaining===0?'disabled':'')+'></div>';
 }).join("");
-panel.innerHTML='<h3>'+t("fulfillment")+'</h3><small>'+t("trackedOnly")+'</small><small style="display:block;margin-top:6px">Kwa sasa rekodi bidhaa nzuri zilizotumwa tu. Bidhaa zilizoharibika au kupotea zitakuwa na utaratibu tofauti wa ukaguzi.</small>'+rows+'<input type="text" maxlength="500" data-note placeholder="'+t("note")+'" style="width:100%;margin-top:9px"><div class="fulfillment-actions"><button type="button" data-record>'+t("dispatch")+'</button></div><p class="muted" data-feedback role="status" aria-live="polite"></p>';
+panel.innerHTML='<h3>'+t("fulfillment")+'</h3><small>'+t("trackedOnly")+'</small><small style="display:block;margin-top:6px">Rekodi vilivyosafirishwa kama dispatch. Uharibifu/upotevu hutumia reserved stock na lazima uthibitishwe tofauti pamoja na FIFO write-off.</small>'+rows+'<input type="text" maxlength="500" data-note placeholder="'+t("note")+'" style="width:100%;margin-top:9px"><div class="fulfillment-actions"><button type="button" data-record>'+t("dispatch")+'</button><button type="button" data-exception>'+t("recordException")+'</button><button type="button" data-confirm-exception hidden>'+t("confirmException")+'</button></div><p class="muted" data-feedback role="status" aria-live="polite"></p>';
+let pendingException=null;
+panel.querySelector("[data-exception]").addEventListener("click",async()=>{
+const items=[...panel.querySelectorAll(".fulfillment-row")].map(row=>({
+order_item_id:row.dataset.item,
+quantity_damaged:Number(row.querySelector("[data-damaged]").value||0),
+quantity_lost:Number(row.querySelector("[data-lost]").value||0),
+})).filter(i=>i.quantity_damaged+i.quantity_lost>0);
+const feedback=panel.querySelector("[data-feedback]"),button=panel.querySelector("[data-exception]"),confirmButton=panel.querySelector("[data-confirm-exception]");
+if(!items.length){feedback.textContent=t("recordException")+" — 0";return;}
+if(items.some(i=>!Number.isSafeInteger(i.quantity_damaged)||!Number.isSafeInteger(i.quantity_lost)||i.quantity_damaged<0||i.quantity_lost<0||i.quantity_damaged+i.quantity_lost>1000000000)){feedback.textContent=t("exceptionError")+"Invalid quantity";return;}
+button.disabled=true;button.textContent=t("preparingException");
+try{
+const requestId=crypto.randomUUID();
+const randomBytes=crypto.getRandomValues(new Uint8Array(32));
+const token=Array.from(randomBytes,b=>b.toString(16).padStart(2,"0")).join("");
+const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
+const confirmationHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+const {data,error}=await db.rpc("seller_prepare_order_fulfillment_exception",{
+p_order_id:order.id,p_request_id:requestId,p_items:items,
+p_note:panel.querySelector("[data-note]").value||null,
+p_confirmation_hash:confirmationHash,
+});
+if(error)throw error;
+if(data?.success!==true||data?.requires_confirmation!==true)throw new Error("Confirmation was not prepared");
+pendingException={requestId,confirmationHash};
+panel.querySelectorAll("[data-damaged],[data-lost]").forEach(input=>input.disabled=true);
+confirmButton.hidden=false;
+feedback.textContent=t("exceptionPrepared")+" "+Number(data.summary?.quantity_damaged||0)+" "+t("damaged")+", "+Number(data.summary?.quantity_lost||0)+" "+t("lost")+".";
+}catch(error){
+console.error("Fulfillment exception prepare failed:",error);
+feedback.textContent=t("exceptionError")+(error.message||"Network error");
+}finally{
+button.disabled=false;button.textContent=t("recordException");
+}
+});
+panel.querySelector("[data-confirm-exception]").addEventListener("click",async()=>{
+const feedback=panel.querySelector("[data-feedback]"),button=panel.querySelector("[data-confirm-exception]");
+if(!pendingException)return;
+button.disabled=true;button.textContent=t("confirmingException");
+try{
+const {data,error}=await db.rpc("seller_confirm_order_fulfillment_exception",{
+p_request_id:pendingException.requestId,
+p_confirmation_hash:pendingException.confirmationHash,
+});
+if(error)throw error;
+if(data?.success!==true)throw new Error(data?.message||data?.reason||"Exception confirmation failed");
+feedback.textContent=t("exceptionSaved")+" "+money(data.writeoff_cost||0,data.currency||order.currency);
+pendingException=null;
+await loadOrders();
+}catch(error){
+console.error("Fulfillment exception confirm failed:",error);
+feedback.textContent=t("exceptionError")+(error.message||"No inventory/accounting changes were committed");
+}finally{
+button.disabled=false;button.textContent=t("confirmException");
+}
+});
 panel.querySelector("[data-record]").addEventListener("click",async()=>{
 const items=[...panel.querySelectorAll(".fulfillment-row")].map(row=>({order_item_id:row.dataset.item,quantity_dispatched:Number(row.querySelector("[data-qty]").value||0),quantity_damaged:0,quantity_lost:0})).filter(i=>i.quantity_dispatched>0);
 const feedback=panel.querySelector("[data-feedback]"),button=panel.querySelector("[data-record]");
