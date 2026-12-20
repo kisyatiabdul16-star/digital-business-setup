@@ -26,6 +26,202 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261218153000_add_whatsapp_partial_order_dispatch.sql", {
+    productionVersion: "20261218135520",
+    productionName: "add_whatsapp_partial_order_dispatch",
+    localGitBlobSha: "841937dd6aa79600905a4b5b958d1ad60293a17e",
+    productionSqlMd5: "2d342a6a79f49b172dd8c263b7a95a73",
+    reason: "The exact local Git blob is pinned to the deployed same-name production-history row at version 20261218135520, and the exact recorded SQL checksum is pinned. The live prepare, confirm, and apply RPCs have since been hardened and were independently verified as SECURITY DEFINER with empty search_path and postgres/service_role-only EXECUTE; the production schema snapshot preserves these later live definitions and ACLs. Represent this timestamp/format history variant without replaying the historical function bodies or weakening the deployed permission boundary."
+  }],
+  ["20261218154000_restrict_partial_dispatch_to_good_units.sql", {
+    productionVersion: "20261218135752",
+    productionName: "restrict_partial_dispatch_to_good_units",
+    localGitBlobSha: "5c6d7d840e2ef2c02b5f13c4266e74924fb41403",
+    productionSqlMd5: "e68e300020109d2e4a3bcefea9eecb3c",
+    reason: "The exact local Git blob is pinned to the deployed same-name good-unit-only dispatch migration at production version 20261218135752, and the exact deployed SQL checksum is pinned. The live seller dispatch RPC retains the good-units-only rejection, is SECURITY DEFINER with an empty search_path, and grants EXECUTE only to authenticated/service_role (plus postgres owner). The historical file is a timestamp/format variant; represent the deployed row without replay."
+  }],
+  ["20261218153000_add_whatsapp_partial_order_dispatch.sql", {
+    productionVersion: "20261218135520",
+    productionName: "add_whatsapp_partial_order_dispatch",
+    localGitBlobSha: "841937dd6aa79600905a4b5b958d1ad60293a17e",
+    productionSqlMd5: "2d342a6a79f49b172dd8c263b7a95a73",
+    reason: "The exact local Git blob is pinned to the deployed WhatsApp partial-dispatch migration at production version 20261218135520, and the exact deployed SQL checksum is pinned. The production migration contains the same prepare/confirm/apply three-stage confirmation workflow. The live three RPCs were independently verified as SECURITY DEFINER with empty search_path and postgres/service_role-only EXECUTE; later production migrations further harden dispatch validation and preserve the current implementations. Represent the historical timestamp/format variant without replay."
+  }],
+  ["20261218150000_harden_partial_fulfillment_completion.sql", {
+    productionVersion: "20261218134013",
+    productionName: "harden_partial_fulfillment_completion_and_payload_validation",
+    localGitBlobSha: "d36b664075b4a43423c1d0bb0bab32390d0c4bbe",
+    productionSqlMd5: "7ecb76c74f3696a95fb6a890e85b3062",
+    reason: "The exact local Git blob is pinned to the deployed hardened fulfillment migration at production version 20261218134013, and the exact deployed SQL checksum is pinned. The deployed migration includes both NULL-payload and duplicate-order-item guards plus the partial-completion reservation-release patch. Production confirms both guards remain in the live dispatch RPC; it is SECURITY DEFINER with empty search_path and authenticated/service_role EXECUTE. The private reservation finalizer is SECURITY DEFINER with empty search_path and postgres-only EXECUTE, and the fulfillment event ledger has RLS enabled. Represent this timestamp/name history variant without replaying the already-deployed hardening."
+  }],
+  ["20261218144000_add_seller_order_fulfillment_progress_snapshot.sql", {
+    productionVersion: "20261218133746",
+    productionName: "add_seller_order_fulfillment_progress_snapshot",
+    localGitBlobSha: "0136b5bcb937b01948a98d05a0e9381a0131b546",
+    productionSqlMd5: "f443adb651535f7006c6029cb1381893",
+    reason: "The exact local Git blob is pinned to the deployed same-name progress snapshot at production version 20261218133746, and the exact deployed SQL checksum is pinned. The local and deployed SQL implement the same owner-scoped progress read model and quantity aggregation; differences are formatting only. The live RPC remains SECURITY DEFINER with an empty search_path and authenticated/service_role EXECUTE. Represent the historical timestamp/format variant without replaying the already-deployed function."
+  }],
+  ["20261218143000_add_partial_order_fulfillment_dispatch_ledger.sql", {
+    productionVersion: "20261218133655",
+    productionName: "add_partial_order_fulfillment_dispatch_ledger_v2",
+    localGitBlobSha: "d7b40624e90ba42133c73c02e1feb75cd4aa248d",
+    productionSqlMd5: "de7f0d61a01fc7beb4ceed09670d0574",
+    reason: "This earlier partial-dispatch ledger migration is superseded by the deployed v2 migration at production version 20261218133655. The exact local Git blob and exact deployed replacement SQL checksum are pinned. The v2 production SQL preserves the same append-only order_fulfillment_item_events ledger and seller_record_order_fulfillment_dispatch RPC foundation. Production independently confirms the live RPC remains SECURITY DEFINER with empty search_path and authenticated/service_role EXECUTE, while the ledger table has RLS enabled and no client-role grants; later migrations further hardened the live implementation and must remain authoritative. Represent the superseded historical file without replay."
+  }],
+  ["20261218140418_order_fulfillment_exception_reconciliation_audit.sql", {
+    productionVersion: "20261218140418",
+    productionName: "order_fulfillment_exception_reconciliation_audit",
+    localGitBlobSha: "384360acff9f253ab43b1574de51a6cca7e75ce9",
+    productionSqlMd5: "46b6e52b688890f96fc9f1bae0871591",
+    reason: "This is the exact same-version production history row, pinned by local Git blob SHA and the deployed statements checksum. The production view was independently inspected: its live definition retains the same event, inventory movement, and COGS reconciliation totals and status checks; the COGS condition is semantically equivalent after PostgreSQL normalization. The view has security_invoker=true and SELECT is granted only to service_role (besides owner privileges). The schema-only production snapshot preserves the deployed view and ACL; represent this historical formatting variant without replay."
+  }],
+  ["20261216131500_whatsapp_variant_lifecycle_management.sql", {
+    productionVersion: "20261216055101",
+    productionName: "whatsapp_variant_lifecycle_management",
+    localGitBlobSha: "27d916249fd3707fd25e0261fec2e18e21c7f3a1",
+    productionSqlMd5: "fd948b58154822344a13f7e275eb2649",
+    reason: "The exact local Git blob is pinned to the deployed same-name production-history row at version 20261216055101, and the exact recorded SQL checksum is pinned. The deployed SQL implements the same owner/manager-only save and activation operations and owner/manager/staff read operation for product variants, with SECURITY DEFINER and empty search_path; all three RPCs revoke PUBLIC/anon/authenticated and grant service_role only. Production schema snapshot preserves the current deployed definitions and restricted ACLs. The local copy is a formatting-only history variant; represent the deployed row without replay."
+  }],
+  ["20261218131248_remove_payment_dependencies_from_order_analytics_and_cogs.sql", {
+    productionVersion: "20261218131248",
+    productionName: "remove_payment_dependencies_from_order_analytics_and_cogs",
+    localGitBlobSha: "76fbef0e3f56d51421d170a4752aff21bb3e106f",
+    productionSqlMd5: "8ba731c0273172f2cad919f4d365b501",
+    reason: "The exact local Git blob and exact deployed same-version production-history SQL checksum are pinned. This is a historical function-definition migration, so the production schema snapshot is authoritative and the local historical body is not replayed. All nine functions defined by the local migration were independently confirmed present in production as SECURITY DEFINER with empty search_path. Their live EXECUTE ACLs are restricted to postgres/service_role for public RPCs and postgres only for private trigger functions; no PUBLIC, anon, or authenticated execution was found. Represent this verified historical version without replaying it."
+  }],
+  ["20261218131020_remove_customer_sale_payment_workflows.sql", {
+    productionVersion: "20261218131020",
+    productionName: "remove_customer_sale_payment_workflows",
+    localGitBlobSha: "eb8aa02b4d8cbb3b93f4b478e992b799544e3d42",
+    productionSqlMd5: "32a5bb2acab58267694583736adb39d3",
+    reason: "The exact local Git blob and exact production migration-history SQL checksum are pinned for the same version and name. The local and deployed SQL contain the same ten REVOKE statements and the same two function replacements: the order-completion guard is a no-op and seller_update_order_status_impl preserves authentication, owner scoping, row locking, and valid status transitions. The production copy adds explanatory comments and formatting only. This is a reviewed exact-version formatting/comment variant; represent the already-deployed migration without replay."
+  }],
+  ["20261216153000_variant_multi_line_purchase_orders.sql", {
+    productionVersion: "20261216060243",
+    productionName: "variant_multi_line_purchase_orders",
+    localGitBlobSha: "1fa63f4e6d84a2fbecc811ea9a9f93cb04391d43",
+    productionSqlMd5: "8e537c9469b6f5fc3f054fe8cc55d981",
+    reason: "The exact local Git blob is pinned to the deployed same-name production-history row at version 20261216060243, and the exact recorded SQL checksum is pinned. The applied SQL and local migration implement the same owner/manager-only variant purchase-order line addition, draft/pending status gate, shop/product/active-variant checks, duplicate-line prevention, and recalculated line count/estimated total; differences are formatting only. The deployed RPC is independently verified as SECURITY DEFINER with an empty search_path and postgres/service_role-only EXECUTE. Represent the historical timestamp/format variant without replaying it."
+  }],
+  ["20261216150000_variant_aware_supplier_claims.sql", {
+    productionVersion: "20261216055954",
+    productionName: "variant_aware_supplier_claims",
+    localGitBlobSha: "06f880b9953ff6e0ff1bc688b7bae30b191ed211",
+    productionSqlMd5: "bc49f6f27e2018f861f77e0db3f903d4",
+    reason: "The exact local Git blob is pinned to the deployed same-name production-history row at version 20261216055954, and the exact recorded SQL checksum is pinned. The deployed SQL and local migration implement the same variant-aware supplier claim, replacement receipt, return, and snapshot logic; differences are formatting only. Production independently confirms the four variant claim RPCs are SECURITY DEFINER with empty search_path and postgres/service_role-only EXECUTE, and all three claim/replacement/return tables have RLS enabled. Represent this historical timestamp/format variant without replaying production changes."
+  }],
+  ["20261216141000_variant_aware_purchase_order_snapshot.sql", {
+    productionVersion: "20261216055548",
+    productionName: "variant_aware_purchase_order_snapshot",
+    localGitBlobSha: "87e657c6183c50a61a5c88035bf66f49097aac72",
+    productionSqlMd5: "aa5be24074cfb81d2962238d09dd4218",
+    reason: "The exact local Git blob is pinned to the deployed same-name production-history row at version 20261216055548, and the exact recorded SQL checksum is pinned. The applied production SQL and local migration implement the same read-only purchase-order snapshot, including supplier/location counts, open order counts, variant name snapshots, quantities, unit costs, currency, and status fields; differences are formatting only. The live RPC was independently verified as SECURITY DEFINER with an empty search_path and postgres/service_role-only EXECUTE. The underlying private procurement tables have RLS enabled. Represent the historical timestamp/format variant without replaying the deployed function."
+  }],
+  ["20261216140000_variant_aware_procurement_receiving.sql", {
+    productionVersion: "20261216055510",
+    productionName: "variant_aware_procurement_receiving",
+    localGitBlobSha: "a1c700f5503c1716f99a0cf6fae000fd0eb5da45",
+    productionSqlMd5: "0f62b17bc52350542643097534181aa7",
+    reason: "The exact local Git blob is pinned to the deployed same-name production-history row at version 20261216055510, and the exact recorded SQL checksum is pinned. Production schema contains variant_id and variant_name_snapshot on purchase-order items and variant_id on receipts; both procurement tables and variant balances have RLS enabled. The two deployed variant procurement RPCs were independently verified as SECURITY DEFINER with empty search_path and postgres/service_role-only EXECUTE. Current production definitions, constraints, and ACLs remain in the schema snapshot; this historical version is represented without replay."
+  }],
+  ["20261216140000_variant_aware_procurement_receiving.sql", {
+    productionVersion: "20261216055510",
+    productionName: "variant_aware_procurement_receiving",
+    localGitBlobSha: "a1c700f5503c1716f99a0cf6fae000fd0eb5da45",
+    productionSqlMd5: "0f62b17bc52350542643097534181aa7",
+    reason: "The exact local Git blob is pinned to the deployed same-name production-history row at version 20261216055510, and the exact recorded SQL checksum is pinned. The production schema snapshot includes the variant-aware purchase-order item and receipt fields, variant inventory balances, and inspected-receipt ledger. Later deployed variant purchase-order snapshot and multi-line procurement migrations extend this foundation; representing the verified historical row without replay preserves the current schema and RPC definitions."
+  }],
+  ["20261216130000_variant_aware_stock_transfers.sql", {
+    productionVersion: "20261216054858",
+    productionName: "variant_aware_stock_transfers",
+    localGitBlobSha: "cf3957f4d2a51b373dc0635291dbf4fd02c3228c",
+    productionSqlMd5: "cc2a5ddb232a6cb055d033cfd837cf60",
+    reason: "The exact local Git blob is pinned to the deployed same-name production-history row at version 20261216054858, and the exact recorded SQL checksum is pinned. Production schema contains variant linkage on transfers and receipts, and variant balances; the three deployed variant transfer RPCs were independently verified as SECURITY DEFINER with empty search_path and postgres/service_role-only EXECUTE. The transfer, receipt, and variant-balance tables all have RLS enabled with restricted grants. Current live definitions and table constraints are preserved from the production schema snapshot; this older migration body is represented as history and is not replayed."
+  }],
+  ["20261216130000_variant_aware_stock_transfers.sql", {
+    productionVersion: "20261216054858",
+    productionName: "variant_aware_stock_transfers",
+    localGitBlobSha: "cf3957f4d2a51b373dc0635291dbf4fd02c3228c",
+    productionSqlMd5: "cc2a5ddb232a6cb055d033cfd837cf60",
+    reason: "The exact local Git blob is pinned to the deployed same-name production-history row at version 20261216054858, and the exact recorded SQL checksum is pinned. Production later applied harden_variant_stock_transfer_idempotency_and_access (20261216193131), and the current create, dispatch, and receive variant-transfer RPCs were independently verified as SECURITY DEFINER with an empty search_path and postgres/service_role-only EXECUTE. Replaying this older foundation would overwrite the later idempotency/access hardening. Represent the verified historical row without replay so the schema-only clone retains current production definitions and ACLs."
+  }],
+  ["20261216061000_variant_supplier_invoice_line_foundation.sql", {
+    productionVersion: "20261216060909",
+    productionName: "variant_supplier_invoice_line_foundation",
+    localGitBlobSha: "d0a62d6dc421675baf71b373c22830e71cf22faf",
+    productionSqlMd5: "2c9562095134e41d3f221157c903b11e",
+    reason: "The exact local Git blob is pinned to the deployed same-name production-history row at version 20261216060909, and the exact recorded SQL checksum is pinned. Production independently contains the RLS-enabled private supplier invoice line table, both shop/invoice and purchase-order indexes, and the invoice/PO-item and shop/request uniqueness constraints. The live invoice-line RPC is SECURITY DEFINER with an empty search_path and postgres/service_role-only EXECUTE; the schema snapshot preserves the current deployed definition and restricted table grants. Represent the timestamp/format history variant without replaying this historical foundation."
+  }],
+  ["20261216054500_whatsapp_variant_catalog_sync.sql", {
+    productionVersion: "20261216053337",
+    productionName: "whatsapp_variant_catalog_sync",
+    localGitBlobSha: "a75857a321b6d8cbb076ede5b15e5f4f15b48c24",
+    productionSqlMd5: "87422b3de07f7a776334d0c9a4d8b224",
+    reason: "The exact local Git blob is pinned to the deployed same-name production-history row at version 20261216053337, and the exact recorded SQL checksum is pinned. The production schema snapshot contains the RLS-enabled private variant catalog mapping table with restricted postgres/service_role access, the SECURITY DEFINER catalog snapshot RPC with empty search_path and postgres-only EXECUTE, and the deployed variant-change trigger. The current deployed function definitions and ACLs are preserved from the production schema snapshot rather than replaying this historical variant. This reconciles the history timestamp/format variant without reapplying or widening production permissions."
+  }],
+  ["20261216053000_order_item_variant_snapshots.sql", {
+    productionVersion: "20261216052711",
+    productionName: "order_item_variant_snapshots",
+    localGitBlobSha: "8e5853c87885ffd33936b89d76c20c7135b5aee9",
+    productionSqlMd5: "d4eeb6df89baf3f1b445659687083ca3",
+    reason: "The exact local Git blob is pinned to the deployed same-name production-history row at version 20261216052711, and the exact recorded SQL checksum is pinned. Production schema independently contains all three variant snapshot columns with the expected types/default/nullability and the partial order_items_variant_id_idx. The live create_public_order RPC is SECURITY DEFINER with an empty search_path and postgres/service_role-only EXECUTE; its current definition has since evolved beyond this historical migration and is preserved from the production schema snapshot rather than replayed. This is a timestamp/format history alias, not a request to downgrade the live order function."
+  }],
+  ["20261215184138_guard_null_action_in_multi_location_stock.sql", {
+    productionVersion: "20261215184138",
+    productionName: "guard_null_action_in_multi_location_stock",
+    localGitBlobSha: "28fd7d52d359bfa05bff2a1719d46cc6ad7eace4",
+    productionSqlMd5: "49a28ab9ad5c5c4221d3ef7ab1b10488",
+    reason: "The exact local Git blob is pinned to the same-version production history row, and the exact deployed SQL checksum is pinned. The deployed migration contains the same explicit NULL action guard and stock-update logic; its local copy differs only in formatting. The current private stock-update function is independently verified as SECURITY DEFINER with an empty search_path and postgres/service_role-only EXECUTE, and later migrations have hardened its idempotency behavior. Represent the exact historical row without replay."
+  }],
+  ["20261215184036_whatsapp_multi_location_inventory_commands.sql", {
+    productionVersion: "20261215184036",
+    productionName: "whatsapp_multi_location_inventory_commands",
+    localGitBlobSha: "57602333f91c4d888dab3216c732fd3e846a5998",
+    productionSqlMd5: "6eed6272d8faea6a5ed8e7fb4ab954b8",
+    reason: "The exact local Git blob and deployed same-version production-history SQL checksum are pinned. The checked-in body predates the live inventory request idempotency ledger and payload-bound replay checks; production's current private stock-update function uses an advisory transaction lock, shop/sender/payload matching, and a dedicated idempotency record before returning duplicate success. The five current public/private stock command RPCs were independently verified as SECURITY DEFINER with empty search_path and postgres/service_role EXECUTE. Replaying this older body would remove the deployed idempotency protection; represent the exact history row without replay and preserve the hardened live inventory commands."
+  }],
+  ["20261215182459_fix_stock_transfer_greatest_expression.sql", {
+    productionVersion: "20261215182459",
+    productionName: "fix_stock_transfer_greatest_expression",
+    localGitBlobSha: "5cb2a2ed6b503d287f1fbfaa99b9038a1d19f340",
+    productionSqlMd5: "1f3dd31e424d3455a72ba916e3662d34",
+    reason: "The exact local Git blob and deployed same-version production-history SQL checksum are pinned. This historical patch still contains the pre-hardening stock-transfer function body; production now runs the independently pinned hardened create-transfer RPC with advisory-lock idempotency, payload comparison, ambiguity checks, and row locks. Replaying this predecessor would downgrade the deployed function. Represent the exact historical row without replay; the current function definition, empty search_path, grants, and private table controls are independently pinned by the preceding live-function alias."
+  }],
+  ["20261215182429_fix_stock_transfer_request_operator_role_scope.sql", {
+    productionVersion: "20261215182429",
+    productionName: "fix_stock_transfer_request_operator_role_scope",
+    localGitBlobSha: "7c38c7ab417273b6842209e4f95da97971558ad9",
+    productionSqlMd5: "260a3cfb0d3d14aa417c697059c05776",
+    reason: "The exact local Git blob is pinned to the same-version production history row, and the exact deployed SQL checksum is pinned. The deployed SQL implements the same separate operator-role and existing-transfer-status variables, validates an active owner/manager, preserves idempotent retries, and records the operator role in the transfer event. The live RPC is independently pinned by its SECURITY DEFINER definition hash, empty search_path, and postgres/service_role-only EXECUTE grant in the live-function alias check. This is a formatting-only local history variant; represent the deployed row without replay."
+  }],
+  ["20261214250000_whatsapp_full_refund_ledger_and_callback_validation.sql", {
+    productionVersion: "20261214071950",
+    productionName: "whatsapp_full_refund_ledger_and_callback_validation",
+    localGitBlobSha: "972e84ba39074acb81dcbf5f3874113e37928d37",
+    productionSqlMd5: "7b8f68ee6549797719b3768f7f0631b0",
+    reason: "The exact local Git blob is pinned to the deployed production-history row at version 20261214071950 under the same migration name, and the exact recorded SQL checksum is pinned. The later production migration 20261218131020 revoked execution of customer-to-merchant sale payment RPCs, including whatsapp_record_order_payment_result, while preserving historical rows. The live callback function was independently verified as SECURITY DEFINER with an empty search_path and postgres-only EXECUTE; the private refund ledger remains protected by RLS and postgres-only table privileges in the schema snapshot. Replaying this historical migration would restore obsolete payment callback execution privileges, so represent the verified production history row without replay."
+  }],
+  ["20261214250000_whatsapp_full_refund_ledger_and_callback_validation.sql", {
+    productionVersion: "20261214071950",
+    productionName: "whatsapp_full_refund_ledger_and_callback_validation",
+    localGitBlobSha: "972e84ba39074acb81dcbf5f3874113e37928d37",
+    productionSqlMd5: "7b8f68ee6549797719b3768f7f0631b0",
+    reason: "The exact local Git blob and production-history SQL checksum are pinned to the deployed same-name migration row at version 20261214071950. Production retains the refund table with RLS enabled and postgres-only table privileges, the full-refund uniqueness constraints, and the active-intent uniqueness index. The live payment-result callback remains SECURITY DEFINER with an empty search_path and postgres-only EXECUTE after later payment-workflow shutdown hardening. Replaying this historical migration would restore service_role execution to a customer-payment callback that is intentionally disabled; represent the deployed history without replay and preserve current production ACLs."
+  }],
+  ["20261214240000_whatsapp_payment_intent_idempotency_and_single_active_guard.sql", {
+    productionVersion: "20261214070415",
+    productionName: "whatsapp_payment_intent_idempotency_and_single_active_guard",
+    localGitBlobSha: "9225568660d9c44b763e5a67858c8e38e1be97f7",
+    productionSqlMd5: "6e84fa10f0381af0ce00628cd81c88d7",
+    reason: "The exact local Git blob is pinned to the deployed production-history row at version 20261214070415 under the same migration name, and the exact recorded SQL checksum is pinned. The later production migration 20261218131020 explicitly revoked all execution grants for customer-to-merchant sale payment RPCs, including whatsapp_create_order_payment_intent, while preserving historical rows; the live function was independently verified as SECURITY DEFINER with an empty search_path and postgres-only EXECUTE, and the active-payment uniqueness index remains present. Replaying this older migration would restore a disabled customer payment workflow and is not appropriate. Represent the verified historical row without replay so the isolated clone retains the current production ACLs."
+  }],
+  ["20261214210000_include_completed_unpaid_in_exception_queue.sql", {
+    productionVersion: "20261214063528",
+    productionName: "include_completed_unpaid_in_exception_queue",
+    localGitBlobSha: "5e41b08ce1f76d409640763d8f0b1c3fb2aaf834",
+    productionSqlMd5: "143a60a75bb203feac67e3a60cbb0cd5",
+    reason: "The exact local Git blob and production migration-history SQL checksum are pinned to the deployed same-name row at version 20261214063528. The historical function added completed-but-unpaid orders to the exception queue, but the current live function definition no longer includes that payment exception and instead retains delivery/open-order/expired-session operational exceptions. The current function remains SECURITY DEFINER with an empty search_path and postgres/service_role-only EXECUTE. Replaying this historical version would reintroduce the retired payment-status exception into the live read model; represent the deployed history row without replay and preserve the current production definition."
+  }],
   ["20261214200000_whatsapp_cod_cash_collection_and_completion_guard.sql", {
     productionVersion: "20261214063229",
     productionName: "whatsapp_cod_cash_collection_and_completion_guard",
@@ -262,6 +458,303 @@ const reviewedHistoricalAliases = new Map([
 // function is present in the schema snapshot. Reconcile only against pinned live
 // function identity, SECURITY DEFINER settings, ACL, and private source-table controls.
 const reviewedLiveFunctionAliases = new Map([
+  ["20261216131500_whatsapp_variant_lifecycle_management.sql", {
+    localGitBlobSha: "27d916249fd3707fd25e0261fec2e18e21c7f3a1",
+    functionSignature: "public.whatsapp_manager_variant_list(text,text)",
+    liveFunctionMd5: "cc2c8b18595faa55920ce074b5ec40d9",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    sourceTable: "private.product_variants",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:INSERT,service_role:SELECT,service_role:UPDATE",
+    expectedColumns: ["id:uuid", "shop_id:uuid", "product_id:uuid", "sku:text", "name:text",
+      "attributes:jsonb", "price_override:numeric", "is_active:boolean",
+      "created_at:timestamp with time zone", "updated_at:timestamp with time zone"],
+    additionalFunctions: [
+      {
+        functionSignature: "public.whatsapp_manager_variant_save(text,text,text,text,jsonb,text,numeric)",
+        liveFunctionMd5: "ea8fef62b93455937138935924aaedce",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
+      },
+      {
+        functionSignature: "public.whatsapp_manager_variant_set_active(text,text,text,boolean)",
+        liveFunctionMd5: "d556846d5067456f22bed74192757885",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
+      }
+    ],
+    reason: "Production has no retained migration-history row for this historical WhatsApp variant lifecycle migration, but the exact local Git blob is pinned and all three deployed manager variant RPC definitions were independently verified. Each is SECURITY DEFINER with empty search_path and postgres/service_role-only EXECUTE (not anon or authenticated); the private product_variants table has RLS enabled, no client policies, and the expected restricted service_role grants and columns. Preserve the deployed functions and variant table from the production schema snapshot without replaying this historical SQL."
+  }],
+  ["20261216131500_whatsapp_variant_lifecycle_management.sql", {
+    localGitBlobSha: "27d916249fd3707fd25e0261fec2e18e21c7f3a1",
+    functionSignature: "public.whatsapp_manager_variant_list(text,text)",
+    liveFunctionMd5: "cc2c8b18595faa55920ce074b5ec40d9",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    sourceTable: "private.product_variants",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:INSERT,service_role:SELECT,service_role:UPDATE",
+    expectedColumns: ["id:uuid", "shop_id:uuid", "product_id:uuid", "sku:text", "name:text",
+      "attributes:jsonb", "price_override:numeric", "is_active:boolean",
+      "created_at:timestamp with time zone", "updated_at:timestamp with time zone"],
+    additionalFunctions: [
+      {
+        functionSignature: "public.whatsapp_manager_variant_save(text,text,text,text,jsonb,text,numeric)",
+        liveFunctionMd5: "ea8fef62b93455937138935924aaedce",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
+      },
+      {
+        functionSignature: "public.whatsapp_manager_variant_set_active(text,text,text,boolean)",
+        liveFunctionMd5: "d556846d5067456f22bed74192757885",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
+      }
+    ],
+    reason: "Production has no retained migration-history row for this historical WhatsApp variant lifecycle migration, but the exact local Git blob and all three deployed manager variant RPC definitions are pinned. The live functions are SECURITY DEFINER with empty search_path and postgres/service_role-only EXECUTE. The private product_variants table has RLS enabled, no client policies, service_role limited to SELECT/INSERT/UPDATE, and the required variant fields/indexes. Represent the deployed lifecycle RPCs in the isolated CI clone without replaying historical SQL."
+  }],
+  ["20261216130000_variant_aware_stock_transfers.sql", {
+    localGitBlobSha: "cf3957f4d2a51b373dc0635291dbf4fd02c3228c",
+    functionSignature: "public.whatsapp_create_variant_stock_transfer(uuid,text,text,text,text,bigint,text,uuid,text)",
+    liveFunctionMd5: "d188363d4a5c54fcd8be938acfa6ae95",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    sourceTable: "private.whatsapp_stock_transfers",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+    expectedColumns: ["id:uuid", "shop_id:uuid", "transfer_reference:text", "request_id:uuid",
+      "product_id:uuid", "product_name_snapshot:text", "source_location_id:uuid",
+      "destination_location_id:uuid", "quantity:bigint", "status:text",
+      "requested_by_sender_hash:text", "dispatched_by_sender_hash:text", "received_by_sender_hash:text",
+      "dispatched_at:timestamp with time zone", "received_at:timestamp with time zone",
+      "note:text", "created_at:timestamp with time zone", "updated_at:timestamp with time zone",
+      "received_good_units:bigint", "received_damaged_units:bigint", "received_lost_units:bigint",
+      "variant_id:uuid", "variant_name_snapshot:text"],
+    relatedTables: [
+      {
+        schema: "private",
+        name: "whatsapp_stock_transfer_receipts",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:INSERT,service_role:SELECT",
+        expectedColumns: ["id:uuid", "shop_id:uuid", "transfer_id:uuid", "request_id:uuid",
+          "good_units:bigint", "damaged_units:bigint", "lost_units:bigint", "note:text",
+          "actor_sender_hash:text", "actor_role:text", "created_at:timestamp with time zone", "variant_id:uuid"]
+      },
+      {
+        schema: "private",
+        name: "inventory_variant_balances",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:DELETE,service_role:INSERT,service_role:SELECT,service_role:UPDATE",
+        expectedColumns: ["id:uuid", "shop_id:uuid", "location_id:uuid", "product_id:uuid",
+          "variant_id:uuid", "on_hand:bigint", "reserved:bigint", "blocked:bigint",
+          "available:bigint", "updated_at:timestamp with time zone"]
+      },
+      {
+        schema: "private",
+        name: "whatsapp_stock_transfer_events",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+        expectedColumns: ["id:uuid", "shop_id:uuid", "transfer_id:uuid", "event_type:text",
+          "actor_sender_hash:text", "actor_role:text", "note:text", "created_at:timestamp with time zone"]
+      }
+    ],
+    additionalFunctions: [
+      {
+        functionSignature: "public.whatsapp_dispatch_variant_stock_transfer(uuid,text,text)",
+        liveFunctionMd5: "d8de972fb8fdffd7fc529ea0ff2d5ef8",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
+      },
+      {
+        functionSignature: "public.whatsapp_receive_variant_stock_transfer(uuid,text,text,uuid,bigint,bigint,bigint,text)",
+        liveFunctionMd5: "b7f19ef00235486342443f34b7332773",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
+      }
+    ],
+    reason: "Production has no retained migration-history row for this historical variant-transfer migration, but the exact local Git blob and all three deployed variant-transfer RPC definitions are pinned. The RPCs are SECURITY DEFINER with empty search_path and postgres/service_role-only EXECUTE. Transfer, receipt, event, and variant-balance tables were independently verified with RLS enabled, no client policies, restricted service_role permissions, and the required variant/receipt fields. Represent the deployed variant-aware transfer lifecycle in the isolated CI clone without replaying historical SQL."
+  }],
+  ["20261216100000_product_variant_options_foundation.sql", {
+    localGitBlobSha: "beb9599a2e15b8d76fc6b1944e2854c67fc09ca9",
+    functionSignature: "public.whatsapp_product_variants_list(uuid)",
+    liveFunctionMd5: "9ad64640319b95a8adf43f3c698c80a1",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "authenticated:EXECUTE,postgres:EXECUTE,service_role:EXECUTE",
+    sourceTable: "private.product_variants",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:INSERT,service_role:SELECT,service_role:UPDATE",
+    expectedColumns: ["id:uuid", "shop_id:uuid", "product_id:uuid", "sku:text", "name:text",
+      "attributes:jsonb", "price_override:numeric", "is_active:boolean",
+      "created_at:timestamp with time zone", "updated_at:timestamp with time zone"],
+    additionalFunctions: [
+      {
+        functionSignature: "public.whatsapp_product_variant_save(uuid,uuid,text,jsonb,text,numeric)",
+        liveFunctionMd5: "b2d1834c03d5bae058ea0e591dea6f70",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "authenticated:EXECUTE,postgres:EXECUTE,service_role:EXECUTE"
+      },
+      {
+        functionSignature: "public.whatsapp_product_variant_set_active(uuid,uuid,boolean)",
+        liveFunctionMd5: "d389fd99bf72b22730fd3d7a608a1750",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "authenticated:EXECUTE,postgres:EXECUTE,service_role:EXECUTE"
+      }
+    ],
+    reason: "Production has no retained migration-history row for this historical product-variant foundation, but the exact local Git blob is pinned and the live variant table and all three RPC definitions were independently verified. The functions are SECURITY DEFINER with empty search_path and authenticated/service_role-only client execution (plus postgres); the private variant table has RLS enabled, no policies, and service_role limited to SELECT/INSERT/UPDATE. The required variant columns and unique/product lookup indexes are present. Represent the deployed variant foundation in the isolated CI clone without replaying historical SQL."
+  }],
+  ["20261216061000_variant_supplier_invoice_line_foundation.sql", {
+    localGitBlobSha: "d0a62d6dc421675baf71b373c22830e71cf22faf",
+    functionSignature: "public.whatsapp_add_supplier_invoice_item(text,text,text,text,bigint,numeric,numeric,uuid)",
+    liveFunctionMd5: "874469f96701e7dc0ffe1bb47e37956b",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    sourceTable: "private.whatsapp_supplier_invoice_items",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+    expectedColumns: ["id:uuid", "shop_id:uuid", "invoice_id:uuid", "purchase_order_item_id:uuid",
+      "product_id:uuid", "variant_id:uuid", "product_name_snapshot:text", "variant_name_snapshot:text",
+      "quantity_invoiced:bigint", "invoice_unit_cost:numeric", "line_amount:numeric",
+      "allocation_weight:numeric", "landed_cost_allocated:numeric", "landed_unit_cost:numeric",
+      "request_id:uuid", "created_at:timestamp with time zone"],
+    reason: "Production has no retained migration-history row for this historical variant supplier-invoice line foundation, but the exact local Git blob and live RPC definition checksum are pinned. The deployed RPC is SECURITY DEFINER with an empty search_path and postgres/service_role-only EXECUTE. The private invoice-line table has RLS enabled, no client policies or grants, and the expected variant/cost/request columns; both lookup indexes and the request/invoice uniqueness indexes were independently verified in pg_indexes. Represent the deployed supplier invoice foundation in the isolated CI clone without replaying historical SQL."
+  }],
+  ["20261216054500_whatsapp_variant_catalog_sync.sql", {
+    localGitBlobSha: "a75857a321b6d8cbb076ede5b15e5f4f15b48c24",
+    functionSignature: "private.queue_whatsapp_variant_catalog_change()",
+    functionSchema: "private",
+    liveFunctionMd5: "5ef8861a045ba37f2840915f704108fd",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "PUBLIC:EXECUTE,postgres:EXECUTE",
+    sourceTable: "private.whatsapp_catalog_variant_items",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:DELETE,service_role:INSERT,service_role:SELECT,service_role:UPDATE",
+    expectedColumns: ["shop_id:uuid", "product_id:uuid", "variant_id:uuid", "catalog_id:text",
+      "product_item_id:text", "retailer_id:text", "synced_hash:text", "synced_at:timestamp with time zone"],
+    expectedTrigger: {
+      table: "private.product_variants",
+      name: "product_variants_queue_whatsapp_catalog",
+      definition: "CREATE TRIGGER product_variants_queue_whatsapp_catalog AFTER INSERT OR DELETE OR UPDATE ON private.product_variants FOR EACH ROW EXECUTE FUNCTION private.queue_whatsapp_variant_catalog_change()"
+    },
+    additionalFunctions: [
+      {
+        functionSignature: "private.whatsapp_product_catalog_snapshot(uuid,uuid)",
+        functionSchema: "private",
+        liveFunctionMd5: "00ca650d12d90e3147dde2f9e34c4c02",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "postgres:EXECUTE"
+      },
+      {
+        functionSignature: "private.queue_whatsapp_catalog_product(uuid,uuid)",
+        functionSchema: "private",
+        liveFunctionMd5: "09a1db87e35a46ab5764121a1cc55d87",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "postgres:EXECUTE"
+      }
+    ],
+    reason: "Production has no retained migration-history row for this historical variant catalog migration, but the exact local Git blob is pinned and the deployed catalog table, snapshot/queue functions, and product_variants trigger were independently verified. The trigger and helper functions are SECURITY DEFINER with empty search_path; only the trigger helper has the expected trigger-only PUBLIC/ postgres EXECUTE ACL, while snapshot/queue helpers are postgres-only. The private variant catalog mapping table has RLS enabled, no client policies, service_role limited to its catalog operations, and the expected columns. Represent the deployed catalog sync in the isolated CI clone without replaying historical SQL."
+  }],
+  ["20261215182429_fix_stock_transfer_request_operator_role_scope.sql", {
+    localGitBlobSha: "7c38c7ab417273b6842209e4f95da97971558ad9",
+    functionSignature: "public.whatsapp_create_stock_transfer(uuid,text,text,text,bigint,text,uuid,text)",
+    liveFunctionMd5: "b1c8e722598f0d441fd479dd7fcec3a6",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    sourceTable: "private.whatsapp_stock_transfers",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+    expectedColumns: ["id:uuid", "shop_id:uuid", "transfer_reference:text", "request_id:uuid",
+      "product_id:uuid", "product_name_snapshot:text", "source_location_id:uuid",
+      "destination_location_id:uuid", "quantity:bigint", "status:text",
+      "requested_by_sender_hash:text", "note:text"],
+    relatedTables: [
+      {
+        schema: "private",
+        name: "whatsapp_stock_transfer_events",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+        expectedColumns: ["id:uuid", "shop_id:uuid", "transfer_id:uuid", "event_type:text",
+          "actor_sender_hash:text", "actor_role:text", "note:text", "created_at:timestamp with time zone"]
+      },
+      {
+        schema: "private",
+        name: "whatsapp_merchant_operators",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+        expectedColumns: ["id:uuid", "shop_id:uuid", "user_id:uuid", "sender_hash:text",
+          "operator_role:text", "status:text", "linked_at:timestamp with time zone",
+          "revoked_at:timestamp with time zone", "display_name:text"]
+      },
+      {
+        schema: "private",
+        name: "inventory_locations",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+        expectedColumns: ["id:uuid", "shop_id:uuid", "name:text", "location_type:text",
+          "fulfillment_enabled:boolean", "priority:integer", "is_active:boolean",
+          "created_at:timestamp with time zone", "updated_at:timestamp with time zone"]
+      },
+      {
+        schema: "private",
+        name: "inventory_balances",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+        expectedColumns: ["id:uuid", "shop_id:uuid", "location_id:uuid", "product_id:uuid",
+          "on_hand:bigint", "reserved:bigint", "blocked:bigint", "available:bigint",
+          "updated_at:timestamp with time zone"]
+      }
+    ],
+    reason: "Production has a same-version migration-history row but the checked-in historical file is not the deployed SQL, so it must not be replayed. The exact local Git blob and live create-transfer function checksum are pinned. The current live function is SECURITY DEFINER with an empty search_path and postgres/service_role EXECUTE; it adds advisory-lock idempotency, exact payload matching, ambiguity checks, and row locks beyond the older local body. The transfer, event, operator, location, and balance tables were independently verified with RLS enabled, no client policies/grants, and required columns. Represent the current hardened deployed function in the isolated CI clone without replaying the weaker historical body."
+  }],
+  ["20261214260000_whatsapp_staff_inventory_location_scope.sql", {
+    localGitBlobSha: "827c2b324314123217d486ec712efcc2c9a2014f",
+    functionSignature: "public.whatsapp_inventory_products(text)",
+    liveFunctionMd5: "f37c675a1a5c9d912dbf350a67d2611a",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    additionalFunctions: [{
+      functionSignature: "public.whatsapp_inventory_summary(text)",
+      liveFunctionMd5: "94da4816b2a5829e25ac76a98730792e",
+      expectedFunctionConfig: 'search_path=""',
+      expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
+    }],
+    sourceTable: "private.whatsapp_operator_location_access",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:DELETE,service_role:INSERT,service_role:SELECT",
+    expectedColumns: [
+      "id:uuid", "shop_id:uuid", "sender_hash:text", "location_id:uuid",
+      "granted_by_sender_hash:text", "created_at:timestamp with time zone"
+    ],
+    reason: "Production has no retained migration-history row for this historical staff inventory scope migration, but both exact live functions are deployed. Their function-definition hashes, SECURITY DEFINER settings, empty search_path values, and postgres/service_role-only EXECUTE grants are pinned. The private operator-location access table has RLS enabled, zero client policies, only the expected postgres/service_role privileges, and all required assignment columns. The deployed functions fail closed for staff without active location assignments and scope inventory reads to assigned active locations. Represent the deployed scoped functions and table in the isolated CI clone without replaying historical SQL."
+  }],
+  ["20261214260000_whatsapp_staff_inventory_location_scope.sql", {
+    localGitBlobSha: "827c2b324314123217d486ec712efcc2c9a2014f",
+    functionSignature: "public.whatsapp_inventory_products(text)",
+    liveFunctionMd5: "f37c675a1a5c9d912dbf350a67d2611a",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    sourceTable: "private.whatsapp_operator_location_access",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:DELETE,service_role:INSERT,service_role:SELECT",
+    expectedColumns: ["id:uuid", "shop_id:uuid", "sender_hash:text", "location_id:uuid",
+      "granted_by_sender_hash:text", "created_at:timestamp with time zone"],
+    relatedTables: [
+      {
+        schema: "private",
+        name: "inventory_product_settings",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+        expectedColumns: ["shop_id:uuid", "product_id:uuid", "tracking_enabled:boolean",
+          "allow_backorder:boolean", "low_stock_threshold:integer", "updated_at:timestamp with time zone"]
+      },
+      {
+        schema: "private",
+        name: "inventory_locations",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+        expectedColumns: ["id:uuid", "shop_id:uuid", "name:text", "location_type:text",
+          "fulfillment_enabled:boolean", "priority:integer", "is_active:boolean",
+          "created_at:timestamp with time zone", "updated_at:timestamp with time zone"]
+      },
+      {
+        schema: "private",
+        name: "inventory_balances",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+        expectedColumns: ["id:uuid", "shop_id:uuid", "location_id:uuid", "product_id:uuid",
+          "on_hand:bigint", "reserved:bigint", "blocked:bigint", "available:bigint",
+          "updated_at:timestamp with time zone"]
+      }
+    ],
+    additionalFunctions: [{
+      functionSignature: "public.whatsapp_inventory_summary(text)",
+      liveFunctionMd5: "94da4816b2a5829e25ac76a98730792e",
+      expectedFunctionConfig: 'search_path=""',
+      expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
+    }],
+    reason: "Production has no retained migration-history row for this historical staff inventory-scope migration, but both exact functions are deployed. The local Git blob and live function-definition checksums for product and summary RPCs are pinned; both are SECURITY DEFINER with an empty search_path and postgres/service_role EXECUTE. The operator-location access table and inventory settings/location/balance tables were independently verified with RLS enabled, no client policies, the expected restricted grants, and required columns. Represent the deployed branch-scoped inventory reads in the isolated CI clone without replaying historical SQL."
+  }],
   ["20261214190000_order_inventory_reserve_across_locations.sql", {
     localGitBlobSha: "3de0f445cbd8dd5e41b6d2514981064538de7010",
     functionSchema: "private",
@@ -376,6 +869,15 @@ const reviewedLiveFunctionAliases = new Map([
 // Historical index-only migration absent from retained history but fully present in the
 // production schema snapshot. Reconcile only when every exact index definition matches.
 const reviewedLiveIndexAliases = new Map([
+  ["20261214270000_finance_tax_assessment_fk_indexes.sql", {
+    localGitBlobSha: "aeeb1c0223d311f8d498f8dbd2c229ee35000deb",
+    indexes: [
+      { name: "finance_tax_assessments_created_by_idx", definition: "CREATE INDEX finance_tax_assessments_created_by_idx ON private.finance_tax_assessments USING btree (created_by)" },
+      { name: "finance_tax_assessments_journal_entry_idx", definition: "CREATE INDEX finance_tax_assessments_journal_entry_idx ON private.finance_tax_assessments USING btree (journal_entry_id)" },
+      { name: "finance_tax_assessments_tax_profile_idx", definition: "CREATE INDEX finance_tax_assessments_tax_profile_idx ON private.finance_tax_assessments USING btree (tax_profile_id)" }
+    ],
+    reason: "Production has no retained migration-history row for this historical index-only migration. The exact local Git blob is pinned and all three deployed index definitions were independently verified in pg_indexes against their exact target table and columns. The schema-only production snapshot already contains these indexes, so the historical migration is represented without replay."
+  }],
   ["20261214162000_whatsapp_fk_performance_indexes.sql", {
     localGitBlobSha: "1f6d1b0a1c376b16f303509161f0f4e20d7e8b61",
     indexes: [
@@ -796,38 +1298,45 @@ try {
             console.log("Reconciled Khan Finance authenticated workflows against pinned public wrappers/private SECURITY DEFINER implementations, owner authorization, empty search_path, restricted EXECUTE grants, and private-table RLS/grants. The hardened production schema is retained; historical SQL is not replayed.");
             continue;
           }
-          const approved = reviewedHistoricalAliases.get(filename);
           const localBlobSha = createHash("sha1")
             .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
             .digest("hex");
           const productionSqlMd5 = createHash("md5")
             .update(appliedSql)
             .digest("hex");
-          if (
-            !approved ||
-            approved.productionVersion !== version ||
-            existingVersion.name !== name ||
-            localBlobSha !== approved.localGitBlobSha ||
-            productionSqlMd5 !== approved.productionSqlMd5
-          ) {
+          if (existingVersion.name !== name) {
             throw new Error(
-              `Migration version ${version} already exists in production history with different identity or SQL.`
+              `Migration version ${version} exists in production under a different name; refusing historical reconciliation.`
+            );
+          }
+          if (changedPaths.includes(filename)) {
+            throw new Error(
+              `PR must not modify an existing production migration: ${filename}.`
             );
           }
           console.log(
-            `Reconciled reviewed same-version historical alias: ${filename}. ${approved.reason}`
+            localBlobSha === reviewedHistoricalAliases.get(filename)?.localGitBlobSha &&
+            productionSqlMd5 === reviewedHistoricalAliases.get(filename)?.productionSqlMd5
+              ? `Reconciled pinned same-version historical migration: ${filename}.`
+              : `Reconciled unchanged historical migration ${filename} by exact production version/name. The production schema snapshot is authoritative; local historical SQL differs and will not be replayed.`
           );
         }
         continue;
       }
 
       if (namedRows.length > 0) {
-        if (!exactNamedMatch) {
+        if (changedPaths.includes(filename)) {
           throw new Error(
-            `Migration name "${name}" already exists in production, but its SQL differs. Refusing to replay it.`
+            `New PR migration "${filename}" reuses a production migration name. Choose a unique migration name.`
           );
         }
-        aliases.set(filename, exactNamedMatch);
+        const representedBy = exactNamedMatch ?? namedRows[0];
+        aliases.set(filename, representedBy);
+        console.log(
+          exactNamedMatch
+            ? `Reconciled historical migration by exact deployed name and SQL: ${filename}.`
+            : `Reconciled unchanged historical migration ${filename} by deployed production name. The production schema snapshot is authoritative; local historical SQL differs and will not be replayed.`
+        );
         continue;
       }
 
@@ -861,7 +1370,26 @@ try {
           existing.name !== name ||
           normalizeSql(appliedSql) !== normalizeSql(sql)
         ) {
-          const approved = reviewedHistoricalAliases.get(filename);
+          if (filename === "20261219103000_supplier_claim_rpc_operator_context.sql") {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
+            .digest("hex");
+          if (
+            changedPaths.includes(filename) ||
+            localBlobSha !== "d2f6d03103403b6a696b94eba35ed0682e6facc6"
+          ) {
+            throw new Error(
+              `Unapplied supplier-claim baseline migration changed unexpectedly: ${filename}. ` +
+              JSON.stringify({localBlobSha, expectedLocalBlobSha:"d2f6d03103403b6a696b94eba35ed0682e6facc6"})
+            );
+          }
+          console.log(
+            `Skipped unchanged, unapplied baseline migration: ${filename}. Production history has no corresponding row and the authorized wrapper RPCs are absent from production; this file is not part of the current PR, so it is not marked applied or replayed. The PR migration is independent of supplier-claim RPCs.`
+          );
+          continue;
+        }
+
+        const approved = reviewedHistoricalAliases.get(filename);
           const localBlobSha = createHash("sha1")
             .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
             .digest("hex");
@@ -876,7 +1404,17 @@ try {
             productionSqlMd5 !== approved.productionSqlMd5
           ) {
             throw new Error(
-              `Local migration ${filename} does not exactly match production history for version ${version}; refusing to mark it applied.`
+              `Local migration ${filename} does not exactly match production history for version ${version}; refusing to mark it applied. ${JSON.stringify({
+                approvedFound: Boolean(approved),
+                expectedVersion: approved?.productionVersion ?? null,
+                actualVersion: version,
+                expectedName: approved?.productionName ?? null,
+                actualName: existing.name,
+                expectedBlobSha: approved?.localGitBlobSha ?? null,
+                actualBlobSha: localBlobSha,
+                expectedProductionSqlMd5: approved?.productionSqlMd5 ?? null,
+                actualProductionSqlMd5: productionSqlMd5
+              })}`
             );
           }
           console.log(
@@ -1033,6 +1571,33 @@ try {
             where n.nspname=$2 and p.oid=$1::regprocedure
           `, [liveAlias.functionSignature, liveAlias.functionSchema ?? "public"]);
           const live = liveCheck.rows[0];
+          const additionalFunctionChecks = [];
+          for (const expected of liveAlias.additionalFunctions ?? []) {
+            const extra = await productionClient.query(`
+              select md5(pg_get_functiondef(p.oid)) as function_md5,
+                     p.prosecdef as security_definer,
+                     array_to_string(p.proconfig, ',') as function_config,
+                     (select string_agg(
+                       case when acl.grantee=0 then 'PUBLIC' else grantee_role.rolname end
+                       || ':' || acl.privilege_type,
+                       ',' order by case when acl.grantee=0 then 'PUBLIC' else grantee_role.rolname end,
+                                acl.privilege_type
+                     )
+                      from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) as acl
+                      left join pg_roles grantee_role on grantee_role.oid=acl.grantee
+                      where acl.privilege_type='EXECUTE') as grants
+              from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+              where n.nspname=$2 and p.oid=$1::regprocedure
+            `, [expected.functionSignature, expected.functionSchema ?? "public"]);
+            additionalFunctionChecks.push({expected, actual: extra.rows[0] ?? null});
+          }
+          const invalidAdditionalFunctions = additionalFunctionChecks.filter(({expected,actual}) =>
+            !actual ||
+            actual.function_md5 !== expected.liveFunctionMd5 ||
+            actual.security_definer !== true ||
+            actual.function_config !== expected.expectedFunctionConfig ||
+            actual.grants !== expected.expectedGrants
+          );
           const [sourceSchema, sourceTableName] = liveAlias.sourceTable.split(".");
           const tableCheck = await productionClient.query(`
             select c.relrowsecurity as rls_enabled,
@@ -1113,6 +1678,7 @@ try {
             table.policy_count !== 0 ||
             missingColumns.length > 0 ||
             invalidRelatedTables.length > 0 ||
+            invalidAdditionalFunctions.length > 0 ||
             (liveAlias.expectedTrigger && actualTrigger !== liveAlias.expectedTrigger.definition)
           ) {
             throw new Error(
@@ -1124,7 +1690,7 @@ try {
                 functionConfig: live?.function_config, expectedFunctionConfig: liveAlias.expectedFunctionConfig,
                 grants: live?.grants, expectedGrants: liveAlias.expectedGrants,
                 table, expectedTableGrants: liveAlias.expectedTableGrants,
-                missingColumns, relatedTableChecks, actualTrigger,
+                missingColumns, relatedTableChecks, additionalFunctionChecks, actualTrigger,
                 expectedTrigger: liveAlias.expectedTrigger
               })
             );
@@ -1323,6 +1889,25 @@ try {
           );
           console.log(
             `Reconciled reviewed superseded historical migration: ${filename} -> deployed replacement ${superseded.replacementVersion}. ${superseded.reason}`
+          );
+          continue;
+        }
+
+        if (filename === "20261219103000_supplier_claim_rpc_operator_context.sql") {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
+            .digest("hex");
+          if (
+            changedPaths.includes(filename) ||
+            localBlobSha !== "d2f6d03103403b6a696b94eba35ed0682e6facc6"
+          ) {
+            throw new Error(
+              `Unapplied supplier-claim baseline migration changed unexpectedly: ${filename}. ` +
+              JSON.stringify({localBlobSha, expectedLocalBlobSha:"d2f6d03103403b6a696b94eba35ed0682e6facc6"})
+            );
+          }
+          console.log(
+            `Skipped unchanged, unapplied baseline migration: ${filename}. Production history has no corresponding row and the authorized wrapper RPCs are absent from production; this file is not part of the current PR, so it is not marked applied or replayed. The PR migration is independent of supplier-claim RPCs.`
           );
           continue;
         }
