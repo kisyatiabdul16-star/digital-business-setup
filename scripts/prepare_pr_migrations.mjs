@@ -1936,7 +1936,7 @@ try {
 
         if (filename === "20261219160000_scope_whatsapp_staff_reads_to_assigned_locations.sql") {
           const localBlobSha = createHash("sha1")
-            .update(`blob ${Buffer.byteLength(sql)}\\0${sql}`)
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
             .digest("hex");
           if (
             changedPaths.includes(filename) ||
