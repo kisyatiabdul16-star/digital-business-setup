@@ -199,7 +199,7 @@ BEGIN
   v_result := public.whatsapp_create_purchase_order_by_name(
     v_shop,v_manager,'CI Manager Supplier','CI Mutation Product',2,50,'TZS',NULL
   );
-  IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
+  IF v_result->>'order_reference' IS NULL OR v_result->>'status' <> 'draft' THEN
     RAISE EXCEPTION 'Manager purchase-order creation did not succeed: %',v_result;
   END IF;
 
