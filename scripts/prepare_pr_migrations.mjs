@@ -290,6 +290,53 @@ const reviewedHistoricalAliases = new Map([
 // function is present in the schema snapshot. Reconcile only against pinned live
 // function identity, SECURITY DEFINER settings, ACL, and private source-table controls.
 const reviewedLiveFunctionAliases = new Map([
+  ["20261215182429_fix_stock_transfer_request_operator_role_scope.sql", {
+    localGitBlobSha: "7c38c7ab417273b6842209e4f95da97971558ad9",
+    functionSignature: "public.whatsapp_create_stock_transfer(uuid,text,text,text,bigint,text,uuid,text)",
+    liveFunctionMd5: "b1c8e722598f0d441fd479dd7fcec3a6",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    sourceTable: "private.whatsapp_stock_transfers",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+    expectedColumns: ["id:uuid", "shop_id:uuid", "transfer_reference:text", "request_id:uuid",
+      "product_id:uuid", "product_name_snapshot:text", "source_location_id:uuid",
+      "destination_location_id:uuid", "quantity:bigint", "status:text",
+      "requested_by_sender_hash:text", "note:text"],
+    relatedTables: [
+      {
+        schema: "private",
+        name: "whatsapp_stock_transfer_events",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+        expectedColumns: ["id:uuid", "shop_id:uuid", "transfer_id:uuid", "event_type:text",
+          "actor_sender_hash:text", "actor_role:text", "note:text", "created_at:timestamp with time zone"]
+      },
+      {
+        schema: "private",
+        name: "whatsapp_merchant_operators",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+        expectedColumns: ["id:uuid", "shop_id:uuid", "user_id:uuid", "sender_hash:text",
+          "operator_role:text", "status:text", "linked_at:timestamp with time zone",
+          "revoked_at:timestamp with time zone", "display_name:text"]
+      },
+      {
+        schema: "private",
+        name: "inventory_locations",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+        expectedColumns: ["id:uuid", "shop_id:uuid", "name:text", "location_type:text",
+          "fulfillment_enabled:boolean", "priority:integer", "is_active:boolean",
+          "created_at:timestamp with time zone", "updated_at:timestamp with time zone"]
+      },
+      {
+        schema: "private",
+        name: "inventory_balances",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+        expectedColumns: ["id:uuid", "shop_id:uuid", "location_id:uuid", "product_id:uuid",
+          "on_hand:bigint", "reserved:bigint", "blocked:bigint", "available:bigint",
+          "updated_at:timestamp with time zone"]
+      }
+    ],
+    reason: "Production has a same-version migration-history row but the checked-in historical file is not the deployed SQL, so it must not be replayed. The exact local Git blob and live create-transfer function checksum are pinned. The current live function is SECURITY DEFINER with an empty search_path and postgres/service_role EXECUTE; it adds advisory-lock idempotency, exact payload matching, ambiguity checks, and row locks beyond the older local body. The transfer, event, operator, location, and balance tables were independently verified with RLS enabled, no client policies/grants, and required columns. Represent the current hardened deployed function in the isolated CI clone without replaying the weaker historical body."
+  }],
   ["20261214260000_whatsapp_staff_inventory_location_scope.sql", {
     localGitBlobSha: "827c2b324314123217d486ec712efcc2c9a2014f",
     functionSignature: "public.whatsapp_inventory_products(text)",
