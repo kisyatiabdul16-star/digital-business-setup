@@ -231,8 +231,8 @@ BEGIN
   ));
 
   SELECT min(p.currency),count(DISTINCT p.currency),
-         coalesce(bool_or(p.position_status <> 'valued'
-           OR p.valuation_status NOT IN ('confirmed','valued')),false),
+         coalesce(bool_or(coalesce(p.position_status,'') <> 'valued'
+           OR coalesce(p.valuation_status,'') NOT IN ('confirmed','valued')),false),
          coalesce(sum(p.good_units_remaining),0)::bigint
   INTO v_currency,v_currency_count,v_has_unvalued,v_covered
   FROM private.inventory_cost_source_layer_positions p
@@ -833,6 +833,7 @@ DECLARE
   v_user_id uuid;
   v_role text;
   v_order_id uuid;
+  v_locked_order_id uuid;
   v_result jsonb;
 BEGIN
   IF p_sender_hash IS NULL OR p_sender_hash !~ '^[0-9a-f]{64}$'
@@ -880,11 +881,11 @@ BEGIN
     RETURN jsonb_build_object('success',false,'reason','confirmation_expired');
   END IF;
 
-  IF NOT EXISTS (
-    SELECT 1 FROM public.orders o
-    WHERE o.id=v_order_id AND o.shop_id=v_session.shop_id AND o.status='confirmed'
-    FOR UPDATE
-  ) THEN
+  SELECT o.id INTO v_locked_order_id
+  FROM public.orders o
+  WHERE o.id=v_order_id AND o.shop_id=v_session.shop_id AND o.status='confirmed'
+  FOR UPDATE;
+  IF NOT FOUND THEN
     UPDATE private.whatsapp_command_sessions SET status='failed' WHERE id=v_session.id;
     RETURN jsonb_build_object('success',false,'reason','order_changed');
   END IF;
