@@ -26,6 +26,12 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261214051455_whatsapp_branch_procurement_workflow_core.sql", {
+    productionVersion: "20261214051455",
+    localGitBlobSha: "0f9b928ffcde6660e2e955599e1e600eb4a0b117",
+    productionSqlMd5: "69a96986ad81930c01d229d8c91515c4",
+    reason: "The exact local Git blob and deployed same-version SQL checksum are pinned. The production schema snapshot was independently checked: all four private branch-procurement/location-access tables exist with RLS enabled; request, item, event, and operator-location uniqueness/lookup indexes are present; and the audit-event UPDATE/DELETE guard trigger is installed with an empty search_path. The historical five-argument RPC overloads remain SECURITY DEFINER with an empty search_path and EXECUTE restricted to postgres only. Production also has the hardened six-argument create/item overloads with request-ID idempotency, advisory transaction locks, source_request_id persistence, SECURITY DEFINER, empty search_path, and EXECUTE limited to postgres/service_role. The submit and location-access RPCs retain owner/manager or assigned-staff checks, and client roles have no direct table access. Represent this already-deployed historical foundation without replay so older function bodies/grants cannot overwrite the hardened production overloads."
+  }],
   ["20261214051000_whatsapp_manager_notification_summary.sql", {
     productionVersion: "20261214042731",
     localGitBlobSha: "7a960e03b523fe1840abf455f0f1f0cb0193f9bc",
