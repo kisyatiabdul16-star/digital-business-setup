@@ -265,16 +265,16 @@ BEGIN
     EXIT WHEN v_remaining <= 0;
     v_take := least(v_remaining,v_position.good_units_remaining);
     IF v_take = v_position.good_units_remaining THEN
-      v_cost := v_position.good_cost_remaining;
+      v_cost := coalesce(v_position.good_cost_remaining,0);
     ELSE
-      v_cost := round(v_position.good_cost_remaining * v_take::numeric /
+      v_cost := round(coalesce(v_position.good_cost_remaining,0) * v_take::numeric /
                       v_position.good_units_remaining,6);
     END IF;
     v_expected_cost := v_expected_cost + v_cost;
     v_remaining := v_remaining - v_take;
   END LOOP;
 
-  IF v_remaining <> 0 OR v_expected_cost <= 0 THEN
+  IF v_remaining <> 0 OR v_expected_cost IS NULL OR v_expected_cost <= 0 THEN
     RAISE EXCEPTION 'FIFO writeoff cost must be fully valued and positive';
   END IF;
 
@@ -344,7 +344,7 @@ DECLARE
   v_message text;
 BEGIN
   IF p_shop_id IS NULL OR p_order_id IS NULL OR p_request_id IS NULL
-     OR p_actor_role NOT IN ('owner','manager') THEN
+     OR p_actor_role IS NULL OR p_actor_role NOT IN ('owner','manager') THEN
     RAISE EXCEPTION 'Invalid fulfillment exception actor or request';
   END IF;
 
@@ -363,6 +363,7 @@ BEGIN
          SELECT 1
          FROM public.whatsapp_manager_context(p_actor_sender_hash) c
          WHERE c.shop_id = p_shop_id AND c.operator_role = 'manager'
+           AND c.user_id IS NOT DISTINCT FROM p_actor_user_id
        ) THEN
       RAISE EXCEPTION 'Active owner or manager required' USING errcode='42501';
     END IF;
@@ -480,7 +481,7 @@ BEGIN
 
       v_expected_cost := private.assert_inventory_writeoff_cost_coverage(
         p_shop_id,v_reservation.location_id,v_reservation.product_id,
-        v_reservation.variant_id,v_take,v_order.currency
+        v_reservation.variant_id,v_take,v_shop.currency
       );
 
       IF v_reservation.variant_id IS NULL THEN
@@ -564,7 +565,7 @@ BEGIN
 
     IF v_valued_qty <> v_expected_quantities[v_i]
        OR v_cost_currency_count <> 1
-       OR v_cost_currency IS DISTINCT FROM v_order.currency
+       OR v_cost_currency IS DISTINCT FROM v_shop.currency
        OR round(v_actual_cost,6) <> round(v_expected_costs[v_i],6)
        OR v_actual_cost <= 0 THEN
       RAISE EXCEPTION 'FIFO writeoff valuation was incomplete or did not match the expected cost';
@@ -576,7 +577,7 @@ BEGIN
     WHERE j.shop_id = p_shop_id AND j.source_type = 'inventory_writeoff'
       AND j.source_id = v_movement_ids[v_i];
     IF NOT FOUND OR v_journal_status <> 'posted'
-       OR v_journal_currency IS DISTINCT FROM v_order.currency THEN
+       OR v_journal_currency IS DISTINCT FROM v_shop.currency THEN
       RAISE EXCEPTION 'Balanced posted inventory writeoff journal was not created';
     END IF;
 
@@ -599,7 +600,7 @@ BEGIN
     'order_id',p_order_id,'order_reference',v_order_reference,
     'quantity_damaged',v_total_damaged,'quantity_lost',v_total_lost,
     'quantity_written_off',v_total_exception,'writeoff_cost',round(v_total_cost,6),
-    'currency',v_order.currency,'movement_ids',to_jsonb(v_movement_ids),
+    'currency',v_shop.currency,'movement_ids',to_jsonb(v_movement_ids),
     'journal_entry_ids',to_jsonb(v_journal_ids)
   );
 END;
