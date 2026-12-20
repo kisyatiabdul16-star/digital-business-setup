@@ -467,6 +467,15 @@ const reviewedLiveFunctionAliases = new Map([
 // Historical index-only migration absent from retained history but fully present in the
 // production schema snapshot. Reconcile only when every exact index definition matches.
 const reviewedLiveIndexAliases = new Map([
+  ["20261214270000_finance_tax_assessment_fk_indexes.sql", {
+    localGitBlobSha: "aeeb1c0223d311f8d498f8dbd2c229ee35000deb",
+    indexes: [
+      { name: "finance_tax_assessments_created_by_idx", definition: "CREATE INDEX finance_tax_assessments_created_by_idx ON private.finance_tax_assessments USING btree (created_by)" },
+      { name: "finance_tax_assessments_journal_entry_idx", definition: "CREATE INDEX finance_tax_assessments_journal_entry_idx ON private.finance_tax_assessments USING btree (journal_entry_id)" },
+      { name: "finance_tax_assessments_tax_profile_idx", definition: "CREATE INDEX finance_tax_assessments_tax_profile_idx ON private.finance_tax_assessments USING btree (tax_profile_id)" }
+    ],
+    reason: "Production has no retained migration-history row for this historical index-only migration. The exact local Git blob is pinned and all three deployed index definitions were independently verified in pg_indexes against their exact target table and columns. The schema-only production snapshot already contains these indexes, so the historical migration is represented without replay."
+  }],
   ["20261214162000_whatsapp_fk_performance_indexes.sql", {
     localGitBlobSha: "1f6d1b0a1c376b16f303509161f0f4e20d7e8b61",
     indexes: [
