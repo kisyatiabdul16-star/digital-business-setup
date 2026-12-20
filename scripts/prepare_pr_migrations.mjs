@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261216054500_whatsapp_variant_catalog_sync.sql", {
+    productionVersion: "20261216053337",
+    productionName: "whatsapp_variant_catalog_sync",
+    localGitBlobSha: "a75857a321b6d8cbb076ede5b15e5f4f15b48c24",
+    productionSqlMd5: "87422b3de07f7a776334d0c9a4d8b224",
+    reason: "The exact local Git blob is pinned to the deployed same-name production-history row at version 20261216053337, and the exact recorded SQL checksum is pinned. The production schema snapshot contains the RLS-enabled private variant catalog mapping table with restricted postgres/service_role access, the SECURITY DEFINER catalog snapshot RPC with empty search_path and postgres-only EXECUTE, and the deployed variant-change trigger. The current deployed function definitions and ACLs are preserved from the production schema snapshot rather than replaying this historical variant. This reconciles the history timestamp/format variant without reapplying or widening production permissions."
+  }],
   ["20261216053000_order_item_variant_snapshots.sql", {
     productionVersion: "20261216052711",
     productionName: "order_item_variant_snapshots",
