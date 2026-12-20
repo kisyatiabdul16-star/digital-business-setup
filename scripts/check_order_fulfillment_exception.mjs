@@ -5,6 +5,7 @@ const migrationPath = "supabase/migrations/20261220180000_atomic_damaged_lost_fu
 const migration = fs.readFileSync(migrationPath, "utf8");
 const webhook = fs.readFileSync("supabase/functions/whatsapp-webhook/index.ts", "utf8");
 const integration = fs.readFileSync("scripts/test_order_fulfillment_exception.sql", "utf8");
+const concurrency = fs.readFileSync("scripts/test_order_fulfillment_exception_concurrency.mjs", "utf8");
 const orders = fs.readFileSync("orders.html", "utf8");
 
 const requiredMigrationPatterns = [
@@ -63,5 +64,9 @@ assert.match(orders, /seller_prepare_order_fulfillment_exception/, "seller UI mu
 assert.match(orders, /seller_confirm_order_fulfillment_exception/, "seller UI must confirm exception writeoff");
 assert.match(orders, /data-damaged/, "seller UI must collect damaged quantities");
 assert.match(orders, /data-lost/, "seller UI must collect lost quantities");
+
+assert.match(concurrency, /Promise\.all/, "concurrent confirmations must be exercised");
+assert.match(concurrency, /exactly one concurrent exception may succeed/, "concurrency test must assert single-writer behavior");
+assert.match(concurrency, /inventory_writeoff/, "concurrency test must verify journal creation");
 
 console.log("Order fulfillment exception static security checks passed.");
