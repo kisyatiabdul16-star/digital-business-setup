@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261214111853_index_platform_admin_created_by.sql", {
+    productionVersion: "20261214111853",
+    productionName: "index_platform_admin_created_by",
+    localGitBlobSha: "e590a10bc0c373a137b9233f3d1a4c58dae241c1",
+    productionSqlMd5: "f874a3c93f8a025c12778f4c23cb920d",
+    reason: "The exact local Git blob and deployed migration-history SQL checksum are pinned. The production schema independently contains platform_admins_created_by_idx on private.platform_admins(created_by), matching this migration's intended index. The schema-only snapshot already includes the deployed index, so the historical SQL is represented without replay."
+  }],
   ["20261214100000_whatsapp_supplier_claims_returns.sql", {
     productionVersion: "20261214045103",
     productionName: "whatsapp_supplier_claims_returns",
