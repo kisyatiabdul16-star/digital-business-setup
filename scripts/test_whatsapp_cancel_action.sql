@@ -50,6 +50,7 @@ $fixture$;
 
 GRANT USAGE ON SCHEMA public, private TO service_role;
 GRANT EXECUTE ON FUNCTION public.whatsapp_manager_cancel_action(text,text) TO service_role;
+GRANT SELECT ON TABLE private.whatsapp_command_sessions TO service_role;
 SET LOCAL ROLE service_role;
 
 DO $assertions$
