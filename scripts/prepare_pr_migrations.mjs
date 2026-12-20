@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261216131500_whatsapp_variant_lifecycle_management.sql", {
+    productionVersion: "20261216055101",
+    productionName: "whatsapp_variant_lifecycle_management",
+    localGitBlobSha: "27d916249fd3707fd25e0261fec2e18e21c7f3a1",
+    productionSqlMd5: "fd948b58154822344a13f7e275eb2649",
+    reason: "The exact local Git blob is pinned to the deployed same-name production-history row at version 20261216055101, and the exact recorded SQL checksum is pinned. The deployed SQL implements the same owner/manager-only save and activation operations and owner/manager/staff read operation for product variants, with SECURITY DEFINER and empty search_path; all three RPCs revoke PUBLIC/anon/authenticated and grant service_role only. Production schema snapshot preserves the current deployed definitions and restricted ACLs. The local copy is a formatting-only history variant; represent the deployed row without replay."
+  }],
   ["20261218131248_remove_payment_dependencies_from_order_analytics_and_cogs.sql", {
     productionVersion: "20261218131248",
     productionName: "remove_payment_dependencies_from_order_analytics_and_cogs",
