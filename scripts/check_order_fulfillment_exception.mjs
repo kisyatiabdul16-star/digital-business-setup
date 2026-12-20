@@ -9,7 +9,6 @@ const concurrency = fs.readFileSync("scripts/test_order_fulfillment_exception_co
 const orders = fs.readFileSync("orders.html", "utf8");
 
 const requiredMigrationPatterns = [
-  [/WHERE NOT \\(e\\.event_type = 'cost_writeoff' AND e\\.source_table IN \\('inventory_movements','whatsapp_supplier_claim_returns'\\)\\)/, "base FIFO valuation must exclude only writeoffs subtracted by the positions view"],
   [/CREATE OR REPLACE FUNCTION private\.assert_inventory_writeoff_cost_coverage/, "FIFO cost coverage preflight is required"],
   [/CREATE OR REPLACE FUNCTION private\.apply_order_fulfillment_exception/, "atomic exception core is required"],
   [/event_type,\s*quantity_dispatched,quantity_damaged,quantity_lost/, "exception event must retain damaged/lost quantities"],
@@ -28,6 +27,8 @@ const requiredMigrationPatterns = [
 for (const [pattern, message] of requiredMigrationPatterns) {
   assert.match(migration, pattern, message);
 }
+
+assert.ok(migration.includes("WHERE NOT (e.event_type = 'cost_writeoff' AND e.source_table IN ('inventory_movements','whatsapp_supplier_claim_returns'))"), "base FIFO valuation must exclude only writeoffs subtracted by the positions view");
 
 const requiredWebhookPatterns = [
   [/TATIZO\s+ODA/, "WhatsApp damaged/lost command is missing"],
