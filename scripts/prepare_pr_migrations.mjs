@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261214123558_fix_finance_journal_balance_trigger_record_fields.sql", {
+    productionVersion: "20261214123558",
+    productionName: "fix_finance_journal_balance_trigger_record_fields",
+    localGitBlobSha: "397f4683386d8bf68f297f23419079c1cbb12a6d",
+    productionSqlMd5: "719c3993223e10532cc56a36b0e5d8cc",
+    reason: "The exact local Git blob and deployed migration-history SQL checksum are pinned. The live finance_assert_journal_balanced trigger function was independently verified as SECURITY INVOKER with an empty search_path and EXECUTE retained only for postgres. Both deferred balance constraint triggers remain installed on journal entries and lines, and production additionally has a hardened journal-line scope guard and immutable-line trigger. The schema-only snapshot is represented without replay so this historical formatting variant cannot replace later production hardening."
+  }],
   ["20261214123421_khan_finance_foundation_and_journal_controls.sql", {
     productionVersion: "20261214123421",
     productionName: "khan_finance_foundation_and_journal_controls",
