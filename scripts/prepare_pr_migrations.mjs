@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261215184036_whatsapp_multi_location_inventory_commands.sql", {
+    productionVersion: "20261215184036",
+    productionName: "whatsapp_multi_location_inventory_commands",
+    localGitBlobSha: "57602333f91c4d888dab3216c732fd3e846a5998",
+    productionSqlMd5: "6eed6272d8faea6a5ed8e7fb4ab954b8",
+    reason: "The exact local Git blob and deployed same-version production-history SQL checksum are pinned. The checked-in body predates the live inventory request idempotency ledger and payload-bound replay checks; production's current private stock-update function uses an advisory transaction lock, shop/sender/payload matching, and a dedicated idempotency record before returning duplicate success. The five current public/private stock command RPCs were independently verified as SECURITY DEFINER with empty search_path and postgres/service_role EXECUTE. Replaying this older body would remove the deployed idempotency protection; represent the exact history row without replay and preserve the hardened live inventory commands."
+  }],
   ["20261215182459_fix_stock_transfer_greatest_expression.sql", {
     productionVersion: "20261215182459",
     productionName: "fix_stock_transfer_greatest_expression",
