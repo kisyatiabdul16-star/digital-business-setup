@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261215184138_guard_null_action_in_multi_location_stock.sql", {
+    productionVersion: "20261215184138",
+    productionName: "guard_null_action_in_multi_location_stock",
+    localGitBlobSha: "28fd7d52d359bfa05bff2a1719d46cc6ad7eace4",
+    productionSqlMd5: "49a28ab9ad5c5c4221d3ef7ab1b10488",
+    reason: "The exact local Git blob is pinned to the same-version production history row, and the exact deployed SQL checksum is pinned. The deployed migration contains the same explicit NULL action guard and stock-update logic; its local copy differs only in formatting. The current private stock-update function is independently verified as SECURITY DEFINER with an empty search_path and postgres/service_role-only EXECUTE, and later migrations have hardened its idempotency behavior. Represent the exact historical row without replay."
+  }],
   ["20261215184036_whatsapp_multi_location_inventory_commands.sql", {
     productionVersion: "20261215184036",
     productionName: "whatsapp_multi_location_inventory_commands",
