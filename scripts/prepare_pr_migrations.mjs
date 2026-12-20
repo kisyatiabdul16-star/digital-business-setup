@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261218154000_restrict_partial_dispatch_to_good_units.sql", {
+    productionVersion: "20261218135752",
+    productionName: "restrict_partial_dispatch_to_good_units",
+    localGitBlobSha: "5c6d7d840e2ef2c02b5f13c4266e74924fb41403",
+    productionSqlMd5: "e68e300020109d2e4a3bcefea9eecb3c",
+    reason: "The exact local Git blob is pinned to the deployed same-name good-unit-only dispatch migration at production version 20261218135752, and the exact deployed SQL checksum is pinned. The live seller dispatch RPC retains the good-units-only rejection, is SECURITY DEFINER with an empty search_path, and grants EXECUTE only to authenticated/service_role (plus postgres owner). The historical file is a timestamp/format variant; represent the deployed row without replay."
+  }],
   ["20261218153000_add_whatsapp_partial_order_dispatch.sql", {
     productionVersion: "20261218135520",
     productionName: "add_whatsapp_partial_order_dispatch",
