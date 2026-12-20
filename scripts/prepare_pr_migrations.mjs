@@ -255,6 +255,47 @@ const reviewedHistoricalAliases = new Map([
 // function is present in the schema snapshot. Reconcile only against pinned live
 // function identity, SECURITY DEFINER settings, ACL, and private source-table controls.
 const reviewedLiveFunctionAliases = new Map([
+  ["20261214190000_order_inventory_reserve_across_locations.sql", {
+    localGitBlobSha: "3de0f445cbd8dd5e41b6d2514981064538de7010",
+    functionSchema: "private",
+    functionSignature: "private.reserve_inventory_for_order_item()",
+    liveFunctionMd5: "3d5bf886dabc2f09fec97ab531c2c713",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE",
+    sourceTable: "private.inventory_product_settings",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+    expectedColumns: ["shop_id:uuid", "product_id:uuid", "tracking_enabled:boolean"],
+    relatedTables: [
+      {
+        schema: "private",
+        name: "inventory_balances",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+        expectedColumns: ["id:uuid", "shop_id:uuid", "location_id:uuid", "product_id:uuid",
+          "on_hand:bigint", "reserved:bigint", "available:bigint", "updated_at:timestamp with time zone"]
+      },
+      {
+        schema: "private",
+        name: "inventory_locations",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+        expectedColumns: ["id:uuid", "shop_id:uuid", "priority:integer", "is_active:boolean",
+          "created_at:timestamp with time zone"]
+      },
+      {
+        schema: "private",
+        name: "inventory_movements",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+        expectedColumns: ["shop_id:uuid", "location_id:uuid", "product_id:uuid",
+          "movement_type:text", "quantity:bigint", "delta_reserved:bigint",
+          "reference_type:text", "reference_id:uuid", "request_id:uuid", "note:text"]
+      }
+    ],
+    expectedTrigger: {
+      table: "public.order_items",
+      name: "order_items_reserve_tracked_inventory",
+      definition: "CREATE TRIGGER order_items_reserve_tracked_inventory AFTER INSERT ON public.order_items FOR EACH ROW EXECUTE FUNCTION private.reserve_inventory_for_order_item()"
+    },
+    reason: "Production has no retained migration-history row for this historical reservation trigger, but the exact local function is deployed. Its live definition hash, SECURITY DEFINER setting, empty search_path, postgres-only EXECUTE grant, AFTER INSERT order-item trigger, and private inventory settings/balance/location/movement tables are independently pinned. All private inventory tables have RLS enabled, no client policies or client/service-role grants, and the required reservation fields. Represent the deployed reservation allocator in the isolated CI clone without replaying historical SQL."
+  }],
   ["20261214180000_order_inventory_finalize_by_reservation_ledger.sql", {
     localGitBlobSha: "929cf50dad2083f19e60e707818c70d302b4829a",
     functionSchema: "private",
