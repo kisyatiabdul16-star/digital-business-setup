@@ -144,7 +144,7 @@ BEGIN
   END IF;
 
   v_result := public.whatsapp_complete_operator_invite(repeat('8',64),repeat('9',64));
-  IF v_result->>'linked' <> 'false' OR v_result->>'reason' <> 'wrong_sender' THEN
+  IF v_result->>'linked' IS DISTINCT FROM 'false' OR v_result->>'reason' IS DISTINCT FROM 'wrong_sender' THEN
     RAISE EXCEPTION 'Invitation accepted from a sender other than the invited number: %',v_result;
   END IF;
 
@@ -152,7 +152,7 @@ BEGIN
   SET expires_at=now()-interval '1 minute'
   WHERE shop_id=v_shop AND code_hash=repeat('8',64);
   v_result := public.whatsapp_complete_operator_invite(repeat('8',64),repeat('7',64));
-  IF v_result->>'linked' <> 'false' OR v_result->>'reason' <> 'expired_or_used' THEN
+  IF v_result->>'linked' <> 'false' OR v_result->>'reason' IS DISTINCT FROM 'expired_or_used' THEN
     RAISE EXCEPTION 'Expired operator invitation was accepted: %',v_result;
   END IF;
 
@@ -174,7 +174,7 @@ BEGIN
     RAISE EXCEPTION 'Owner could not create the replay test invite: %',v_result;
   END IF;
   v_result := public.whatsapp_complete_operator_invite(repeat('5',64),repeat('6',64));
-  IF v_result->>'linked' <> 'true' THEN
+  IF v_result->>'linked' IS DISTINCT FROM 'true' THEN
     RAISE EXCEPTION 'Valid operator invitation did not link: %',v_result;
   END IF;
   v_result := public.whatsapp_complete_operator_invite(repeat('5',64),repeat('6',64));
@@ -199,7 +199,7 @@ BEGIN
   v_result := public.whatsapp_create_purchase_order_by_name(
     v_shop,v_manager,'CI Manager Supplier','CI Mutation Product',2,50,'TZS',NULL
   );
-  IF v_result->>'order_reference' IS NULL OR v_result->>'status' <> 'draft' THEN
+  IF v_result->>'order_reference' IS NULL OR v_result->>'status' IS DISTINCT FROM 'draft' THEN
     RAISE EXCEPTION 'Manager purchase-order creation did not succeed: %',v_result;
   END IF;
 
