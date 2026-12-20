@@ -116,6 +116,13 @@ const reviewedHistoricalAliases = new Map([
     localGitBlobSha: "f7eb0417944cb90cc5ffe0680203358e3e2cd29c",
     productionSqlMd5: "76f81898ec82bace597c603cfc75c3ce",
     reason: "The exact local Git blob and deployed same-version SQL checksum are pinned. Production history records the original queue function; the immediately following 20261213185203 migration is byte-for-byte represented by its local SQL checksum and applies the GREATEST correction. The live function was independently verified as SECURITY DEFINER with an empty search_path; a later deployed migration (20261218131020) revoked EXECUTE from PUBLIC, anon, authenticated, and service_role. Represent this historical predecessor without replay."
+  }],
+  ["20261213223000_whatsapp_supplier_purchase_orders.sql", {
+    productionVersion: "20261213191129",
+    productionName: "whatsapp_supplier_purchase_order_foundation",
+    localGitBlobSha: "1bc0580db5ddd0dc11d743f91f2e059bca345ff5",
+    productionSqlMd5: "6ff06dfbf7cd6762547b1199239be34c",
+    reason: "The exact local Git blob and deployed historical SQL checksum are pinned to production version 20261213191129, whose recorded name is whatsapp_supplier_purchase_order_foundation. The production schema snapshot contains the supplier, purchase-order, and purchase-order-item tables (subsequently extended), and all three live RPCs. Their current definitions are SECURITY DEFINER with an empty search_path and EXECUTE restricted to postgres/service_role. Mark this already-deployed foundation as represented without replay."
   }]
 ]);
 
@@ -141,7 +148,11 @@ const productionClient = new Client({
   connectionString: process.env.SUPABASE_DB_URL
 });
 await client.connect();
-if (mode === "prepare" && process.env.SUPABASE_DB_URL) await productionClient.connect();
+let productionConnected = false;
+if (mode === "prepare" && process.env.SUPABASE_DB_URL) {
+  await productionClient.connect();
+  productionConnected = true;
+}
 
 try {
   const migrationFiles = (await readdir(migrationDir))
@@ -375,7 +386,7 @@ try {
 
         const approved = reviewedHistoricalAliases.get(filename);
         const remote = approved
-          ? rows.find((row) => row.version === approved.productionVersion && row.name === name)
+          ? rows.find((row) => row.version === approved.productionVersion && row.name === (approved.productionName ?? name))
           : null;
         const localBlobSha = createHash("sha1")
           .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
@@ -460,5 +471,5 @@ try {
   }
 } finally {
   await client.end();
-  if (process.env.SUPABASE_DB_URL) await productionClient.end();
+  if (productionConnected) await productionClient.end();
 }
