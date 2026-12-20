@@ -31,6 +31,13 @@ const reviewedHistoricalAliases = new Map([
     productionName: "variant_aware_procurement_receiving",
     localGitBlobSha: "a1c700f5503c1716f99a0cf6fae000fd0eb5da45",
     productionSqlMd5: "0f62b17bc52350542643097534181aa7",
+    reason: "The exact local Git blob is pinned to the deployed same-name production-history row at version 20261216055510, and the exact recorded SQL checksum is pinned. Production schema contains variant_id and variant_name_snapshot on purchase-order items and variant_id on receipts; both procurement tables and variant balances have RLS enabled. The two deployed variant procurement RPCs were independently verified as SECURITY DEFINER with empty search_path and postgres/service_role-only EXECUTE. Current production definitions, constraints, and ACLs remain in the schema snapshot; this historical version is represented without replay."
+  }],
+  ["20261216140000_variant_aware_procurement_receiving.sql", {
+    productionVersion: "20261216055510",
+    productionName: "variant_aware_procurement_receiving",
+    localGitBlobSha: "a1c700f5503c1716f99a0cf6fae000fd0eb5da45",
+    productionSqlMd5: "0f62b17bc52350542643097534181aa7",
     reason: "The exact local Git blob is pinned to the deployed same-name production-history row at version 20261216055510, and the exact recorded SQL checksum is pinned. The production schema snapshot includes the variant-aware purchase-order item and receipt fields, variant inventory balances, and inspected-receipt ledger. Later deployed variant purchase-order snapshot and multi-line procurement migrations extend this foundation; representing the verified historical row without replay preserves the current schema and RPC definitions."
   }],
   ["20261216130000_variant_aware_stock_transfers.sql", {
