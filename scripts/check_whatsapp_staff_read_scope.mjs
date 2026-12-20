@@ -27,7 +27,7 @@ for (const [name, source] of functions) {
 
 assert.match(orders, /m\.reference_type = 'order'/, "Order list must use order-linked inventory activity");
 assert.match(orders, /m\.reference_id = o\.id/, "Order list must match the exact order id");
-assert.match(orders, /m\.location_id = a\.location_id/, "Order list must match the assigned location");
+assert.match(orders, /a\.location_id = m\.location_id/, "Order list must match the assigned location");
 assert.ok(
   orders.includes("WHEN v_role IN ('owner','manager') THEN o.total_amount") &&
   orders.includes("ELSE NULL") &&
