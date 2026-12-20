@@ -242,6 +242,7 @@ DECLARE
   v_remaining_cost numeric(24,6);
   v_count bigint;
   v_rejected boolean;
+  v_error text;
   v_before_count bigint;
   v_fail_product uuid;
   v_fail_order uuid;
@@ -490,16 +491,20 @@ BEGIN
   PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_a,v_product,NULL,1,50,'TZS');
   PERFORM pg_temp.seed_reservation(v_shop,v_order,v_item,v_loc_a,v_product,NULL,2);
   v_request := gen_random_uuid();
-  v_rejected:=false;
+  v_rejected:=false; v_error:=NULL;
   BEGIN
     PERFORM private.apply_order_fulfillment_exception(
       v_shop,v_order,v_request,
       jsonb_build_array(jsonb_build_object('order_item_id',v_item,'quantity_damaged',2,'quantity_lost',0)),
       'insufficient cost',v_user,NULL,'owner'
     );
-  EXCEPTION WHEN OTHERS THEN v_rejected:=true;
+  EXCEPTION WHEN OTHERS THEN
+    v_rejected:=true;
+    GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
   END;
-  IF NOT v_rejected THEN RAISE EXCEPTION 'Insufficient FIFO coverage was accepted'; END IF;
+  IF NOT v_rejected OR v_error NOT LIKE '%FIFO cost coverage%' THEN
+    RAISE EXCEPTION 'Insufficient FIFO coverage did not fail at cost preflight: %',v_error;
+  END IF;
   SELECT on_hand,reserved INTO v_balance
   FROM private.inventory_balances WHERE shop_id=v_shop AND location_id=v_loc_a AND product_id=v_product;
   IF v_balance.on_hand<>2 OR v_balance.reserved<>2
@@ -516,16 +521,20 @@ BEGIN
   PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_a,v_product,NULL,1,60,'USD');
   PERFORM pg_temp.seed_reservation(v_shop,v_order,v_item,v_loc_a,v_product,NULL,2);
   v_request := gen_random_uuid();
-  v_rejected:=false;
+  v_rejected:=false; v_error:=NULL;
   BEGIN
     PERFORM private.apply_order_fulfillment_exception(
       v_shop,v_order,v_request,
       jsonb_build_array(jsonb_build_object('order_item_id',v_item,'quantity_damaged',0,'quantity_lost',2)),
       'mixed currency',v_user,NULL,'owner'
     );
-  EXCEPTION WHEN OTHERS THEN v_rejected:=true;
+  EXCEPTION WHEN OTHERS THEN
+    v_rejected:=true;
+    GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
   END;
-  IF NOT v_rejected THEN RAISE EXCEPTION 'Mixed-currency FIFO writeoff was accepted'; END IF;
+  IF NOT v_rejected OR v_error NOT LIKE '%FIFO cost coverage%' THEN
+    RAISE EXCEPTION 'Mixed-currency FIFO did not fail at cost preflight: %',v_error;
+  END IF;
   SELECT on_hand,reserved INTO v_balance
   FROM private.inventory_balances WHERE shop_id=v_shop AND location_id=v_loc_a AND product_id=v_product;
   IF v_balance.on_hand<>2 OR v_balance.reserved<>2
@@ -540,16 +549,20 @@ BEGIN
   PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_a,v_product,NULL,1,0,'TZS');
   PERFORM pg_temp.seed_reservation(v_shop,v_order,v_item,v_loc_a,v_product,NULL,1);
   v_request := gen_random_uuid();
-  v_rejected:=false;
+  v_rejected:=false; v_error:=NULL;
   BEGIN
     PERFORM private.apply_order_fulfillment_exception(
       v_shop,v_order,v_request,
       jsonb_build_array(jsonb_build_object('order_item_id',v_item,'quantity_damaged',0,'quantity_lost',1)),
       'zero cost',v_user,NULL,'owner'
     );
-  EXCEPTION WHEN OTHERS THEN v_rejected:=true;
+  EXCEPTION WHEN OTHERS THEN
+    v_rejected:=true;
+    GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
   END;
-  IF NOT v_rejected THEN RAISE EXCEPTION 'Zero-cost layer bypassed balanced writeoff journal requirement'; END IF;
+  IF NOT v_rejected OR v_error NOT LIKE '%fully valued and positive%' THEN
+    RAISE EXCEPTION 'Zero-cost layer did not fail positive valuation preflight: %',v_error;
+  END IF;
 
   -- Force a journal insert failure; the entire exception must roll back.
   v_fail_product := pg_temp.seed_product(v_shop,'CI Journal Rollback');
@@ -563,18 +576,22 @@ BEGIN
     BEFORE INSERT ON private.finance_journal_entries
     FOR EACH ROW EXECUTE FUNCTION private.ci_test_fail_writeoff_journal()';
 
-  v_rejected:=false;
+  v_rejected:=false; v_error:=NULL;
   BEGIN
     PERFORM private.apply_order_fulfillment_exception(
       v_shop,v_fail_order,v_fail_request,
       jsonb_build_array(jsonb_build_object('order_item_id',v_fail_item,'quantity_damaged',0,'quantity_lost',1)),
       'journal failure rollback',v_user,NULL,'owner'
     );
-  EXCEPTION WHEN OTHERS THEN v_rejected:=true;
+  EXCEPTION WHEN OTHERS THEN
+    v_rejected:=true;
+    GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
   END;
   EXECUTE 'DROP TRIGGER ci_fail_inventory_writeoff_journal ON private.finance_journal_entries';
   DROP FUNCTION private.ci_test_fail_writeoff_journal();
-  IF NOT v_rejected THEN RAISE EXCEPTION 'Forced journal failure did not abort exception'; END IF;
+  IF NOT v_rejected OR v_error NOT LIKE '%CI forced inventory writeoff journal failure%' THEN
+    RAISE EXCEPTION 'Forced journal insert failure did not abort exception: %',v_error;
+  END IF;
   SELECT on_hand,reserved INTO v_balance
   FROM private.inventory_balances
   WHERE shop_id=v_shop AND location_id=v_loc_a AND product_id=v_fail_product;
