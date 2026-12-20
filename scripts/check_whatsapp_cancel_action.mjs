@@ -17,4 +17,11 @@ assert.match(migration, /o\.status = 'active'/);
 assert.match(migration, /sh\.status = 'active'/);
 assert.match(migration, /REVOKE ALL ON FUNCTION public\.whatsapp_manager_cancel_action\(text,text\)/);
 assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.whatsapp_manager_cancel_action\(text,text\)\s+TO service_role, postgres/);
+
+assert.match(migration, /o\\.shop_id = s\\.shop_id/, "Operator must belong to the same shop as the pending session.");
+assert.match(migration, /sh\\.id = o\\.shop_id/, "Operator must resolve to the same shop.");
+assert.match(migration, /RETURN FOUND;/, "Return true only when this exact pending session was cancelled.");
+assert.match(migration, /FROM PUBLIC, anon, authenticated/);
+assert.doesNotMatch(migration, /whatsapp_manager_(?:confirm|execute|apply)_/, "Cancellation must not execute the underlying business action.");
+assert.equal((migration.match(/UPDATE private\\.whatsapp_command_sessions/gi) || []).length, 1, "Only the matching command session may be updated.");
 console.log("WhatsApp cancel action requires the same sender's active operator and an unexpired pending session.");
