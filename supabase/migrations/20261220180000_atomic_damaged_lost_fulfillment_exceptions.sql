@@ -1,6 +1,12 @@
 -- Atomic damaged/lost order-fulfillment exceptions.
 -- This migration is additive. It does not deploy to production by itself.
 
+-- Deferred journal-balance constraint triggers can run after the SECURITY DEFINER
+-- seller RPC has returned to the authenticated caller. Keep this trigger's private
+-- ledger reads inside its owning role; its existing empty search_path prevents
+-- object-shadowing attacks, and the function performs validation only.
+ALTER FUNCTION private.finance_assert_journal_balanced() SECURITY DEFINER;
+
 -- A cost_writeoff event is already subtracted from remaining positions below.
 -- Do not also fold it into the layer's base manual valuation.
 CREATE OR REPLACE VIEW private.inventory_cost_source_layer_valuation AS
