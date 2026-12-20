@@ -45,6 +45,8 @@ BEGIN
      operator_role, code_hash, expires_at, display_name)
   VALUES
     (v_shop, v_user, repeat('a',64), repeat('7',64), 'staff', repeat('8',64),
+     now()+interval '1 day', 'CI Wrong Sender Invite'),
+    (v_shop, v_user, repeat('a',64), repeat('1',64), 'staff', repeat('9',64),
      now()-interval '1 minute', 'CI Stale Invite');
 
   INSERT INTO public.products (id, shop_id, name, price, is_available)
@@ -176,7 +178,7 @@ BEGIN
     RAISE EXCEPTION 'Invitation accepted from a sender other than the invited number: %',v_result;
   END IF;
 
-  v_result := public.whatsapp_complete_operator_invite(repeat('8',64),repeat('7',64));
+  v_result := public.whatsapp_complete_operator_invite(repeat('9',64),repeat('1',64));
   IF v_result->>'linked' <> 'false' OR v_result->>'reason' IS DISTINCT FROM 'expired_or_used' THEN
     RAISE EXCEPTION 'Expired operator invitation was accepted: %',v_result;
   END IF;
