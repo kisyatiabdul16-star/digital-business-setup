@@ -1934,6 +1934,26 @@ try {
           continue;
         }
 
+        if (filename === "20261219160000_scope_whatsapp_staff_reads_to_assigned_locations.sql") {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\\0${sql}`)
+            .digest("hex");
+          if (
+            changedPaths.includes(filename) ||
+            localBlobSha !== "3277cb34ecf4216a661fade4973a850f5ba3503c"
+          ) {
+            throw new Error(
+              `Merged but not yet deployed baseline migration changed unexpectedly: ${filename}. ` +
+              JSON.stringify({localBlobSha, expectedLocalBlobSha:"3277cb34ecf4216a661fade4973a850f5ba3503c"})
+            );
+          }
+          pending.add(filename);
+          console.log(
+            `Keeping merged baseline migration pending for isolated CI application: ${filename}. It is absent from production migration history and must be applied before this PR migration in the local schema clone only.`
+          );
+          continue;
+        }
+
         const approved = reviewedHistoricalAliases.get(filename);
         let remote = approved
           ? rows.find((row) => row.version === approved.productionVersion && row.name === (approved.productionName ?? name))
