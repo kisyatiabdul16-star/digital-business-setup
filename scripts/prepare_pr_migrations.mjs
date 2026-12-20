@@ -149,6 +149,44 @@ const reviewedHistoricalAliases = new Map([
 // Reconcile it only when the exact local blob, exact replacement migration SQL, and
 // the live function definition/security posture all match independently pinned values.
 const reviewedSupersededHistoricalAliases = new Map([
+  ["20261214045000_whatsapp_notification_send_fencing.sql", {
+    localGitBlobSha: "d227f5dd0324a44061ac95a6533f0a810d8e3b46",
+    replacementVersion: "20261214041607",
+    replacementName: "whatsapp_notification_send_fencing",
+    replacementSqlMd5: "98b75d3a4c900af9feb82a24986138fd",
+    functionSignature: "public.whatsapp_mark_customer_notification_send_started(uuid,uuid)",
+    liveFunctionMd5: "b68eed47bfc181b1ede077baa0fea584",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE",
+    additionalFunctionChecks: [
+      {
+        functionSignature: "public.whatsapp_mark_customer_notification_send_started(uuid,uuid,text)",
+        liveFunctionMd5: "bd4457693b205691da6c18e52131fa1b",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
+      },
+      {
+        functionSignature: "public.whatsapp_claim_customer_notification_events(integer)",
+        liveFunctionMd5: "216ce5e4800d5f7327eb0c55c31a5a74",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
+      },
+      {
+        functionSignature: "public.whatsapp_finish_customer_notification_event(uuid,uuid,text,text)",
+        liveFunctionMd5: "0179ceaa9610168f75781bf410853504",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
+      }
+    ],
+    supportingHistory: [
+      { version: "20261214041336", name: "whatsapp_notification_delivery_engine", sqlMd5: "9936289a782ba79d6a9c1e46c0aa36f8" },
+      { version: "20261214041351", name: "whatsapp_notification_claim_event_payload", sqlMd5: "06d7381c4f140a3755c8657757dc7e5a" }
+    ],
+    requiredColumns: [
+      { schema: "private", table: "whatsapp_customer_notification_outbox", column: "send_started_at", type: "timestamp with time zone", nullable: "YES" }
+    ],
+    reason: "This historical migration's two-argument send-start RPC and its claim/finish definitions are superseded by the deployed send-fencing migration and later hardened overload. The exact local blob, deployed replacement checksum, supporting migration history, both send-start overloads, claim/finish function hashes, SECURITY DEFINER settings, empty search_path, and exact EXECUTE grants are pinned. The old migration is represented without replay so its older claim/finish definitions cannot replace the deployed fencing safeguards."
+  }],
   ["20261214044000_whatsapp_notification_claim_event_payload.sql", {
     localGitBlobSha: "7586c166b9a962a7ec863b91e218e2a79715190f",
     replacementVersion: "20261214041351",
