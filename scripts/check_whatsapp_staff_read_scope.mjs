@@ -46,7 +46,7 @@ assert.equal((summary.match(/m\.reference_type = 'order'/g) ?? []).length, 3, "E
 assert.equal((summary.match(/m\.reference_id = o\.id/g) ?? []).length, 3, "Every order summary counter must match the exact order id.");
 
 for (const fn of ["whatsapp_manager_orders", "whatsapp_manager_products", "whatsapp_manager_summary"]) {
-  assert.ok(migration.includes(\`REVOKE ALL ON FUNCTION public.\${fn}(text) FROM PUBLIC, anon, authenticated\`), fn + " must revoke client/public execution");
-  assert.ok(migration.includes(\`GRANT EXECUTE ON FUNCTION public.\${fn}(text) TO service_role\`), fn + " must grant only the webhook service role");
+  assert.ok(migration.includes("REVOKE ALL ON FUNCTION public." + fn + "(text) FROM PUBLIC, anon, authenticated"), fn + " must revoke client/public execution");
+  assert.ok(migration.includes("GRANT EXECUTE ON FUNCTION public." + fn + "(text) TO service_role"), fn + " must grant only the webhook service role");
 }
 console.log("WhatsApp staff read-scope structural checks passed: identity, shop, active branch, order linkage, product balances, hidden totals, SECURITY DEFINER/search_path, and RPC ACLs.");
