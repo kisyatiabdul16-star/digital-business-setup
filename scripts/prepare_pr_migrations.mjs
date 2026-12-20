@@ -123,6 +123,13 @@ const reviewedHistoricalAliases = new Map([
     localGitBlobSha: "1bc0580db5ddd0dc11d743f91f2e059bca345ff5",
     productionSqlMd5: "6ff06dfbf7cd6762547b1199239be34c",
     reason: "The exact local Git blob and deployed historical SQL checksum are pinned to production version 20261213191129, whose recorded name is whatsapp_supplier_purchase_order_foundation. The production schema snapshot contains the supplier, purchase-order, and purchase-order-item tables (subsequently extended), and all three live RPCs. Their current definitions are SECURITY DEFINER with an empty search_path and EXECUTE restricted to postgres/service_role. Mark this already-deployed foundation as represented without replay."
+  }],
+  ["20261213224000_whatsapp_purchase_order_commands.sql", {
+    productionVersion: "20261213191147",
+    productionName: "whatsapp_purchase_order_name_commands",
+    localGitBlobSha: "6e5a44902857479557db54e1127227895d2cc4b3",
+    productionSqlMd5: "ab5bae0d0123794b7997c276d9c18647",
+    reason: "The exact local Git blob and deployed historical SQL checksum are pinned to production version 20261213191147, whose recorded name is whatsapp_purchase_order_name_commands. Both RPCs exist in the production schema as SECURITY DEFINER functions with an empty search_path and EXECUTE restricted to postgres/service_role. The live snapshot RPC has since been extended with locations, approval metadata, variants, and total costs; replaying this older snapshot definition would downgrade the deployed read model. Represent the already-deployed historical migration without replay."
   }]
 ]);
 
