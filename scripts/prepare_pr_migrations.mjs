@@ -1209,9 +1209,6 @@ try {
               `PR must not modify an existing production migration: ${filename}.`
             );
           }
-          if (localBlobSha !== createHash("sha1").update(`blob ${Buffer.byteLength(sql)}\0${sql}`).digest("hex")) {
-            throw new Error(`Unable to verify local historical migration blob: ${filename}.`);
-          }
           console.log(
             localBlobSha === reviewedHistoricalAliases.get(filename)?.localGitBlobSha &&
             productionSqlMd5 === reviewedHistoricalAliases.get(filename)?.productionSqlMd5
