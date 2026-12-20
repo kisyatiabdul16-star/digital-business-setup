@@ -216,6 +216,21 @@ const reviewedLiveFunctionAliases = new Map([
 // Reconcile it only when the exact local blob, exact replacement migration SQL, and
 // the live function definition/security posture all match independently pinned values.
 const reviewedSupersededHistoricalAliases = new Map([
+  ["20261214090000_whatsapp_supplier_performance_snapshot.sql", {
+    localGitBlobSha: "e2fc3a8187dfef33f1b65ee29157ecb05bdce743",
+    replacementVersion: "20261214044126",
+    replacementName: "whatsapp_supplier_performance_snapshot",
+    replacementSqlMd5: "9907c410c80596cc0fca8ad6c73717e2",
+    functionSignature: "public.whatsapp_supplier_performance_snapshot(uuid)",
+    liveFunctionMd5: "aaa0f8d7c73f36b13a953fce5834ac5a",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    requiredColumns: [
+      { schema: "private", table: "whatsapp_purchase_orders", column: "expected_delivery_date", type: "date", nullable: "YES" },
+      { schema: "private", table: "whatsapp_purchase_receipts", column: "quantity_damaged", type: "bigint", nullable: "NO" }
+    ],
+    reason: "The exact local Git blob and deployed replacement migration checksum are pinned to production version 20261214044126. The local historical function predates promised-delivery and inspected-damage metrics; the deployed replacement adds expected delivery dates, damaged/inspected receipt totals, on-time and overdue measures, and a more complete supplier performance read model. The live function definition is independently pinned, SECURITY DEFINER with an empty search_path, and EXECUTE is restricted to postgres/service_role. Required delivery-date and damaged-quantity columns are verified on production. Represent the older migration without replay so it cannot downgrade the deployed supplier-performance snapshot."
+  }],
   ["20261214045000_whatsapp_notification_send_fencing.sql", {
     localGitBlobSha: "d227f5dd0324a44061ac95a6533f0a810d8e3b46",
     replacementVersion: "20261214041607",
