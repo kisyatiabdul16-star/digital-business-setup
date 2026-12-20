@@ -175,6 +175,7 @@ jobs:
         shell: bash
         env:
           PGCONNECT_TIMEOUT: "20"
+          PGOPTIONS: "-c default_transaction_read_only=on"
         run: |
           set -euo pipefail
           echo "Checking read-only production PostgreSQL connection (host=$PGHOST port=$PGPORT database=$PGDATABASE user=$PGUSER)"
