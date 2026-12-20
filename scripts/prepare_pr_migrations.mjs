@@ -297,6 +297,26 @@ const reviewedLiveFunctionAliases = new Map([
   }]
 ]);
 
+// Historical index-only migration absent from retained history but fully present in the
+// production schema snapshot. Reconcile only when every exact index definition matches.
+const reviewedLiveIndexAliases = new Map([
+  ["20261214162000_whatsapp_fk_performance_indexes.sql", {
+    localGitBlobSha: "1f6d1b0a1c376b16f303509161f0f4e20d7e8b61",
+    indexes: [
+      { name: "whatsapp_checkout_flow_sessions_shop_fk_idx", definition: "CREATE INDEX whatsapp_checkout_flow_sessions_shop_fk_idx ON private.whatsapp_checkout_flow_sessions USING btree (shop_id)" },
+      { name: "whatsapp_customer_notification_outbox_order_fk_idx", definition: "CREATE INDEX whatsapp_customer_notification_outbox_order_fk_idx ON private.whatsapp_customer_notification_outbox USING btree (order_id)" },
+      { name: "whatsapp_customer_notification_outbox_shop_fk_idx", definition: "CREATE INDEX whatsapp_customer_notification_outbox_shop_fk_idx ON private.whatsapp_customer_notification_outbox USING btree (shop_id)" },
+      { name: "whatsapp_loyalty_ledger_order_fk_idx", definition: "CREATE INDEX whatsapp_loyalty_ledger_order_fk_idx ON private.whatsapp_loyalty_ledger USING btree (order_id)" },
+      { name: "whatsapp_purchase_order_items_product_fk_idx", definition: "CREATE INDEX whatsapp_purchase_order_items_product_fk_idx ON private.whatsapp_purchase_order_items USING btree (product_id)" },
+      { name: "whatsapp_purchase_orders_destination_location_fk_idx", definition: "CREATE INDEX whatsapp_purchase_orders_destination_location_fk_idx ON private.whatsapp_purchase_orders USING btree (shop_id, destination_location_id)" },
+      { name: "whatsapp_purchase_orders_shop_supplier_fk_idx", definition: "CREATE INDEX whatsapp_purchase_orders_shop_supplier_fk_idx ON private.whatsapp_purchase_orders USING btree (shop_id, supplier_id)" },
+      { name: "whatsapp_purchase_receipts_location_fk_idx", definition: "CREATE INDEX whatsapp_purchase_receipts_location_fk_idx ON private.whatsapp_purchase_receipts USING btree (location_id)" },
+      { name: "whatsapp_purchase_receipts_purchase_order_item_fk_idx", definition: "CREATE INDEX whatsapp_purchase_receipts_purchase_order_item_fk_idx ON private.whatsapp_purchase_receipts USING btree (purchase_order_item_id)" }
+    ],
+    reason: "The exact local Git blob is pinned and all nine production index definitions were independently verified by read-only pg_indexes inspection. The schema-only production snapshot already contains each index with its exact target table and columns, so the historical index-only SQL is represented without replay."
+  }]
+]);
+
 // A historical function-only migration was superseded by a later deployed migration.
 // Reconcile it only when the exact local blob, exact replacement migration SQL, and
 // the live function definition/security posture all match independently pinned values.
@@ -873,6 +893,43 @@ try {
             [version, name, [sql]]
           );
           console.log("Reconciled reviewed supplier-finance historical migration using pinned live function hashes, SECURITY DEFINER/search_path/EXECUTE checks, and private-table RLS/grants. The deployed schema snapshot is retained; historical SQL is not replayed.");
+          continue;
+        }
+        const liveIndexAlias = reviewedLiveIndexAliases.get(filename);
+        if (liveIndexAlias) {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\\0${sql}`)
+            .digest("hex");
+          const indexChecks = [];
+          for (const expected of liveIndexAlias.indexes) {
+            const result = await productionClient.query(
+              "select indexdef from pg_indexes where schemaname = 'private' and indexname = $1",
+              [expected.name]
+            );
+            indexChecks.push({ expected, actual: result.rows[0]?.indexdef ?? null });
+          }
+          const invalidIndexes = indexChecks.filter(({expected,actual}) =>
+            !actual || normalizeSql(actual) !== normalizeSql(expected.definition)
+          );
+          if (localBlobSha !== liveIndexAlias.localGitBlobSha || invalidIndexes.length > 0) {
+            throw new Error(
+              `Live-index historical migration ${filename} failed its pinned local/schema checks. ` +
+              JSON.stringify({
+                localBlobSha,
+                expectedLocalBlobSha: liveIndexAlias.localGitBlobSha,
+                invalidIndexes
+              })
+            );
+          }
+          await client.query(
+            `insert into supabase_migrations.schema_migrations (version, name, statements)
+             values ($1, $2, $3)
+             on conflict (version) do nothing`,
+            [version, name, [sql]]
+          );
+          console.log(
+            `Reconciled reviewed live-index historical migration: ${filename}. ${liveIndexAlias.reason}`
+          );
           continue;
         }
         const liveAlias = reviewedLiveFunctionAliases.get(filename);
