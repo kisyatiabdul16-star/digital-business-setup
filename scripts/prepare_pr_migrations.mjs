@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261214123421_khan_finance_foundation_and_journal_controls.sql", {
+    productionVersion: "20261214123421",
+    productionName: "khan_finance_foundation_and_journal_controls",
+    localGitBlobSha: "92591cfc19c0c0da2afe2a701105af2fc834a65d",
+    productionSqlMd5: "260461f39212e9e04b7bceff29f830a9",
+    reason: "The exact local Git blob and deployed migration-history SQL checksum are pinned. The production schema-only snapshot independently contains all ten finance foundation tables with RLS enabled and no client policies or anon/authenticated grants. The journal balance and immutable-line triggers are present with empty search_path settings; production has an additional hardened journal-line scope guard, and refund-request privileges are more restrictive than the historical grant. The deployed schema snapshot is represented without replay so this historical foundation cannot overwrite later hardening."
+  }],
   ["20261214111853_index_platform_admin_created_by.sql", {
     productionVersion: "20261214111853",
     productionName: "index_platform_admin_created_by",
