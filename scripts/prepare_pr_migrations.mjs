@@ -179,7 +179,7 @@ const reviewedSupersededHistoricalAliases = new Map([
       { schema: "private", table: "whatsapp_customer_notification_outbox", column: "send_started_at", type: "timestamp with time zone", nullable: "YES" },
       { schema: "private", table: "whatsapp_customer_notification_outbox", column: "event_type", type: "text", nullable: "NO" },
       { schema: "private", table: "whatsapp_customer_notification_outbox", column: "old_status", type: "text", nullable: "YES" },
-      { schema: "private", table: "whatsapp_customer_notification_outbox", column: "new_status", type: "text", nullable: "YES" }
+      { schema: "private", table: "whatsapp_customer_notification_outbox", column: "new_status", type: "text", nullable: "NO" }
     ],
     expectedAttemptConstraint: "CHECK (((attempt_count >= 0) AND (attempt_count <= 10)))",
     expectedDispatchIndex: "CREATE INDEX whatsapp_customer_notification_outbox_dispatch_idx ON private.whatsapp_customer_notification_outbox USING btree (next_attempt_at, created_at) WHERE (delivery_policy_state = ANY (ARRAY['awaiting_meta_template_or_service_window'::text, 'ready_for_policy_check'::text]))",
