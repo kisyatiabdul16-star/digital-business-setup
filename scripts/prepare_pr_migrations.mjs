@@ -1329,7 +1329,17 @@ try {
             productionSqlMd5 !== approved.productionSqlMd5
           ) {
             throw new Error(
-              `Local migration ${filename} does not exactly match production history for version ${version}; refusing to mark it applied.`
+              `Local migration ${filename} does not exactly match production history for version ${version}; refusing to mark it applied. ${JSON.stringify({
+                approvedFound: Boolean(approved),
+                expectedVersion: approved?.productionVersion ?? null,
+                actualVersion: version,
+                expectedName: approved?.productionName ?? null,
+                actualName: existing.name,
+                expectedBlobSha: approved?.localGitBlobSha ?? null,
+                actualBlobSha: localBlobSha,
+                expectedProductionSqlMd5: approved?.productionSqlMd5 ?? null,
+                actualProductionSqlMd5: productionSqlMd5
+              })}`
             );
           }
           console.log(
