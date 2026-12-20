@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261214210000_include_completed_unpaid_in_exception_queue.sql", {
+    productionVersion: "20261214063528",
+    productionName: "include_completed_unpaid_in_exception_queue",
+    localGitBlobSha: "5e41b08ce1f76d409640763d8f0b1c3fb2aaf834",
+    productionSqlMd5: "ac5931761c37689984649c50138fd680",
+    reason: "The exact local Git blob is pinned to the deployed production-history row at version 20261214063528 under the same migration name, and the exact recorded SQL checksum is pinned. The live whatsapp_order_exception_queue(uuid) function was independently verified as SECURITY DEFINER with an empty search_path and EXECUTE restricted to postgres/service_role. The schema-only production snapshot already contains the deployed exception-queue implementation and its current ACLs, so this historical migration is represented by the verified production history row without replaying it."
+  }],
   ["20261214200000_whatsapp_cod_cash_collection_and_completion_guard.sql", {
     productionVersion: "20261214063229",
     productionName: "whatsapp_cod_cash_collection_and_completion_guard",
