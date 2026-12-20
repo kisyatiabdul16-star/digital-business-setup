@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261218143000_add_partial_order_fulfillment_dispatch_ledger.sql", {
+    productionVersion: "20261218133655",
+    productionName: "add_partial_order_fulfillment_dispatch_ledger_v2",
+    localGitBlobSha: "d7b40624e90ba42133c73c02e1feb75cd4aa248d",
+    productionSqlMd5: "de7f0d61a01fc7beb4ceed09670d0574",
+    reason: "This earlier partial-dispatch ledger migration is superseded by the deployed v2 migration at production version 20261218133655. The exact local Git blob and exact deployed replacement SQL checksum are pinned. The v2 production SQL preserves the same append-only order_fulfillment_item_events ledger and seller_record_order_fulfillment_dispatch RPC foundation. Production independently confirms the live RPC remains SECURITY DEFINER with empty search_path and authenticated/service_role EXECUTE, while the ledger table has RLS enabled and no client-role grants; later migrations further hardened the live implementation and must remain authoritative. Represent the superseded historical file without replay."
+  }],
   ["20261218140418_order_fulfillment_exception_reconciliation_audit.sql", {
     productionVersion: "20261218140418",
     productionName: "order_fulfillment_exception_reconciliation_audit",
