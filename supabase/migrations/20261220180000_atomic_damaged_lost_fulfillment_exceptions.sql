@@ -1099,6 +1099,8 @@ WITH event_totals AS (
     coalesce(sum(e.quantity_dispatched) FILTER(WHERE e.event_type='dispatch'),0)::bigint dispatched_qty,
     coalesce(sum(e.quantity_damaged),0)::bigint damaged_qty,
     coalesce(sum(e.quantity_lost),0)::bigint lost_qty,
+    coalesce(sum(e.quantity_damaged) FILTER(WHERE e.event_type='delivery_exception'),0)::bigint exception_damaged_qty,
+    coalesce(sum(e.quantity_lost) FILTER(WHERE e.event_type='delivery_exception'),0)::bigint exception_lost_qty,
     coalesce(sum(e.quantity_damaged) FILTER(WHERE e.event_type='dispatch'),0)::bigint legacy_dispatch_damaged_qty,
     coalesce(sum(e.quantity_lost) FILTER(WHERE e.event_type='dispatch'),0)::bigint legacy_dispatch_lost_qty
   FROM private.order_fulfillment_item_events e
@@ -1162,12 +1164,12 @@ SELECT o.shop_id,o.id order_id,o.order_reference,o.status order_status,
     WHEN coalesce(e.dispatched_qty,0)>oi.quantity THEN 'dispatch_over_ordered'
     WHEN coalesce(e.damaged_qty,0)+coalesce(e.lost_qty,0)>coalesce(e.dispatched_qty,0)+coalesce(m.exception_writeoff_qty,0) THEN 'exception_over_dispatch'
     WHEN coalesce(m.sale_commit_qty,0)<>greatest(0,coalesce(e.dispatched_qty,0)-coalesce(e.legacy_dispatch_damaged_qty,0)-coalesce(e.legacy_dispatch_lost_qty,0)) THEN 'sale_commit_mismatch'
-    WHEN coalesce(m.exception_writeoff_qty,0)<>coalesce(e.damaged_qty,0)+coalesce(e.lost_qty,0) THEN 'exception_writeoff_mismatch'
+    WHEN coalesce(m.exception_writeoff_qty,0)<>coalesce(e.exception_damaged_qty,0)+coalesce(e.exception_lost_qty,0) THEN 'exception_writeoff_mismatch'
     WHEN coalesce(m.current_reserved_ledger_qty,0)<0 THEN 'negative_reservation_ledger'
     WHEN o.status='completed' AND coalesce(m.current_reserved_ledger_qty,0)<>0 THEN 'completed_with_reserved_balance'
     WHEN coalesce(c.cogs_allocated_qty,0) NOT IN (0,coalesce(m.sale_commit_qty,0)) THEN 'cogs_allocation_mismatch'
     WHEN coalesce(ec.valued_qty,0)<>coalesce(m.exception_writeoff_qty,0) THEN 'exception_valuation_mismatch'
-    WHEN coalesce(e.damaged_qty,0)+coalesce(e.lost_qty,0)>0
+    WHEN coalesce(e.exception_damaged_qty,0)+coalesce(e.exception_lost_qty,0)>0
       AND (coalesce(ej.journal_count,0)<>coalesce(m.exception_movement_count,0)
         OR coalesce(ej.journal_debit,0)<>coalesce(ec.writeoff_cost,0)
         OR coalesce(ej.journal_credit,0)<>coalesce(ec.writeoff_cost,0)) THEN 'exception_journal_mismatch'
