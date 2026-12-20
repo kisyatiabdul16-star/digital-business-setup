@@ -620,7 +620,7 @@ BEGIN
   END LOOP;
 
   -- The cost-writeoff journal trigger is deferred; force it now so its output can be verified.
-  SET CONSTRAINTS inventory_cost_events_post_adjustment_writeoff_journal IMMEDIATE;
+  SET CONSTRAINTS private.inventory_cost_events_post_adjustment_writeoff_journal IMMEDIATE;
 
   FOR v_i IN 1..coalesce(array_length(v_movement_ids,1),0) LOOP
     SELECT coalesce(sum(e.quantity_affected),0)::bigint,
