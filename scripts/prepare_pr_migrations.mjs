@@ -823,9 +823,20 @@ try {
         }
 
         const approved = reviewedHistoricalAliases.get(filename);
-        const remote = approved
+        let remote = approved
           ? rows.find((row) => row.version === approved.productionVersion && row.name === (approved.productionName ?? name))
           : null;
+        // The local schema-only clone is a test fixture, not the authority for
+        // whether a historical migration exists in production. If its history
+        // dump omitted a row, confirm the exact pinned row on the read-only
+        // production connection before deciding that the alias is unrepresented.
+        if (!remote && approved) {
+          const productionHistory = await productionClient.query(
+            "select version, name, statements from supabase_migrations.schema_migrations where version = $1 and name = $2",
+            [approved.productionVersion, approved.productionName ?? name]
+          );
+          remote = productionHistory.rows[0] ?? null;
+        }
         const localBlobSha = createHash("sha1")
           .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
           .digest("hex");
