@@ -28,6 +28,8 @@ BEGIN
   INSERT INTO public.products(id,shop_id,name,price,is_available)
   VALUES(gen_random_uuid(),p_shop_id,p_name,100,true)
   RETURNING id INTO v_id;
+  INSERT INTO private.inventory_product_settings(shop_id,product_id,tracking_enabled)
+  VALUES(p_shop_id,v_id,true);
   RETURN v_id;
 END;
 $function$;
