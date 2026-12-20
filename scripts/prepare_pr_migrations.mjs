@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261218131248_remove_payment_dependencies_from_order_analytics_and_cogs.sql", {
+    productionVersion: "20261218131248",
+    productionName: "remove_payment_dependencies_from_order_analytics_and_cogs",
+    localGitBlobSha: "76fbef0e3f56d51421d170a4752aff21bb3e106f",
+    productionSqlMd5: "32a5bb2acab58267694583736adb39d3",
+    reason: "The exact local Git blob and exact deployed same-version production-history SQL checksum are pinned. This is a historical function-definition migration, so the production schema snapshot is authoritative and the local historical body is not replayed. All nine functions defined by the local migration were independently confirmed present in production as SECURITY DEFINER with empty search_path. Their live EXECUTE ACLs are restricted to postgres/service_role for public RPCs and postgres only for private trigger functions; no PUBLIC, anon, or authenticated execution was found. Represent this verified historical version without replaying it."
+  }],
   ["20261218131020_remove_customer_sale_payment_workflows.sql", {
     productionVersion: "20261218131020",
     productionName: "remove_customer_sale_payment_workflows",
