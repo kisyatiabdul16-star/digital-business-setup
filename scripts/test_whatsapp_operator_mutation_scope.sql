@@ -62,6 +62,9 @@ $fixture$;
 GRANT USAGE ON SCHEMA public, private TO service_role;
 GRANT EXECUTE ON FUNCTION private.whatsapp_inventory_update_stock_at_location(text,text,text,text,bigint,uuid,text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.whatsapp_create_branch_purchase_request(uuid,text,text,text,text,uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.whatsapp_create_stock_transfer(uuid,text,text,text,bigint,text,uuid,text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.whatsapp_dispatch_stock_transfer(uuid,text,text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.whatsapp_receive_stock_transfer(uuid,text,text,uuid,bigint,bigint,bigint,text) TO service_role;
 REVOKE ALL ON FUNCTION public.whatsapp_create_supplier(uuid,text,text,text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.whatsapp_create_supplier(uuid,text,text,text) TO service_role;
 REVOKE ALL ON FUNCTION public.whatsapp_create_purchase_order(uuid,uuid,uuid,bigint,numeric,text,uuid) FROM PUBLIC, anon, authenticated;
@@ -104,6 +107,8 @@ DECLARE
   v_message text;
   v_rejected boolean;
   v_other_shop uuid := gen_random_uuid();
+  v_transfer_ref text;
+  v_receipt_request uuid := gen_random_uuid();
   v_calls text[];
   v_new_signatures text[] := ARRAY[
     'public.whatsapp_create_supplier_authorized(uuid,text,text,text,text)',
@@ -281,6 +286,79 @@ BEGIN
     IF v_message='Staff operator is not assigned to this branch' THEN v_rejected:=true; ELSE RAISE; END IF;
   END;
   IF NOT v_rejected THEN RAISE EXCEPTION 'Branch A staff created a request for Branch B'; END IF;
+
+  -- Transfer create/dispatch is owner/manager-only; receipt is branch-assigned for staff.
+  v_rejected:=false;
+  BEGIN
+    PERFORM public.whatsapp_create_stock_transfer(
+      v_shop,'CI Mutation Branch B','CI Mutation Branch A','CI Mutation Product',1,
+      v_staff_a,gen_random_uuid(),'staff must not create/dispatch transfer'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
+    IF v_message='Active owner or manager required' THEN v_rejected:=true; ELSE RAISE; END IF;
+  END;
+  IF NOT v_rejected THEN RAISE EXCEPTION 'Staff created a stock transfer'; END IF;
+
+  v_result := public.whatsapp_create_stock_transfer(
+    v_shop,'CI Mutation Branch B','CI Mutation Branch A','CI Mutation Product',2,
+    v_manager,gen_random_uuid(),'CI manager transfer'
+  );
+  IF v_result->>'reference' IS NULL OR v_result->>'status' IS DISTINCT FROM 'requested' THEN
+    RAISE EXCEPTION 'Manager could not create stock transfer: %',v_result;
+  END IF;
+  v_transfer_ref := v_result->>'reference';
+
+  v_rejected:=false;
+  BEGIN
+    PERFORM public.whatsapp_dispatch_stock_transfer(v_shop,v_transfer_ref,v_staff_a);
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
+    IF v_message='Active owner or manager required' THEN v_rejected:=true; ELSE RAISE; END IF;
+  END;
+  IF NOT v_rejected THEN RAISE EXCEPTION 'Staff dispatched a stock transfer'; END IF;
+
+  v_result := public.whatsapp_dispatch_stock_transfer(v_shop,v_transfer_ref,v_manager);
+  IF v_result->>'status' IS DISTINCT FROM 'dispatched' THEN
+    RAISE EXCEPTION 'Manager could not dispatch stock transfer: %',v_result;
+  END IF;
+
+  v_rejected:=false;
+  BEGIN
+    PERFORM public.whatsapp_receive_stock_transfer(
+      v_shop,v_transfer_ref,v_staff_b,gen_random_uuid(),1,0,0,'wrong destination branch'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
+    IF v_message='Staff is not assigned to destination branch' THEN v_rejected:=true; ELSE RAISE; END IF;
+  END;
+  IF NOT v_rejected THEN RAISE EXCEPTION 'Branch B staff received stock destined for Branch A'; END IF;
+
+  v_rejected:=false;
+  BEGIN
+    PERFORM public.whatsapp_receive_stock_transfer(
+      v_shop,v_transfer_ref,v_unassigned,gen_random_uuid(),1,0,0,'unassigned receiver'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
+    IF v_message='Staff is not assigned to destination branch' THEN v_rejected:=true; ELSE RAISE; END IF;
+  END;
+  IF NOT v_rejected THEN RAISE EXCEPTION 'Unassigned staff received a stock transfer'; END IF;
+
+  v_result := public.whatsapp_receive_stock_transfer(
+    v_shop,v_transfer_ref,v_staff_a,v_receipt_request,1,0,1,'CI one good, one lost'
+  );
+  IF v_result->>'status' IS DISTINCT FROM 'received'
+     OR v_result->>'good_units_total' IS DISTINCT FROM '1'
+     OR v_result->>'lost_units_total' IS DISTINCT FROM '1' THEN
+    RAISE EXCEPTION 'Assigned destination staff could not record transfer receipt: %',v_result;
+  END IF;
+  v_result := public.whatsapp_receive_stock_transfer(
+    v_shop,v_transfer_ref,v_staff_a,v_receipt_request,1,0,1,'CI one good, one lost'
+  );
+  IF v_result->>'duplicate' IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'Transfer receipt retry was not idempotent: %',v_result;
+  END IF;
 
   -- A manager must pass the final authorization guard on every protected RPC.
   v_calls := ARRAY[
