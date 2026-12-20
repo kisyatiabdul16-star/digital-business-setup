@@ -1,6 +1,16 @@
 -- Atomic damaged/lost fulfillment exception regression tests.
 -- Runs only against the isolated schema-only CI clone; all fixtures roll back.
 BEGIN;
+CREATE FUNCTION pg_temp.fail_ci_writeoff_journal()
+  RETURNS trigger LANGUAGE plpgsql AS $trigger$
+  BEGIN
+    IF NEW.source_type='inventory_writeoff' THEN
+      RAISE EXCEPTION 'CI forced inventory writeoff journal failure';
+    END IF;
+    RETURN NEW;
+  END;
+  $trigger$;
+
 
 GRANT USAGE ON SCHEMA public, private TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.seller_prepare_order_fulfillment_exception(uuid,uuid,jsonb,text,text) TO authenticated;
@@ -495,18 +505,9 @@ BEGIN
   PERFORM pg_temp.seed_reservation(v_shop,v_fail_order,v_fail_item,v_loc_a,v_fail_product,NULL,1);
   v_fail_request := gen_random_uuid();
 
-  CREATE FUNCTION pg_temp.fail_ci_writeoff_journal()
-  RETURNS trigger LANGUAGE plpgsql AS $trigger$
-  BEGIN
-    IF NEW.source_type='inventory_writeoff' THEN
-      RAISE EXCEPTION 'CI forced inventory writeoff journal failure';
-    END IF;
-    RETURN NEW;
-  END;
-  $trigger$;
-  CREATE TRIGGER ci_fail_inventory_writeoff_journal
-  BEFORE INSERT ON private.finance_journal_entries
-  FOR EACH ROW EXECUTE FUNCTION pg_temp.fail_ci_writeoff_journal();
+  EXECUTE 'CREATE TRIGGER ci_fail_inventory_writeoff_journal
+    BEFORE INSERT ON private.finance_journal_entries
+    FOR EACH ROW EXECUTE FUNCTION pg_temp.fail_ci_writeoff_journal()';
 
   v_rejected:=false;
   BEGIN
@@ -517,7 +518,7 @@ BEGIN
     );
   EXCEPTION WHEN OTHERS THEN v_rejected:=true;
   END;
-  DROP TRIGGER ci_fail_inventory_writeoff_journal ON private.finance_journal_entries;
+  EXECUTE 'DROP TRIGGER ci_fail_inventory_writeoff_journal ON private.finance_journal_entries';
   IF NOT v_rejected THEN RAISE EXCEPTION 'Forced journal failure did not abort exception'; END IF;
   SELECT on_hand,reserved INTO v_balance
   FROM private.inventory_balances
