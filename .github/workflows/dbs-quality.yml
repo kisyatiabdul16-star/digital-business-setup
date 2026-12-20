@@ -173,10 +173,19 @@ jobs:
           node -e 'const fs=require("fs"); const u=new URL(process.env.SUPABASE_DB_URL); if (u.hostname.endsWith(".pooler.supabase.com") && decodeURIComponent(u.username)==="postgres") u.username="postgres.mrtfagryspzupulbutra"; const values={PGHOST:u.hostname,PGPORT:u.port||"5432",PGUSER:decodeURIComponent(u.username),PGDATABASE:decodeURIComponent(u.pathname.slice(1)),PGPASSWORD:decodeURIComponent(u.password),PGSSLMODE:"require"}; if (!values.PGHOST || !values.PGUSER || !values.PGDATABASE || !values.PGPASSWORD) throw new Error("Incomplete PostgreSQL connection URI"); console.log("::add-mask::"+values.PGPASSWORD); for (const [k,v] of Object.entries(values)) fs.appendFileSync(process.env.GITHUB_ENV, k+"<<KHAN_ENV_END\n"+v+"\nKHAN_ENV_END\n"); console.log("PostgreSQL host="+values.PGHOST+" port="+values.PGPORT+" user="+values.PGUSER+" database="+values.PGDATABASE);'
       - name: Dump production schema and migration history only
         shell: bash
+        env:
+          PGCONNECT_TIMEOUT: "20"
         run: |
           set -euo pipefail
-          pg_dump -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" --schema=public --schema=private --schema-only --no-owner --no-privileges -f /tmp/khan-production-schema.sql
-          pg_dump -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" --schema=supabase_migrations --data-only --no-owner --no-privileges -f /tmp/khan-migration-history.sql
+          echo "Checking read-only production PostgreSQL connection (host=$PGHOST port=$PGPORT database=$PGDATABASE user=$PGUSER)"
+          psql "host=$PGHOST port=$PGPORT user=$PGUSER dbname=$PGDATABASE sslmode=require connect_timeout=20" -v ON_ERROR_STOP=1 -c "select current_database(), current_user, now();" >/dev/null
+          echo "Dumping public/private schema definitions only"
+          pg_dump -v -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" --schema=public --schema=private --schema-only --no-owner --no-privileges -f /tmp/khan-production-schema.sql
+          echo "Dumping migration history rows only"
+          pg_dump -v -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" --schema=supabase_migrations --data-only --no-owner --no-privileges -f /tmp/khan-migration-history.sql
+          test -s /tmp/khan-production-schema.sql
+          test -s /tmp/khan-migration-history.sql
+          echo "Read-only production schema and migration history dumps completed."
       - name: Restore schema-only baseline locally
         env:
           PGSSLMODE: disable
