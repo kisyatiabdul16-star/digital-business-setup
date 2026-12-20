@@ -660,7 +660,7 @@ BEGIN
     WHERE l.journal_entry_id = v_journal_id;
     IF v_line_count <> 2 OR round(v_debits,6) <> round(v_credits,6)
        OR round(v_debits,6) <> round(v_actual_cost,6) THEN
-      RAISE EXCEPTION 'Inventory writeoff journal lines are missing or unbalanced';
+      RAISE EXCEPTION 'Inventory writeoff journal lines are missing or unbalanced (journal %, lines %, debit %, credit %, valuation cost %, currency %, status %)', v_journal_id, v_line_count, v_debits, v_credits, v_actual_cost, v_journal_currency, v_journal_status;
     END IF;
 
     v_journal_ids := array_append(v_journal_ids,v_journal_id);
