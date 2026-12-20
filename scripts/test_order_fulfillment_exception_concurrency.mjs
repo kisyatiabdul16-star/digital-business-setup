@@ -36,38 +36,38 @@ try {
     [productId, shopId],
   );
   await seed.query(
-    \`INSERT INTO public.orders(id,shop_id,order_reference,customer_name,customer_phone,total_amount,currency,status)
-     VALUES ($1,$2,$3,'CI Concurrency Customer','255700000013',100,'TZS','confirmed')\`,
+    `INSERT INTO public.orders(id,shop_id,order_reference,customer_name,customer_phone,total_amount,currency,status)
+     VALUES ($1,$2,$3,'CI Concurrency Customer','255700000013',100,'TZS','confirmed')`,
     [orderId, shopId, orderReference],
   );
   await seed.query(
-    \`INSERT INTO public.order_items(id,order_id,product_id,variant_id,product_name_snapshot,variant_name_snapshot,
+    `INSERT INTO public.order_items(id,order_id,product_id,variant_id,product_name_snapshot,variant_name_snapshot,
        quantity,unit_price_snapshot,line_total,inventory_tracking_enabled_at_creation)
-     VALUES ($1,$2,$3,NULL,'CI Concurrency Product',NULL,1,100,100,true)\`,
+     VALUES ($1,$2,$3,NULL,'CI Concurrency Product',NULL,1,100,100,true)`,
     [orderItemId, orderId, productId],
   );
 
   const receiveMovementId = randomUUID();
   const layerId = randomUUID();
   await seed.query(
-    \`INSERT INTO private.inventory_movements(
+    `INSERT INTO private.inventory_movements(
        id,shop_id,location_id,product_id,variant_id,movement_type,quantity,
        delta_on_hand,delta_reserved,delta_blocked,reference_type,reference_id,request_id,note
-     ) VALUES ($1,$2,$3,$4,NULL,'receive',1,1,0,0,'ci_concurrency_seed',$5,$6,'CI cost seed')\`,
+     ) VALUES ($1,$2,$3,$4,NULL,'receive',1,1,0,0,'ci_concurrency_seed',$5,$6,'CI cost seed')`,
     [receiveMovementId, shopId, locationId, productId, randomUUID(), randomUUID()],
   );
   await seed.query(
-    \`INSERT INTO private.inventory_cost_source_layers(
+    `INSERT INTO private.inventory_cost_source_layers(
        id,shop_id,source_type,source_movement_id,source_id,location_id,product_id,variant_id,
        currency,quantity_total,quantity_good,quantity_damaged,created_at
-     ) VALUES ($1,$2,'opening_stock',$3,$3,$4,$5,NULL,'TZS',1,1,0,now())\`,
+     ) VALUES ($1,$2,'opening_stock',$3,$3,$4,$5,NULL,'TZS',1,1,0,now())`,
     [layerId, shopId, receiveMovementId, locationId, productId],
   );
   await seed.query(
-    \`INSERT INTO private.inventory_cost_source_valuation_events(
+    `INSERT INTO private.inventory_cost_source_valuation_events(
        shop_id,cost_source_layer_id,event_type,quantity_affected,unit_cost_delta,total_cost_delta,
        currency,source_table,source_id,request_id,note
-     ) VALUES ($1,$2,'initial_valuation',1,100,100,'TZS','ci_concurrency_initial_valuation',$2,$3,'CI valuation')\`,
+     ) VALUES ($1,$2,'initial_valuation',1,100,100,'TZS','ci_concurrency_initial_valuation',$2,$3,'CI valuation')`,
     [shopId, layerId, randomUUID()],
   );
   await seed.query(
@@ -75,11 +75,11 @@ try {
     [shopId, locationId, productId],
   );
   await seed.query(
-    \`INSERT INTO private.inventory_movements(
+    `INSERT INTO private.inventory_movements(
        shop_id,location_id,product_id,variant_id,movement_type,quantity,
        delta_on_hand,delta_reserved,delta_blocked,reference_type,reference_id,
        order_item_id,request_id,note
-     ) VALUES ($1,$2,$3,NULL,'reserve',1,0,1,0,'order',$4,$5,$6,'CI concurrency reservation')\`,
+     ) VALUES ($1,$2,$3,NULL,'reserve',1,0,1,0,'order',$4,$5,$6,'CI concurrency reservation')`,
     [shopId, locationId, productId, orderId, orderItemId, randomUUID()],
   );
   await seed.query("COMMIT");
@@ -145,19 +145,19 @@ try {
   assert.equal(Number(balances.rows[0]?.reserved), 0, "reservation must be released exactly once");
 
   const events = await verify.query(
-    \`SELECT count(*)::int AS n FROM private.order_fulfillment_item_events
-     WHERE shop_id=$1 AND order_id=$2 AND order_item_id=$3 AND event_type='delivery_exception'\`,
+    `SELECT count(*)::int AS n FROM private.order_fulfillment_item_events
+     WHERE shop_id=$1 AND order_id=$2 AND order_item_id=$3 AND event_type='delivery_exception'`,
     [shopId, orderId, orderItemId],
   );
   assert.equal(events.rows[0].n, 1, "only one exception event may be committed");
 
   const movements = await verify.query(
-    \`SELECT movement_type,count(*)::int AS n
+    `SELECT movement_type,count(*)::int AS n
      FROM private.inventory_movements
      WHERE shop_id=$1 AND reference_id=$2 AND order_item_id=$3
        AND ((movement_type='adjustment_out' AND reference_type='order_fulfillment_exception')
          OR (movement_type='release' AND reference_type='order'))
-     GROUP BY movement_type\`,
+     GROUP BY movement_type`,
     [shopId, orderId, orderItemId],
   );
   const movementCounts = Object.fromEntries(movements.rows.map((row) => [row.movement_type, row.n]));
@@ -165,14 +165,14 @@ try {
   assert.equal(movementCounts.release, 1, "one reservation release must be committed");
 
   const journals = await verify.query(
-    \`SELECT count(*)::int AS n
+    `SELECT count(*)::int AS n
      FROM private.finance_journal_entries j
      WHERE j.shop_id=$1 AND j.source_type='inventory_writeoff'
        AND j.source_id IN (
          SELECT m.id FROM private.inventory_movements m
          WHERE m.shop_id=$1 AND m.reference_id=$2 AND m.order_item_id=$3
            AND m.reference_type='order_fulfillment_exception' AND m.movement_type='adjustment_out'
-       ) AND j.status='posted'\`,
+       ) AND j.status='posted'`,
     [shopId, orderId, orderItemId],
   );
   assert.equal(journals.rows[0].n, 1, "one posted writeoff journal must be committed");
