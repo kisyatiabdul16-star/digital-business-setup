@@ -821,3 +821,12 @@ REVOKE ALL ON FUNCTION public.whatsapp_submit_purchase_order(uuid,text,text,uuid
 
 GRANT EXECUTE ON FUNCTION public.whatsapp_submit_purchase_order(uuid,text,text,uuid) TO service_role;
 
+
+
+-- Keep the operator identity and invitation helpers service-role-only.
+REVOKE ALL ON FUNCTION public.whatsapp_manager_context(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_manager_context(text) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_manager_create_operator_invite(text,text,text,text,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_manager_create_operator_invite(text,text,text,text,text) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_complete_operator_invite(text,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_complete_operator_invite(text,text) TO service_role;
