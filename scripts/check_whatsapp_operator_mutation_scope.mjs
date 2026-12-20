@@ -34,11 +34,11 @@ for (const name of protectedRpcs.filter(n => n !== "whatsapp_create_purchase_ord
   assert.notEqual(end, -1, `unterminated webhook call: ${name}`);
   assert.match(webhook.slice(start, end), /p_sender_hash\s*:\s*senderHash/, `${name} must pass sender identity to SQL`);
 }
-assert.match(migration, /public\.whatsapp_create_purchase_order\(p_shop_id,p_sender_hash,v_supplier,v_product/);
+assert.match(migration, /public\.whatsapp_create_purchase_order_authorized\(p_shop_id,p_sender_hash,v_supplier,v_product/);
 assert.match(test, /Staff reached protected mutation RPC/);
 assert.match(test, /Legacy RPC compatibility path is not service-role-only/);
 assert.match(migration, /Legacy service-role-only RPCs remain until the new Edge Function is verified/);
-assert.doesNotMatch(migration, /DROP FUNCTION IF EXISTS public\\.whatsapp_/);
+assert.ok(!migration.includes("DROP FUNCTION IF EXISTS public.whatsapp_"), "legacy RPCs must remain for rolling deployment");
 assert.match(test, /cross-branch staff attempt/);
 assert.match(test, /revoked_at set/);
 assert.match(test, /owner-link integrity/);
