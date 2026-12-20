@@ -31,6 +31,13 @@ const reviewedHistoricalAliases = new Map([
     productionName: "variant_aware_stock_transfers",
     localGitBlobSha: "cf3957f4d2a51b373dc0635291dbf4fd02c3228c",
     productionSqlMd5: "cc2a5ddb232a6cb055d033cfd837cf60",
+    reason: "The exact local Git blob is pinned to the deployed same-name production-history row at version 20261216054858, and the exact recorded SQL checksum is pinned. Production schema contains variant linkage on transfers and receipts, and variant balances; the three deployed variant transfer RPCs were independently verified as SECURITY DEFINER with empty search_path and postgres/service_role-only EXECUTE. The transfer, receipt, and variant-balance tables all have RLS enabled with restricted grants. Current live definitions and table constraints are preserved from the production schema snapshot; this older migration body is represented as history and is not replayed."
+  }],
+  ["20261216130000_variant_aware_stock_transfers.sql", {
+    productionVersion: "20261216054858",
+    productionName: "variant_aware_stock_transfers",
+    localGitBlobSha: "cf3957f4d2a51b373dc0635291dbf4fd02c3228c",
+    productionSqlMd5: "cc2a5ddb232a6cb055d033cfd837cf60",
     reason: "The exact local Git blob is pinned to the deployed same-name production-history row at version 20261216054858, and the exact recorded SQL checksum is pinned. Production later applied harden_variant_stock_transfer_idempotency_and_access (20261216193131), and the current create, dispatch, and receive variant-transfer RPCs were independently verified as SECURITY DEFINER with an empty search_path and postgres/service_role-only EXECUTE. Replaying this older foundation would overwrite the later idempotency/access hardening. Represent the verified historical row without replay so the schema-only clone retains current production definitions and ACLs."
   }],
   ["20261216061000_variant_supplier_invoice_line_foundation.sql", {
