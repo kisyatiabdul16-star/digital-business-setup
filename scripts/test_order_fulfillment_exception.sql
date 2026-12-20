@@ -189,6 +189,40 @@ BEGIN
 END;
 $function$;
 
+CREATE FUNCTION pg_temp.seed_legacy_dispatch_damage(
+  p_shop_id uuid,p_order_id uuid,p_order_item_id uuid,p_location_id uuid,
+  p_product_id uuid,p_good_quantity bigint,p_damaged bigint,p_lost bigint,p_actor_user_id uuid
+)
+RETURNS void
+LANGUAGE plpgsql
+AS $function$
+BEGIN
+  UPDATE private.inventory_balances
+  SET on_hand=on_hand-p_good_quantity,reserved=reserved-p_good_quantity,updated_at=now()
+  WHERE shop_id=p_shop_id AND location_id=p_location_id AND product_id=p_product_id
+    AND on_hand>=p_good_quantity AND reserved>=p_good_quantity;
+  IF NOT FOUND THEN RAISE EXCEPTION 'CI legacy dispatch fixture lacks reserved stock'; END IF;
+
+  INSERT INTO private.inventory_movements(
+    shop_id,location_id,product_id,variant_id,movement_type,quantity,
+    delta_on_hand,delta_reserved,delta_blocked,reference_type,reference_id,
+    order_item_id,request_id,actor_user_id,note
+  ) VALUES(
+    p_shop_id,p_location_id,p_product_id,NULL,'sale_commit',p_good_quantity,
+    -p_good_quantity,-p_good_quantity,0,'order',p_order_id,p_order_item_id,
+    gen_random_uuid(),p_actor_user_id,'CI legacy dispatch good units'
+  );
+  INSERT INTO private.order_fulfillment_item_events(
+    shop_id,order_id,order_item_id,request_id,event_type,
+    quantity_dispatched,quantity_damaged,quantity_lost,note,actor_user_id
+  ) VALUES(
+    p_shop_id,p_order_id,p_order_item_id,gen_random_uuid(),'dispatch',
+    p_good_quantity+p_damaged+p_lost,p_damaged,p_lost,
+    'CI legacy dispatch with damaged/lost fields',p_actor_user_id
+  );
+END;
+$function$;
+
 DO $tests$
 DECLARE
   v_user uuid := gen_random_uuid();
@@ -317,11 +351,7 @@ BEGIN
   FROM pg_temp.seed_order_item(v_shop,v_product,NULL,2,'CI-EXC-LEGACY-DISPATCH');
   PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_a,v_product,NULL,2,100,'TZS');
   PERFORM pg_temp.seed_reservation(v_shop,v_order,v_item,v_loc_a,v_product,NULL,2);
-  PERFORM pg_temp.seed_good_dispatch(v_shop,v_order,v_item,v_loc_a,v_product,NULL,1,v_user);
-  UPDATE private.order_fulfillment_item_events
-  SET quantity_dispatched=2,quantity_damaged=1
-  WHERE shop_id=v_shop AND order_id=v_order AND order_item_id=v_item
-    AND event_type='dispatch' AND note='CI good-unit dispatch seed';
+  PERFORM pg_temp.seed_legacy_dispatch_damage(v_shop,v_order,v_item,v_loc_a,v_product,1,1,0,v_user);
   SELECT * INTO v_reconciliation
   FROM private.order_fulfillment_reconciliation r
   WHERE r.shop_id=v_shop AND r.order_id=v_order AND r.order_item_id=v_item;
