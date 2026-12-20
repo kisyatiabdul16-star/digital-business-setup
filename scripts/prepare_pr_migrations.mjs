@@ -117,6 +117,12 @@ const reviewedHistoricalAliases = new Map([
     productionSqlMd5: "76f81898ec82bace597c603cfc75c3ce",
     reason: "The exact local Git blob and deployed same-version SQL checksum are pinned. Production history records the original queue function; the immediately following 20261213185203 migration is byte-for-byte represented by its local SQL checksum and applies the GREATEST correction. The live function was independently verified as SECURITY DEFINER with an empty search_path; a later deployed migration (20261218131020) revoked EXECUTE from PUBLIC, anon, authenticated, and service_role. Represent this historical predecessor without replay."
   }],
+  ["20261214040000_whatsapp_customer_notification_outbox.sql", {
+    productionVersion: "20261214040243",
+    localGitBlobSha: "fe6cf09cbc04c9b91d6fdb0e5ea1528bc194ff87",
+    productionSqlMd5: "18495bb266571f26e13ca3b411b3a0fd",
+    reason: "The exact local Git blob and deployed historical SQL checksum are pinned to production version 20261214040243. The private outbox table exists with RLS enabled, no client policies, and table privileges limited to postgres/service_role. Both enqueue triggers are present on orders and fulfillment events; their private trigger functions are SECURITY DEFINER with an empty search_path. The outbox only records policy-gated notification events and does not send WhatsApp messages. Represent the already-deployed historical migration without replay."
+  }],
   ["20261213225000_whatsapp_purchase_order_goods_receiving.sql", {
     productionVersion: "20261213191642",
     localGitBlobSha: "19cb9f5ac8d59c62addeabf939a3bf11de0e3799",
