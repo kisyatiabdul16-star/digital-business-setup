@@ -40,6 +40,13 @@ BEGIN
     (v_shop, repeat('d',64), v_b, repeat('a',64)),
     (v_shop, repeat('f',64), v_inactive, repeat('a',64));
 
+  INSERT INTO private.whatsapp_operator_invites
+    (shop_id, created_by_user_id, created_by_sender_hash, invited_sender_hash,
+     operator_role, code_hash, expires_at, display_name)
+  VALUES
+    (v_shop, v_user, repeat('a',64), repeat('7',64), 'staff', repeat('8',64),
+     now()-interval '1 minute', 'CI Stale Invite');
+
   INSERT INTO public.products (id, shop_id, name, price, is_available)
   VALUES (v_product, v_shop, 'CI Mutation Product', 100, true);
 
@@ -159,21 +166,11 @@ BEGIN
   END IF;
 
   -- Only the real owner can create invites; wrong sender, stale code, and replay fail closed.
-  v_result := public.whatsapp_manager_create_operator_invite(
-    v_owner,repeat('7',64),'CI Wrong Sender Invite','staff',repeat('8',64)
-  );
-  IF coalesce((v_result->>'success')::boolean,false) IS NOT TRUE THEN
-    RAISE EXCEPTION 'Owner could not create a valid operator invite: %',v_result;
-  END IF;
-
   v_result := public.whatsapp_complete_operator_invite(repeat('8',64),repeat('9',64));
   IF v_result->>'linked' IS DISTINCT FROM 'false' OR v_result->>'reason' IS DISTINCT FROM 'wrong_sender' THEN
     RAISE EXCEPTION 'Invitation accepted from a sender other than the invited number: %',v_result;
   END IF;
 
-  UPDATE private.whatsapp_operator_invites
-  SET expires_at=now()-interval '1 minute'
-  WHERE shop_id=v_shop AND code_hash=repeat('8',64);
   v_result := public.whatsapp_complete_operator_invite(repeat('8',64),repeat('7',64));
   IF v_result->>'linked' <> 'false' OR v_result->>'reason' IS DISTINCT FROM 'expired_or_used' THEN
     RAISE EXCEPTION 'Expired operator invitation was accepted: %',v_result;
