@@ -335,7 +335,17 @@ try {
             live.grants !== superseded.expectedGrants
           ) {
             throw new Error(
-              `Superseded historical migration ${filename} failed its pinned local/replacement/live-function security checks.`
+              `Superseded historical migration ${filename} failed its pinned local/replacement/live-function security checks. ` +
+              JSON.stringify({
+                localBlobSha, expectedLocalBlobSha: superseded.localGitBlobSha,
+                replacementFound: Boolean(replacement),
+                replacementSqlMd5, expectedReplacementSqlMd5: superseded.replacementSqlMd5,
+                liveFunctionMd5: live?.function_md5, expectedLiveFunctionMd5: superseded.liveFunctionMd5,
+                securityDefiner: live?.security_definer,
+                functionConfig: live?.function_config,
+                expectedFunctionConfig: superseded.expectedFunctionConfig,
+                grants: live?.grants, expectedGrants: superseded.expectedGrants
+              })
             );
           }
           await client.query(
