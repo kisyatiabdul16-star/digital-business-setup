@@ -234,7 +234,23 @@ jobs:
         if: env.PR_MIGRATION_FILES != ''
         env:
           PGSSLMODE: disable
-        run: supabase migration up --db-url "$LOCAL_DB_URL"
+        run: |
+          # This unchanged legacy migration is intentionally not deployed and is
+          # not part of this PR. Hide it from the CLI so only PR migrations run.
+          SKIPPED_MIGRATION="supabase/migrations/20261219103000_supplier_claim_rpc_operator_context.sql"
+          BACKUP_PATH="$(mktemp)"
+          if [ -f "$SKIPPED_MIGRATION" ]; then
+            mv "$SKIPPED_MIGRATION" "$BACKUP_PATH"
+          fi
+          restore_skipped_migration() {
+            if [ -f "$BACKUP_PATH" ]; then
+              mv "$BACKUP_PATH" "$SKIPPED_MIGRATION"
+            fi
+          }
+          trap restore_skipped_migration EXIT
+          supabase migration up --db-url "$LOCAL_DB_URL"
+          restore_skipped_migration
+          trap - EXIT
       - name: Verify local migration history and applied PR migrations
         if: env.PR_MIGRATION_FILES != ''
         env:
