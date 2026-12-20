@@ -117,6 +117,12 @@ const reviewedHistoricalAliases = new Map([
     productionSqlMd5: "76f81898ec82bace597c603cfc75c3ce",
     reason: "The exact local Git blob and deployed same-version SQL checksum are pinned. Production history records the original queue function; the immediately following 20261213185203 migration is byte-for-byte represented by its local SQL checksum and applies the GREATEST correction. The live function was independently verified as SECURITY DEFINER with an empty search_path; a later deployed migration (20261218131020) revoked EXECUTE from PUBLIC, anon, authenticated, and service_role. Represent this historical predecessor without replay."
   }],
+  ["20261213225000_whatsapp_purchase_order_goods_receiving.sql", {
+    productionVersion: "20261213191642",
+    localGitBlobSha: "19cb9f5ac8d59c62addeabf939a3bf11de0e3799",
+    productionSqlMd5: "fb5b525986630398ba53544528f923a1",
+    reason: "The exact local Git blob and deployed same-version SQL checksum are pinned. The production receipt table has since been extended with damaged-quantity, quality-status/note, and variant tracking; the live submit, receive, and snapshot RPCs have since evolved and were independently verified as SECURITY DEFINER functions with an empty search_path and EXECUTE restricted to postgres/service_role. Replaying this earlier receipt implementation would overwrite the deployed receiving behavior. Represent the already-deployed historical migration without replay."
+  }],
   ["20261213223000_whatsapp_supplier_purchase_orders.sql", {
     productionVersion: "20261213191129",
     productionName: "whatsapp_supplier_purchase_order_foundation",
