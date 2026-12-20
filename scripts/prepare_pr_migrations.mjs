@@ -178,6 +178,13 @@ const reviewedHistoricalAliases = new Map([
     localGitBlobSha: "6e5a44902857479557db54e1127227895d2cc4b3",
     productionSqlMd5: "ab5bae0d0123794b7997c276d9c18647",
     reason: "The exact local Git blob and deployed historical SQL checksum are pinned to production version 20261213191147, whose recorded name is whatsapp_purchase_order_name_commands. Both RPCs exist in the production schema as SECURITY DEFINER functions with an empty search_path and EXECUTE restricted to postgres/service_role. The live snapshot RPC has since been extended with locations, approval metadata, variants, and total costs; replaying this older snapshot definition would downgrade the deployed read model. Represent the already-deployed historical migration without replay."
+  }],
+  ["20261214084500_whatsapp_smart_reorder_incoming_purchase_orders.sql", {
+    productionVersion: "20261214043826",
+    productionName: "whatsapp_smart_reorder_incoming_purchase_orders",
+    localGitBlobSha: "fe6856a8492e0126b03597b777a25052f9536e0f",
+    productionSqlMd5: "c742ffd96a2ac5046887e98887f4066b",
+    reason: "The exact local Git blob and deployed production-history SQL checksum are pinned to production version 20261214043826. The deployed history contains the same incoming-purchase-order-aware read-only forecast function; the only SQL differences are formatting and line wrapping. The live function definition was independently verified against checksum 928da727e88797104dcec21d97af852b, SECURITY DEFINER, empty search_path, and EXECUTE restricted to postgres/service_role (not anon or authenticated). The existing production implementation is represented without replay."
   }]
 ]);
 
