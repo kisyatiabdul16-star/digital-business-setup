@@ -339,6 +339,33 @@ const reviewedHistoricalAliases = new Map([
 // function is present in the schema snapshot. Reconcile only against pinned live
 // function identity, SECURITY DEFINER settings, ACL, and private source-table controls.
 const reviewedLiveFunctionAliases = new Map([
+  ["20261216100000_product_variant_options_foundation.sql", {
+    localGitBlobSha: "beb9599a2e15b8d76fc6b1944e2854c67fc09ca9",
+    functionSignature: "public.whatsapp_product_variants_list(uuid)",
+    liveFunctionMd5: "9ad64640319b95a8adf43f3c698c80a1",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "authenticated:EXECUTE,postgres:EXECUTE,service_role:EXECUTE",
+    sourceTable: "private.product_variants",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:INSERT,service_role:SELECT,service_role:UPDATE",
+    expectedColumns: ["id:uuid", "shop_id:uuid", "product_id:uuid", "sku:text", "name:text",
+      "attributes:jsonb", "price_override:numeric", "is_active:boolean",
+      "created_at:timestamp with time zone", "updated_at:timestamp with time zone"],
+    additionalFunctions: [
+      {
+        functionSignature: "public.whatsapp_product_variant_save(uuid,uuid,text,jsonb,text,numeric)",
+        liveFunctionMd5: "b2d1834c03d5bae058ea0e591dea6f70",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "authenticated:EXECUTE,postgres:EXECUTE,service_role:EXECUTE"
+      },
+      {
+        functionSignature: "public.whatsapp_product_variant_set_active(uuid,uuid,boolean)",
+        liveFunctionMd5: "d389fd99bf72b22730fd3d7a608a1750",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "authenticated:EXECUTE,postgres:EXECUTE,service_role:EXECUTE"
+      }
+    ],
+    reason: "Production has no retained migration-history row for this historical product-variant foundation, but the exact local Git blob is pinned and the live variant table and all three RPC definitions were independently verified. The functions are SECURITY DEFINER with empty search_path and authenticated/service_role-only client execution (plus postgres); the private variant table has RLS enabled, no policies, and service_role limited to SELECT/INSERT/UPDATE. The required variant columns and unique/product lookup indexes are present. Represent the deployed variant foundation in the isolated CI clone without replaying historical SQL."
+  }],
   ["20261216061000_variant_supplier_invoice_line_foundation.sql", {
     localGitBlobSha: "d0a62d6dc421675baf71b373c22830e71cf22faf",
     functionSignature: "public.whatsapp_add_supplier_invoice_item(text,text,text,text,bigint,numeric,numeric,uuid)",
