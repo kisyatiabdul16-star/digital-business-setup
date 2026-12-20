@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261216141000_variant_aware_purchase_order_snapshot.sql", {
+    productionVersion: "20261216055548",
+    productionName: "variant_aware_purchase_order_snapshot",
+    localGitBlobSha: "87e657c6183c50a61a5c88035bf66f49097aac72",
+    productionSqlMd5: "aa5be24074cfb81d2962238d09dd4218",
+    reason: "The exact local Git blob is pinned to the deployed same-name production-history row at version 20261216055548, and the exact recorded SQL checksum is pinned. The applied production SQL and local migration implement the same read-only purchase-order snapshot, including supplier/location counts, open order counts, variant name snapshots, quantities, unit costs, currency, and status fields; differences are formatting only. The live RPC was independently verified as SECURITY DEFINER with an empty search_path and postgres/service_role-only EXECUTE. The underlying private procurement tables have RLS enabled. Represent the historical timestamp/format variant without replaying the deployed function."
+  }],
   ["20261216140000_variant_aware_procurement_receiving.sql", {
     productionVersion: "20261216055510",
     productionName: "variant_aware_procurement_receiving",
