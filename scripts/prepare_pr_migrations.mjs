@@ -458,6 +458,28 @@ const reviewedHistoricalAliases = new Map([
 // function is present in the schema snapshot. Reconcile only against pinned live
 // function identity, SECURITY DEFINER settings, ACL, and private source-table controls.
 const reviewedLiveFunctionAliases = new Map([
+  ["20261219190000_harden_whatsapp_cancel_action.sql", {
+    localGitBlobSha: "fbc325c70eb34150bc7cb319123fd0616bfa7f4d",
+    functionSignature: "public.whatsapp_manager_cancel_action(text,text)",
+    liveFunctionMd5: "d875b3c94cb3c106b1a954c5aeda08d1",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    sourceTable: "private.whatsapp_command_sessions",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+    expectedColumns: ["id:uuid", "shop_id:uuid", "sender_hash:text", "action_type:text",
+      "action_payload:jsonb", "confirmation_hash:text", "status:text",
+      "created_at:timestamp with time zone", "expires_at:timestamp with time zone",
+      "executed_at:timestamp with time zone"],
+    relatedTables: [{
+      schema: "private",
+      name: "whatsapp_merchant_operators",
+      expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+      expectedColumns: ["id:uuid", "shop_id:uuid", "user_id:uuid", "sender_hash:text",
+        "operator_role:text", "status:text", "linked_at:timestamp with time zone",
+        "revoked_at:timestamp with time zone", "display_name:text"]
+    }],
+    reason: "Production has no retained migration-history row for this historical cancellation hardening migration, but the exact local Git blob is pinned and the deployed whatsapp_manager_cancel_action function was independently verified. The live RPC is SECURITY DEFINER with empty search_path and EXECUTE restricted to postgres/service_role; both private command-session and operator tables have RLS enabled, no client policies or grants, and the expected columns. Preserve the verified deployed function and private tables from the read-only production schema snapshot without replaying this historical SQL."
+  }],
   ["20261216131500_whatsapp_variant_lifecycle_management.sql", {
     localGitBlobSha: "27d916249fd3707fd25e0261fec2e18e21c7f3a1",
     functionSignature: "public.whatsapp_manager_variant_list(text,text)",
