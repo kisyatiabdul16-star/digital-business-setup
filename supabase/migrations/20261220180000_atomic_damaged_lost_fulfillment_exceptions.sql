@@ -666,6 +666,12 @@ BEGIN
     v_journal_ids := array_append(v_journal_ids,v_journal_id);
   END LOOP;
 
+  -- SET CONSTRAINTS IMMEDIATE is transaction-scoped; restore the deferred mode so
+  -- later exceptions in the same transaction batch all FIFO valuation rows before
+  -- the writeoff journal trigger runs. Otherwise a split FIFO layer can post only
+  -- its first cost event and permanently understate the journal.
+  SET CONSTRAINTS private.inventory_cost_events_post_adjustment_writeoff_journal DEFERRED;
+
   RETURN jsonb_build_object(
     'success',true,'already_applied',false,'request_id',p_request_id,
     'order_id',p_order_id,'order_reference',v_order_reference,
