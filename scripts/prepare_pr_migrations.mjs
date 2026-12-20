@@ -420,7 +420,18 @@ try {
             ? "its SQL differs from every production entry with the same name"
             : "its name is absent from production migration history";
           throw new Error(
-            `Local migration ${filename} is not represented by the production snapshot: ${reason}. Reconcile this historical migration before testing new migrations.`
+            `Local migration ${filename} is not represented by the production snapshot: ${reason}. Reconcile this historical migration before testing new migrations. ` +
+            JSON.stringify({
+              approvedProductionVersion: approved?.productionVersion,
+              approvedProductionName: approved?.productionName ?? name,
+              remoteFound: Boolean(remote),
+              remoteVersion: remote?.version,
+              remoteName: remote?.name,
+              localBlobSha,
+              expectedLocalBlobSha: approved?.localGitBlobSha,
+              remoteSqlMd5,
+              expectedProductionSqlMd5: approved?.productionSqlMd5
+            })
           );
         }
         await client.query(
