@@ -47,6 +47,8 @@ jobs:
         run: node scripts/check_whatsapp_shop_profile.mjs
       - name: Check WhatsApp operator invitations and role management
         run: node scripts/check_whatsapp_operator_management.mjs
+      - name: Check WhatsApp staff branch read scopes
+        run: node scripts/check_whatsapp_staff_read_scope.mjs
       - name: Check WhatsApp cancel action ownership
         run: node scripts/check_whatsapp_cancel_action.mjs
       - name: Check WhatsApp delivery fulfillment
