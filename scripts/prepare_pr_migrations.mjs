@@ -573,6 +573,87 @@ try {
         return normalizeSql(appliedSql) === normalizeSql(sql);
       });
       if (!exactNamedMatch) {
+        const supplierFinanceAlias = filename === "20261214111000_whatsapp_supplier_finance_currency_and_claim_scope.sql"
+          ? {
+              localGitBlobSha: "36e04ed1a6c07ffb2633ee0d312dd5a2aac39b1b",
+              functions: [
+                { signature: "public.whatsapp_apply_supplier_credit_note(uuid,text,text,text,numeric,text,uuid,uuid)", md5: "3a8ce1d117716b4370d3fa493388e272" },
+                { signature: "public.whatsapp_supplier_finance_snapshot(uuid)", md5: "aa0242442f7782061e514581d54b71ce" }
+              ],
+              tables: [
+                "whatsapp_supplier_invoices",
+                "whatsapp_supplier_invoice_payments",
+                "whatsapp_supplier_credit_notes"
+              ],
+              expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:INSERT,service_role:SELECT"
+            }
+          : null;
+        if (supplierFinanceAlias) {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\\0${sql}`)
+            .digest("hex");
+          const functionChecks = [];
+          for (const expected of supplierFinanceAlias.functions) {
+            const result = await productionClient.query(`
+              select md5(pg_get_functiondef(p.oid)) as function_md5,
+                     p.prosecdef as security_definer,
+                     array_to_string(p.proconfig, ',') as function_config,
+                     (select string_agg(
+                       case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end
+                       || ':' || acl.privilege_type,
+                       ',' order by case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end,
+                                acl.privilege_type
+                     )
+                      from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) as acl
+                      left join pg_roles grantee_role on grantee_role.oid = acl.grantee
+                      where acl.privilege_type = 'EXECUTE') as grants
+              from pg_proc p
+              join pg_namespace n on n.oid=p.pronamespace
+              where n.nspname='public' and p.oid=$1::regprocedure
+            `, [expected.signature]);
+            functionChecks.push({ expected, actual: result.rows[0] });
+          }
+          const tableChecks = [];
+          for (const tableName of supplierFinanceAlias.tables) {
+            const result = await productionClient.query(`
+              select c.relrowsecurity as rls_enabled,
+                     (select string_agg(
+                       case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end
+                       || ':' || acl.privilege_type,
+                       ',' order by case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end,
+                                acl.privilege_type
+                     )
+                      from aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) as acl
+                      left join pg_roles grantee_role on grantee_role.oid = acl.grantee) as grants
+              from pg_class c join pg_namespace n on n.oid=c.relnamespace
+              where n.nspname='private' and c.relname=$1
+            `, [tableName]);
+            tableChecks.push({ table: tableName, actual: result.rows[0] });
+          }
+          const invalidFunctions = functionChecks.filter(({expected,actual}) =>
+            !actual || actual.function_md5 !== expected.md5 ||
+            actual.security_definer !== true || actual.function_config !== 'search_path=""' ||
+            actual.grants !== "postgres:EXECUTE,service_role:EXECUTE"
+          );
+          const invalidTables = tableChecks.filter(({actual}) =>
+            !actual || actual.rls_enabled !== true ||
+            actual.grants !== supplierFinanceAlias.expectedTableGrants
+          );
+          if (localBlobSha !== supplierFinanceAlias.localGitBlobSha ||
+              invalidFunctions.length || invalidTables.length) {
+            throw new Error("Supplier finance historical migration failed pinned live-function/schema security checks. " +
+              JSON.stringify({localBlobSha, expectedLocalBlobSha:supplierFinanceAlias.localGitBlobSha,
+                invalidFunctions, invalidTables}));
+          }
+          await client.query(
+            `insert into supabase_migrations.schema_migrations (version, name, statements)
+             values ($1, $2, $3)
+             on conflict (version) do nothing`,
+            [version, name, [sql]]
+          );
+          console.log("Reconciled reviewed supplier-finance historical migration using pinned live function hashes, SECURITY DEFINER/search_path/EXECUTE checks, and private-table RLS/grants. The deployed schema snapshot is retained; historical SQL is not replayed.");
+          continue;
+        }
         const liveAlias = reviewedLiveFunctionAliases.get(filename);
         if (liveAlias) {
           const localBlobSha = createHash("sha1")
