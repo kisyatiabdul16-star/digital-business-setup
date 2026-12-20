@@ -26,6 +26,12 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261214052504_whatsapp_branch_stock_rebalance_snapshot.sql", {
+    productionVersion: "20261214052504",
+    localGitBlobSha: "4495a5b726971efeaef3524b1035838dc04d8286",
+    productionSqlMd5: "ec292aa5d2c18d8107ca74bc8ef2571d",
+    reason: "The exact local Git blob and deployed same-version SQL checksum are pinned. The production history SQL and live function were independently inspected: both implement the same owner/manager-gated, read-only cross-branch stock rebalance recommendation, with no stock mutation or reservation. The live function is SECURITY DEFINER with an empty search_path and EXECUTE restricted to postgres/service_role. The deployed SQL uses expanded formatting and descriptive CTE names but preserves the local calculation and authorization behavior. Represent this already-deployed function without replay."
+  }],
   ["20261214051455_whatsapp_branch_procurement_workflow_core.sql", {
     productionVersion: "20261214051455",
     localGitBlobSha: "0f9b928ffcde6660e2e955599e1e600eb4a0b117",
