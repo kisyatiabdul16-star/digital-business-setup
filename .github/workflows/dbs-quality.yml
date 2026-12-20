@@ -223,14 +223,17 @@ jobs:
             echo "KHAN_MIGRATIONS_EOF"
           } >> "$GITHUB_ENV"
       - name: Mark historical files as represented by the production snapshot
+        if: env.PR_MIGRATION_FILES != ''
         env:
           PGSSLMODE: disable
         run: node scripts/prepare_pr_migrations.mjs prepare
       - name: Apply only migrations added by this pull request
+        if: env.PR_MIGRATION_FILES != ''
         env:
           PGSSLMODE: disable
         run: supabase migration up --db-url "$LOCAL_DB_URL"
       - name: Verify local migration history and applied PR migrations
+        if: env.PR_MIGRATION_FILES != ''
         env:
           PGSSLMODE: disable
         run: |
