@@ -718,7 +718,7 @@ try {
             const result = await productionClient.query(
               `select pg_get_constraintdef(oid) as definition
                from pg_constraint
-               where conrelid=format('%I.%I', 'private', $1)::regclass
+               where conrelid=format('%I.%I', 'private', $1::text)::regclass
                  and conname=$2`,
               [expected.table, expected.name]
             );
