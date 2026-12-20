@@ -1061,6 +1061,33 @@ try {
             where n.nspname=$2 and p.oid=$1::regprocedure
           `, [liveAlias.functionSignature, liveAlias.functionSchema ?? "public"]);
           const live = liveCheck.rows[0];
+          const additionalFunctionChecks = [];
+          for (const expected of liveAlias.additionalFunctions ?? []) {
+            const extra = await productionClient.query(`
+              select md5(pg_get_functiondef(p.oid)) as function_md5,
+                     p.prosecdef as security_definer,
+                     array_to_string(p.proconfig, ',') as function_config,
+                     (select string_agg(
+                       case when acl.grantee=0 then 'PUBLIC' else grantee_role.rolname end
+                       || ':' || acl.privilege_type,
+                       ',' order by case when acl.grantee=0 then 'PUBLIC' else grantee_role.rolname end,
+                                acl.privilege_type
+                     )
+                      from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) as acl
+                      left join pg_roles grantee_role on grantee_role.oid=acl.grantee
+                      where acl.privilege_type='EXECUTE') as grants
+              from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+              where n.nspname=$2 and p.oid=$1::regprocedure
+            `, [expected.functionSignature, expected.functionSchema ?? "public"]);
+            additionalFunctionChecks.push({expected, actual: extra.rows[0] ?? null});
+          }
+          const invalidAdditionalFunctions = additionalFunctionChecks.filter(({expected,actual}) =>
+            !actual ||
+            actual.function_md5 !== expected.liveFunctionMd5 ||
+            actual.security_definer !== true ||
+            actual.function_config !== expected.expectedFunctionConfig ||
+            actual.grants !== expected.expectedGrants
+          );
           const [sourceSchema, sourceTableName] = liveAlias.sourceTable.split(".");
           const tableCheck = await productionClient.query(`
             select c.relrowsecurity as rls_enabled,
@@ -1141,6 +1168,7 @@ try {
             table.policy_count !== 0 ||
             missingColumns.length > 0 ||
             invalidRelatedTables.length > 0 ||
+            invalidAdditionalFunctions.length > 0 ||
             (liveAlias.expectedTrigger && actualTrigger !== liveAlias.expectedTrigger.definition)
           ) {
             throw new Error(
@@ -1152,7 +1180,7 @@ try {
                 functionConfig: live?.function_config, expectedFunctionConfig: liveAlias.expectedFunctionConfig,
                 grants: live?.grants, expectedGrants: liveAlias.expectedGrants,
                 table, expectedTableGrants: liveAlias.expectedTableGrants,
-                missingColumns, relatedTableChecks, actualTrigger,
+                missingColumns, relatedTableChecks, additionalFunctionChecks, actualTrigger,
                 expectedTrigger: liveAlias.expectedTrigger
               })
             );
