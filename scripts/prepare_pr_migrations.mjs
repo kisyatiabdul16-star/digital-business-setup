@@ -697,6 +697,110 @@ try {
           console.log("Reconciled reviewed supplier-finance historical migration using pinned live function hashes, SECURITY DEFINER/search_path/EXECUTE checks, and private-table RLS/grants. The deployed schema snapshot is retained; historical SQL is not replayed.");
           continue;
         }
+        if (filename === "20261214124257_khan_finance_authenticated_workflows.sql") {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\\0${sql}`)
+            .digest("hex");
+          const expectedFunctions = [
+            ["public.finance_assert_shop_owner(uuid)", "e81510283d3f05376fc81e7abf5c02ac", true, "postgres:EXECUTE"],
+            ["public.finance_record_expense(uuid,uuid,text,numeric,text,date,text,uuid,text,text,text)", "9ff9e7363163f2d4f02a3fb6fda7176f", false, "authenticated:EXECUTE,postgres:EXECUTE"],
+            ["public.finance_add_employee(uuid,text,text,numeric,text,text,text,text)", "29df79228576d9a55bdc0ac40800c005", false, "authenticated:EXECUTE,postgres:EXECUTE"],
+            ["public.finance_create_payroll_run(uuid,uuid,text,date,date,jsonb,text)", "156f78d5fb1e83cce574282e2c7e3bfc", false, "authenticated:EXECUTE,postgres:EXECUTE"],
+            ["public.finance_approve_payroll_run(uuid,uuid)", "2950d071dd7b209d298716c78872c885", false, "authenticated:EXECUTE,postgres:EXECUTE"],
+            ["public.finance_mark_payroll_paid(uuid,uuid,text,text)", "d5ecb67c6f6afdb08b4b74f0fc36d4c2", false, "authenticated:EXECUTE,postgres:EXECUTE"],
+            ["public.finance_upsert_tax_profile(uuid,text,text,jsonb,date,text,date)", "726762aec9073ec80b6ccada608c33a0", false, "authenticated:EXECUTE,postgres:EXECUTE"],
+            ["public.finance_request_refund(uuid,uuid,uuid,text,numeric,text,text)", "b633846d026cced043aa3a64b7012a27", false, "postgres:EXECUTE"],
+            ["public.finance_approve_refund(uuid,uuid)", "b3cd12b9714d8319acbf69fa7716a0a9", false, "postgres:EXECUTE"],
+            ["public.finance_report_snapshot(uuid,date,date)", "def419c29251a1db867b702f30336315", false, "authenticated:EXECUTE,postgres:EXECUTE"],
+            ["private.finance_record_expense_impl(uuid,uuid,text,numeric,text,date,text,uuid,text,text,text)", "76e0b30d1f381af3c72ca91bf5016e99", true, "authenticated:EXECUTE,postgres:EXECUTE"],
+            ["private.finance_add_employee_impl(uuid,text,text,numeric,text,text,text,text)", "a33a0a46d14dfc8e0817b2d39016c15c", true, "authenticated:EXECUTE,postgres:EXECUTE"],
+            ["private.finance_create_payroll_run_impl(uuid,uuid,text,date,date,jsonb,text)", "183741de3a048dfd3ecfbd7a5b787789", true, "authenticated:EXECUTE,postgres:EXECUTE"],
+            ["private.finance_approve_payroll_run_impl(uuid,uuid)", "39a23a9757863e66e5d34ef4b2952e6a", true, "authenticated:EXECUTE,postgres:EXECUTE"],
+            ["private.finance_mark_payroll_paid_impl(uuid,uuid,text,text)", "133e63a8cd748e1b4dc09cf31f4fec8d", true, "authenticated:EXECUTE,postgres:EXECUTE"],
+            ["private.finance_upsert_tax_profile_impl(uuid,text,text,jsonb,date,text,date)", "b15fb0b3607c27f752b48e3db77377b7", true, "authenticated:EXECUTE,postgres:EXECUTE"],
+            ["private.finance_request_refund_impl(uuid,uuid,uuid,text,numeric,text,text)", "9e2de58fd529ca1b724c9cff08750a31", true, "postgres:EXECUTE"],
+            ["private.finance_approve_refund_impl(uuid,uuid)", "7872d9e38a03cfbd4c430cc1259b5a5d", true, "postgres:EXECUTE"],
+            ["private.finance_report_snapshot_impl(uuid,date,date)", "b0fa29897f03ca13db625165c3aadb45", true, "authenticated:EXECUTE,postgres:EXECUTE,service_role:EXECUTE"]
+          ];
+          const functionChecks = [];
+          for (const [signature, md5, securityDefiner, grants] of expectedFunctions) {
+            const result = await productionClient.query(`
+              select md5(pg_get_functiondef(p.oid)) as function_md5,
+                     p.prosecdef as security_definer,
+                     array_to_string(p.proconfig, ',') as function_config,
+                     (select string_agg(
+                       case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end
+                       || ':' || acl.privilege_type,
+                       ',' order by case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end,
+                                acl.privilege_type
+                     )
+                      from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) as acl
+                      left join pg_roles grantee_role on grantee_role.oid = acl.grantee
+                      where acl.privilege_type = 'EXECUTE') as grants
+              from pg_proc p
+              where p.oid=$1::regprocedure
+            `, [signature]);
+            const actual = result.rows[0];
+            functionChecks.push({
+              signature, expectedMd5: md5, expectedSecurityDefiner: securityDefiner,
+              expectedGrants: grants, actual
+            });
+          }
+          const expectedTables = [
+            ...["finance_accounts","finance_employees","finance_expense_categories","finance_expenses",
+              "finance_journal_entries","finance_journal_lines","finance_payroll_items","finance_payroll_runs",
+              "finance_tax_assessments","finance_tax_profiles"].map((name) => ({
+                name,
+                grants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:DELETE,service_role:INSERT,service_role:MAINTAIN,service_role:REFERENCES,service_role:SELECT,service_role:TRIGGER,service_role:TRUNCATE,service_role:UPDATE"
+              })),
+            ...["finance_refund_request_events","finance_refund_requests"].map((name) => ({
+              name,
+              grants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE"
+            }))
+          ];
+          const tableChecks = [];
+          for (const expected of expectedTables) {
+            const result = await productionClient.query(`
+              select c.relrowsecurity as rls_enabled,
+                     (select string_agg(
+                       case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end
+                       || ':' || acl.privilege_type,
+                       ',' order by case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end,
+                                acl.privilege_type
+                     )
+                      from aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) as acl
+                      left join pg_roles grantee_role on grantee_role.oid = acl.grantee) as grants,
+                     (select count(*)::integer from pg_policies
+                      where schemaname='private' and tablename=c.relname) as policy_count
+              from pg_class c join pg_namespace n on n.oid=c.relnamespace
+              where n.nspname='private' and c.relname=$1 and c.relkind='r'
+            `, [expected.name]);
+            tableChecks.push({ ...expected, actual: result.rows[0] });
+          }
+          const invalidFunctions = functionChecks.filter(({expectedMd5,expectedSecurityDefiner,expectedGrants,actual}) =>
+            !actual || actual.function_md5 !== expectedMd5 ||
+            actual.security_definer !== expectedSecurityDefiner ||
+            actual.function_config !== 'search_path=""' ||
+            actual.grants !== expectedGrants
+          );
+          const invalidTables = tableChecks.filter(({grants,actual}) =>
+            !actual || actual.rls_enabled !== true || actual.grants !== grants || actual.policy_count !== 0
+          );
+          if (localBlobSha !== "f0a3056907504febb6f2744d2f587ec9f0c08dd1" ||
+              invalidFunctions.length > 0 || invalidTables.length > 0) {
+            throw new Error("Khan Finance authenticated-workflow historical migration failed pinned live-function/schema security checks. " +
+              JSON.stringify({localBlobSha, expectedLocalBlobSha:"f0a3056907504febb6f2744d2f587ec9f0c08dd1",
+                invalidFunctions, invalidTables}));
+          }
+          await client.query(
+            `insert into supabase_migrations.schema_migrations (version, name, statements)
+             values ($1, $2, $3)
+             on conflict (version) do nothing`,
+            [version, name, [sql]]
+          );
+          console.log("Reconciled Khan Finance authenticated workflows against pinned public wrappers/private SECURITY DEFINER implementations, owner authorization, empty search_path, restricted EXECUTE grants, and private-table RLS/grants. The hardened production schema is retained; historical SQL is not replayed.");
+          continue;
+        }
         const liveAlias = reviewedLiveFunctionAliases.get(filename);
         if (liveAlias) {
           const localBlobSha = createHash("sha1")
