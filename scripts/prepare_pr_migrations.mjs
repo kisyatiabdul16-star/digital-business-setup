@@ -339,6 +339,63 @@ const reviewedHistoricalAliases = new Map([
 // function is present in the schema snapshot. Reconcile only against pinned live
 // function identity, SECURITY DEFINER settings, ACL, and private source-table controls.
 const reviewedLiveFunctionAliases = new Map([
+  ["20261216130000_variant_aware_stock_transfers.sql", {
+    localGitBlobSha: "cf3957f4d2a51b373dc0635291dbf4fd02c3228c",
+    functionSignature: "public.whatsapp_create_variant_stock_transfer(uuid,text,text,text,text,bigint,text,uuid,text)",
+    liveFunctionMd5: "d188363d4a5c54fcd8be938acfa6ae95",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    sourceTable: "private.whatsapp_stock_transfers",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+    expectedColumns: ["id:uuid", "shop_id:uuid", "transfer_reference:text", "request_id:uuid",
+      "product_id:uuid", "product_name_snapshot:text", "source_location_id:uuid",
+      "destination_location_id:uuid", "quantity:bigint", "status:text",
+      "requested_by_sender_hash:text", "dispatched_by_sender_hash:text", "received_by_sender_hash:text",
+      "dispatched_at:timestamp with time zone", "received_at:timestamp with time zone",
+      "note:text", "created_at:timestamp with time zone", "updated_at:timestamp with time zone",
+      "received_good_units:bigint", "received_damaged_units:bigint", "received_lost_units:bigint",
+      "variant_id:uuid", "variant_name_snapshot:text"],
+    relatedTables: [
+      {
+        schema: "private",
+        name: "whatsapp_stock_transfer_receipts",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:INSERT,service_role:SELECT",
+        expectedColumns: ["id:uuid", "shop_id:uuid", "transfer_id:uuid", "request_id:uuid",
+          "good_units:bigint", "damaged_units:bigint", "lost_units:bigint", "note:text",
+          "actor_sender_hash:text", "actor_role:text", "created_at:timestamp with time zone", "variant_id:uuid"]
+      },
+      {
+        schema: "private",
+        name: "inventory_variant_balances",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:DELETE,service_role:INSERT,service_role:SELECT,service_role:UPDATE",
+        expectedColumns: ["id:uuid", "shop_id:uuid", "location_id:uuid", "product_id:uuid",
+          "variant_id:uuid", "on_hand:bigint", "reserved:bigint", "blocked:bigint",
+          "available:bigint", "updated_at:timestamp with time zone"]
+      },
+      {
+        schema: "private",
+        name: "whatsapp_stock_transfer_events",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+        expectedColumns: ["id:uuid", "shop_id:uuid", "transfer_id:uuid", "event_type:text",
+          "actor_sender_hash:text", "actor_role:text", "note:text", "created_at:timestamp with time zone"]
+      }
+    ],
+    additionalFunctions: [
+      {
+        functionSignature: "public.whatsapp_dispatch_variant_stock_transfer(uuid,text,text)",
+        liveFunctionMd5: "d8de972fb8fdffd7fc529ea0ff2d5ef8",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
+      },
+      {
+        functionSignature: "public.whatsapp_receive_variant_stock_transfer(uuid,text,text,uuid,bigint,bigint,bigint,text)",
+        liveFunctionMd5: "b7f19ef00235486342443f34b7332773",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
+      }
+    ],
+    reason: "Production has no retained migration-history row for this historical variant-transfer migration, but the exact local Git blob and all three deployed variant-transfer RPC definitions are pinned. The RPCs are SECURITY DEFINER with empty search_path and postgres/service_role-only EXECUTE. Transfer, receipt, event, and variant-balance tables were independently verified with RLS enabled, no client policies, restricted service_role permissions, and the required variant/receipt fields. Represent the deployed variant-aware transfer lifecycle in the isolated CI clone without replaying historical SQL."
+  }],
   ["20261216100000_product_variant_options_foundation.sql", {
     localGitBlobSha: "beb9599a2e15b8d76fc6b1944e2854c67fc09ca9",
     functionSignature: "public.whatsapp_product_variants_list(uuid)",
