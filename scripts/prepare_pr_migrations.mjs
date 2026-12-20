@@ -31,7 +31,7 @@ const reviewedHistoricalAliases = new Map([
     productionName: "harden_seller_order_status_rpc_wrapper",
     localGitBlobSha: "3fcdd23423be8e9012905250745d7d4c7f65fdc9",
     productionSqlMd5: "fd3b667998948d9bfb486825a4056a50",
-    reason: "The exact local Git blob and deployed same-name migration-history SQL checksum are pinned to production version 20261214130212. Read-only inspection confirms the live private implementation has since drifted from that applied migration and no longer contains the paid-before-completion guard. A new forward-only PR migration restores the guard on the schema snapshot; the historical migration is represented by its verified history row and is not replayed."
+    reason: "The exact local Git blob and deployed same-name migration-history SQL checksum are pinned to production version 20261214130212. The later production migration 20261218131020 intentionally redefined order completion as an operational fulfillment status rather than a payment assertion, replacing this older paid-before-completion guard. The historical file is represented by its verified production history row and is not replayed, preserving the later intended order lifecycle."
   }],
   ["20261214124340_finance_post_payroll_and_multicurrency_reporting.sql", {
     productionVersion: "20261214124340",
