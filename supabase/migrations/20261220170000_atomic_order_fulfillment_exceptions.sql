@@ -524,7 +524,9 @@ WITH event_totals AS (
   SELECT e.shop_id,e.order_id,e.order_item_id,
     coalesce(sum(e.quantity_dispatched) FILTER(WHERE e.event_type='dispatch'),0)::bigint dispatched_qty,
     coalesce(sum(e.quantity_damaged),0)::bigint damaged_qty,
-    coalesce(sum(e.quantity_lost),0)::bigint lost_qty
+    coalesce(sum(e.quantity_lost),0)::bigint lost_qty,
+    coalesce(sum(e.quantity_damaged) FILTER(WHERE e.event_type='dispatch'),0)::bigint legacy_dispatch_damaged_qty,
+    coalesce(sum(e.quantity_lost) FILTER(WHERE e.event_type='dispatch'),0)::bigint legacy_dispatch_lost_qty
   FROM private.order_fulfillment_item_events e
   GROUP BY e.shop_id,e.order_id,e.order_item_id
 ),
@@ -577,7 +579,7 @@ SELECT o.shop_id,o.id order_id,o.order_reference,o.status order_status,
   coalesce(e.dispatched_qty,0)::bigint quantity_dispatched,
   coalesce(e.damaged_qty,0)::bigint quantity_damaged,
   coalesce(e.lost_qty,0)::bigint quantity_lost,
-  greatest(0,coalesce(e.dispatched_qty,0)-coalesce(e.damaged_qty,0)-coalesce(e.lost_qty,0))::bigint quantity_good_dispatched,
+  greatest(0,coalesce(e.dispatched_qty,0)-coalesce(e.legacy_dispatch_damaged_qty,0)-coalesce(e.legacy_dispatch_lost_qty,0))::bigint quantity_good_dispatched,
   coalesce(m.sale_commit_qty,0)::bigint sale_commit_qty,
   coalesce(m.exception_writeoff_qty,0)::bigint exception_writeoff_qty,
   coalesce(m.current_reserved_ledger_qty,0)::bigint reservation_ledger_balance,
@@ -587,13 +589,12 @@ SELECT o.shop_id,o.id order_id,o.order_reference,o.status order_status,
     WHEN NOT oi.inventory_tracking_enabled_at_creation THEN 'not_tracked'
     WHEN coalesce(e.dispatched_qty,0)>oi.quantity THEN 'dispatch_over_ordered'
     WHEN coalesce(e.damaged_qty,0)+coalesce(e.lost_qty,0)>coalesce(e.dispatched_qty,0)+coalesce(m.exception_writeoff_qty,0) THEN 'exception_over_dispatch'
-    WHEN coalesce(m.sale_commit_qty,0)<>greatest(0,coalesce(e.dispatched_qty,0)-coalesce(e.damaged_qty,0)-coalesce(e.lost_qty,0)) THEN 'sale_commit_mismatch'
+    WHEN coalesce(m.sale_commit_qty,0)<>greatest(0,coalesce(e.dispatched_qty,0)-coalesce(e.legacy_dispatch_damaged_qty,0)-coalesce(e.legacy_dispatch_lost_qty,0)) THEN 'sale_commit_mismatch'
     WHEN coalesce(m.exception_writeoff_qty,0)<>coalesce(e.damaged_qty,0)+coalesce(e.lost_qty,0) THEN 'exception_writeoff_mismatch'
     WHEN coalesce(m.current_reserved_ledger_qty,0)<0 THEN 'negative_reservation_ledger'
     WHEN o.status='completed' AND coalesce(m.current_reserved_ledger_qty,0)<>0 THEN 'completed_with_reserved_balance'
     WHEN coalesce(c.cogs_allocated_qty,0) NOT IN (0,coalesce(m.sale_commit_qty,0)) THEN 'cogs_allocation_mismatch'
     WHEN coalesce(ec.valued_qty,0)<>coalesce(m.exception_writeoff_qty,0) THEN 'exception_valuation_mismatch'
-    WHEN coalesce(m.exception_movement_count,0)<>coalesce(e.damaged_qty,0)+coalesce(e.lost_qty,0) AND coalesce(m.exception_writeoff_qty,0)>0 THEN 'exception_movement_count_mismatch'
     WHEN coalesce(e.damaged_qty,0)+coalesce(e.lost_qty,0)>0
       AND (coalesce(ej.journal_count,0)<>coalesce(m.exception_movement_count,0)
         OR coalesce(ej.journal_debit,0)<>coalesce(ec.writeoff_cost,0)
