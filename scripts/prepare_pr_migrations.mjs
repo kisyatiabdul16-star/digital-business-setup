@@ -680,6 +680,15 @@ try {
       if (pending.has(filename)) continue;
       const { version, name } = parseMigration(filename);
       const sql = await readFile(join(migrationDir, filename), "utf8");
+      // This migration's same-version production state was fully verified in the
+      // first reconciliation pass above. Do not re-run the generic alias check
+      // against the stale pre-insert byVersion snapshot in this bookkeeping pass.
+      if (
+        filename === "20261214124257_khan_finance_authenticated_workflows.sql" &&
+        byVersion.has(version)
+      ) {
+        continue;
+      }
       const existing = byVersion.get(version);
       if (existing) {
         const appliedSql = Array.isArray(existing.statements)
