@@ -36,12 +36,12 @@ BEGIN
     (v_shop, NULL, repeat('d',64), 'staff', 'active'),
     (v_shop, NULL, repeat('e',64), 'staff', 'active'),
     (v_shop, NULL, repeat('f',64), 'staff', 'active'),
-    (v_shop, NULL, repeat('g',64), 'manager', 'revoked'),
-    (v_shop, NULL, repeat('h',64), 'manager', 'active'),
-    (v_mismatch_shop, v_user, repeat('i',64), 'owner', 'active');
+    (v_shop, NULL, repeat('7',64), 'manager', 'revoked'),
+    (v_shop, NULL, repeat('8',64), 'manager', 'active'),
+    (v_mismatch_shop, v_user, repeat('9',64), 'owner', 'active');
 
   UPDATE private.whatsapp_merchant_operators SET revoked_at=now()
-  WHERE shop_id=v_shop AND sender_hash IN (repeat('g',64),repeat('h',64));
+  WHERE shop_id=v_shop AND sender_hash IN (repeat('7',64),repeat('8',64));
 
   INSERT INTO private.whatsapp_operator_location_access
     (shop_id, sender_hash, location_id, granted_by_sender_hash)
@@ -115,9 +115,9 @@ DECLARE
   v_staff_b text := repeat('d',64);
   v_unassigned text := repeat('e',64);
   v_inactive_staff text := repeat('f',64);
-  v_revoked_manager text := repeat('g',64);
-  v_stale_revoked_manager text := repeat('h',64);
-  v_mismatched_owner text := repeat('i',64);
+  v_revoked_manager text := repeat('7',64);
+  v_stale_revoked_manager text := repeat('8',64);
+  v_mismatched_owner text := repeat('9',64);
   v_result jsonb;
   v_call text;
   v_fn text;
