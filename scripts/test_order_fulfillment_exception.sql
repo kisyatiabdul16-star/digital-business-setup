@@ -309,6 +309,28 @@ BEGIN
     RAISE EXCEPTION 'Combined damaged/lost exception failed: %',v_result;
   END IF;
 
+  -- Historical dispatch rows may carry damaged/lost fields; they must not require a new exception journal.
+  v_product := pg_temp.seed_product(v_shop,'CI Legacy Dispatch Damage');
+  SELECT order_id,order_item_id INTO v_order,v_item
+  FROM pg_temp.seed_order_item(v_shop,v_product,NULL,2,'CI-EXC-LEGACY-DISPATCH');
+  PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_a,v_product,NULL,2,100,'TZS');
+  PERFORM pg_temp.seed_reservation(v_shop,v_order,v_item,v_loc_a,v_product,NULL,2);
+  PERFORM pg_temp.seed_good_dispatch(v_shop,v_order,v_item,v_loc_a,v_product,NULL,1,v_user);
+  UPDATE private.order_fulfillment_item_events
+  SET quantity_dispatched=2,quantity_damaged=1
+  WHERE shop_id=v_shop AND order_id=v_order AND order_item_id=v_item
+    AND event_type='dispatch' AND note='CI good-unit dispatch seed';
+  SELECT * INTO v_reconciliation
+  FROM private.order_fulfillment_reconciliation r
+  WHERE r.shop_id=v_shop AND r.order_id=v_order AND r.order_item_id=v_item;
+  IF v_reconciliation.quantity_dispatched<>2
+     OR v_reconciliation.quantity_good_dispatched<>1
+     OR v_reconciliation.sale_commit_qty<>1
+     OR v_reconciliation.exception_writeoff_qty<>0
+     OR v_reconciliation.reconciliation_status<>'reconciled' THEN
+    RAISE EXCEPTION 'Legacy dispatch damage was incorrectly treated as a new writeoff: %',row_to_json(v_reconciliation);
+  END IF;
+
   -- Partial good dispatch plus later delivery exception must reconcile without a second sale_commit.
   v_product := pg_temp.seed_product(v_shop,'CI Partial Good Plus Exception');
   SELECT order_id,order_item_id INTO v_order,v_item
