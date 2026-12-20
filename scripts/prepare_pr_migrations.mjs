@@ -255,6 +255,34 @@ const reviewedHistoricalAliases = new Map([
 // function is present in the schema snapshot. Reconcile only against pinned live
 // function identity, SECURITY DEFINER settings, ACL, and private source-table controls.
 const reviewedLiveFunctionAliases = new Map([
+  ["20261214180000_order_inventory_finalize_by_reservation_ledger.sql", {
+    localGitBlobSha: "929cf50dad2083f19e60e707818c70d302b4829a",
+    functionSchema: "private",
+    functionSignature: "private.finalize_order_inventory_reservation()",
+    liveFunctionMd5: "2821050e69a19cbd8b9a57019a1f8ee2",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE",
+    sourceTable: "private.inventory_movements",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+    expectedColumns: [
+      "shop_id:uuid", "location_id:uuid", "product_id:uuid", "movement_type:text",
+      "quantity:bigint", "delta_on_hand:bigint", "delta_reserved:bigint",
+      "reference_type:text", "reference_id:uuid", "request_id:uuid", "note:text"
+    ],
+    relatedTables: [{
+      schema: "private",
+      name: "inventory_balances",
+      expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+      expectedColumns: ["id:uuid", "shop_id:uuid", "location_id:uuid", "product_id:uuid",
+        "on_hand:bigint", "reserved:bigint", "updated_at:timestamp with time zone"]
+    }],
+    expectedTrigger: {
+      table: "public.orders",
+      name: "orders_finalize_inventory_reservation",
+      definition: "CREATE TRIGGER orders_finalize_inventory_reservation AFTER UPDATE OF status ON public.orders FOR EACH ROW EXECUTE FUNCTION private.finalize_order_inventory_reservation()"
+    },
+    reason: "Production has no retained migration-history row for this historical trigger migration, but the exact function is deployed. The local Git blob and live function-definition checksum are pinned; the function is SECURITY DEFINER with an empty search_path and EXECUTE restricted to postgres. The order-status trigger is independently verified, and both private inventory tables have RLS enabled, no client policies or client/service-role grants, and the required ledger/balance columns. Represent this already-deployed reservation finalizer in the isolated CI clone without replaying historical SQL."
+  }],
   ["20261214120000_whatsapp_stock_transfer_partial_receiving.sql", {
     localGitBlobSha: "6a4bf1853ab65b723ff1cdaff59011d60a8f3a36",
     functionSignature: "public.whatsapp_receive_stock_transfer(uuid,text,text,uuid,bigint,bigint,bigint,text)",
@@ -952,8 +980,8 @@ try {
                     where acl.privilege_type = 'EXECUTE') as grants
             from pg_proc p
             join pg_namespace n on n.oid=p.pronamespace
-            where n.nspname='public' and p.oid=$1::regprocedure
-          `, [liveAlias.functionSignature]);
+            where n.nspname=$2 and p.oid=$1::regprocedure
+          `, [liveAlias.functionSignature, liveAlias.functionSchema ?? "public"]);
           const live = liveCheck.rows[0];
           const [sourceSchema, sourceTableName] = liveAlias.sourceTable.split(".");
           const tableCheck = await productionClient.query(`
@@ -981,6 +1009,47 @@ try {
           `, [sourceSchema, sourceTableName]);
           const availableColumns = new Set(columnCheck.rows.map((row) => row.field));
           const missingColumns = liveAlias.expectedColumns.filter((column) => !availableColumns.has(column));
+          const relatedTableChecks = [];
+          for (const expected of liveAlias.relatedTables ?? []) {
+            const relatedTableResult = await productionClient.query(`
+              select c.relrowsecurity as rls_enabled,
+                     (select string_agg(
+                       case when acl.grantee=0 then 'PUBLIC' else grantee_role.rolname end
+                       || ':' || acl.privilege_type,
+                       ',' order by case when acl.grantee=0 then 'PUBLIC' else grantee_role.rolname end,
+                                acl.privilege_type
+                     )
+                      from aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) as acl
+                      left join pg_roles grantee_role on grantee_role.oid=acl.grantee) as grants,
+                     (select count(*)::integer from pg_policies
+                      where schemaname=$1 and tablename=$2) as policy_count
+              from pg_class c join pg_namespace n on n.oid=c.relnamespace
+              where n.nspname=$1 and c.relname=$2
+            `, [expected.schema, expected.name]);
+            const relatedTable = relatedTableResult.rows[0];
+            const relatedColumnsResult = await productionClient.query(`
+              select column_name || ':' || data_type as field
+              from information_schema.columns where table_schema=$1 and table_name=$2
+            `, [expected.schema, expected.name]);
+            const relatedAvailableColumns = new Set(relatedColumnsResult.rows.map((row) => row.field));
+            const relatedMissingColumns = expected.expectedColumns.filter((column) => !relatedAvailableColumns.has(column));
+            relatedTableChecks.push({expected, actual: relatedTable, missingColumns: relatedMissingColumns});
+          }
+          const invalidRelatedTables = relatedTableChecks.filter(({expected,actual,missingColumns}) =>
+            !actual || actual.rls_enabled !== true ||
+            actual.grants !== expected.expectedTableGrants ||
+            actual.policy_count !== 0 || missingColumns.length > 0
+          );
+          let actualTrigger = null;
+          if (liveAlias.expectedTrigger) {
+            const triggerResult = await productionClient.query(`
+              select pg_get_triggerdef(t.oid) as definition
+              from pg_trigger t
+              where t.tgrelid=$1::regclass and t.tgname=$2
+                and not t.tgisinternal and t.tgfoid=$3::regprocedure
+            `, [liveAlias.expectedTrigger.table, liveAlias.expectedTrigger.name, liveAlias.functionSignature]);
+            actualTrigger = triggerResult.rows[0]?.definition ?? null;
+          }
           if (
             localBlobSha !== liveAlias.localGitBlobSha ||
             !live ||
@@ -992,7 +1061,9 @@ try {
             table.rls_enabled !== true ||
             table.grants !== liveAlias.expectedTableGrants ||
             table.policy_count !== 0 ||
-            missingColumns.length > 0
+            missingColumns.length > 0 ||
+            invalidRelatedTables.length > 0 ||
+            (liveAlias.expectedTrigger && actualTrigger !== liveAlias.expectedTrigger.definition)
           ) {
             throw new Error(
               `Live-function historical migration ${filename} failed its pinned identity/security checks. ` +
@@ -1003,7 +1074,8 @@ try {
                 functionConfig: live?.function_config, expectedFunctionConfig: liveAlias.expectedFunctionConfig,
                 grants: live?.grants, expectedGrants: liveAlias.expectedGrants,
                 table, expectedTableGrants: liveAlias.expectedTableGrants,
-                missingColumns
+                missingColumns, relatedTableChecks, actualTrigger,
+                expectedTrigger: liveAlias.expectedTrigger
               })
             );
           }
