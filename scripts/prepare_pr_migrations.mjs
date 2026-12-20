@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261215182429_fix_stock_transfer_request_operator_role_scope.sql", {
+    productionVersion: "20261215182429",
+    productionName: "fix_stock_transfer_request_operator_role_scope",
+    localGitBlobSha: "7c38c7ab417273b6842209e4f95da97971558ad9",
+    productionSqlMd5: "260a3cfb0d3d14aa417c697059c05776",
+    reason: "The exact local Git blob is pinned to the same-version production history row, and the exact deployed SQL checksum is pinned. The deployed SQL implements the same separate operator-role and existing-transfer-status variables, validates an active owner/manager, preserves idempotent retries, and records the operator role in the transfer event. The live RPC is independently pinned by its SECURITY DEFINER definition hash, empty search_path, and postgres/service_role-only EXECUTE grant in the live-function alias check. This is a formatting-only local history variant; represent the deployed row without replay."
+  }],
   ["20261214250000_whatsapp_full_refund_ledger_and_callback_validation.sql", {
     productionVersion: "20261214071950",
     productionName: "whatsapp_full_refund_ledger_and_callback_validation",
