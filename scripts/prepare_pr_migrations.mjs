@@ -325,6 +325,40 @@ const reviewedHistoricalAliases = new Map([
 // function is present in the schema snapshot. Reconcile only against pinned live
 // function identity, SECURITY DEFINER settings, ACL, and private source-table controls.
 const reviewedLiveFunctionAliases = new Map([
+  ["20261216054500_whatsapp_variant_catalog_sync.sql", {
+    localGitBlobSha: "a75857a321b6d8cbb076ede5b15e5f4f15b48c24",
+    functionSignature: "private.queue_whatsapp_variant_catalog_change()",
+    functionSchema: "private",
+    liveFunctionMd5: "5ef8861a045ba37f2840915f704108fd",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "PUBLIC:EXECUTE,postgres:EXECUTE",
+    sourceTable: "private.whatsapp_catalog_variant_items",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:DELETE,service_role:INSERT,service_role:SELECT,service_role:UPDATE",
+    expectedColumns: ["shop_id:uuid", "product_id:uuid", "variant_id:uuid", "catalog_id:text",
+      "product_item_id:text", "retailer_id:text", "synced_hash:text", "synced_at:timestamp with time zone"],
+    expectedTrigger: {
+      table: "private.product_variants",
+      name: "product_variants_queue_whatsapp_catalog",
+      definition: "CREATE TRIGGER product_variants_queue_whatsapp_catalog AFTER INSERT OR DELETE OR UPDATE ON private.product_variants FOR EACH ROW EXECUTE FUNCTION private.queue_whatsapp_variant_catalog_change()"
+    },
+    additionalFunctions: [
+      {
+        functionSignature: "private.whatsapp_product_catalog_snapshot(uuid,uuid)",
+        functionSchema: "private",
+        liveFunctionMd5: "00ca650d12d90e3147dde2f9e34c4c02",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "postgres:EXECUTE"
+      },
+      {
+        functionSignature: "private.queue_whatsapp_catalog_product(uuid,uuid)",
+        functionSchema: "private",
+        liveFunctionMd5: "09a1db87e35a46ab5764121a1cc55d87",
+        expectedFunctionConfig: 'search_path=""',
+        expectedGrants: "postgres:EXECUTE"
+      }
+    ],
+    reason: "Production has no retained migration-history row for this historical variant catalog migration, but the exact local Git blob is pinned and the deployed catalog table, snapshot/queue functions, and product_variants trigger were independently verified. The trigger and helper functions are SECURITY DEFINER with empty search_path; only the trigger helper has the expected trigger-only PUBLIC/ postgres EXECUTE ACL, while snapshot/queue helpers are postgres-only. The private variant catalog mapping table has RLS enabled, no client policies, service_role limited to its catalog operations, and the expected columns. Represent the deployed catalog sync in the isolated CI clone without replaying historical SQL."
+  }],
   ["20261215182429_fix_stock_transfer_request_operator_role_scope.sql", {
     localGitBlobSha: "7c38c7ab417273b6842209e4f95da97971558ad9",
     functionSignature: "public.whatsapp_create_stock_transfer(uuid,text,text,text,bigint,text,uuid,text)",
