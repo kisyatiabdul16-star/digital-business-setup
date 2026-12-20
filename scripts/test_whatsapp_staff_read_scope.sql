@@ -19,7 +19,7 @@ BEGIN
   INSERT INTO auth.users (id) VALUES (v_user);
 
   INSERT INTO public.shops (owner_id, shop_name, slug, phone_whatsapp)
-  VALUES (v_user, 'CI Staff Scope Test', 'ci-staff-scope-test', '+255700000001')
+  VALUES (v_user, 'CI Staff Scope Test', 'ci-staff-scope-test', '255700000001')
   RETURNING id INTO v_shop;
 
   SELECT id INTO v_main_location
