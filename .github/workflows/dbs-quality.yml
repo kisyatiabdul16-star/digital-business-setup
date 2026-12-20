@@ -157,7 +157,15 @@ jobs:
             --health-interval=2s --health-timeout=3s --health-retries=60 \
             supabase/postgres:15.8.1.085
           for attempt in $(seq 1 60); do
-            if docker inspect --format='{{.State.Health.Status}}' khan-ci-postgres | grep -q '^healthy
+            if docker inspect --format='{{.State.Health.Status}}' khan-ci-postgres | grep -q healthy; then
+              echo "Isolated PostgreSQL is ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs khan-ci-postgres
+          echo "::error::Isolated PostgreSQL did not become healthy within 120 seconds."
+          exit 1
       - name: Prepare explicit Supabase PostgreSQL connection
         shell: bash
         run: |
