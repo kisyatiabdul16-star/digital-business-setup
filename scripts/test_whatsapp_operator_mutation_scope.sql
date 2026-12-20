@@ -55,6 +55,26 @@ $fixture$;
 GRANT USAGE ON SCHEMA public, private TO service_role;
 GRANT EXECUTE ON FUNCTION private.whatsapp_inventory_update_stock_at_location(text,text,text,text,bigint,uuid,text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.whatsapp_create_branch_purchase_request(uuid,text,text,text,text,uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_create_supplier(uuid,text,text,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_create_supplier(uuid,text,text,text) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_create_purchase_order(uuid,uuid,uuid,bigint,numeric,text,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_create_purchase_order(uuid,uuid,uuid,bigint,numeric,text,uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_create_purchase_order_by_name(uuid,text,text,bigint,numeric,text,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_create_purchase_order_by_name(uuid,text,text,bigint,numeric,text,uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_register_supplier_invoice(uuid,text,text,numeric,date,date,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_register_supplier_invoice(uuid,text,text,numeric,date,date,text,uuid,uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_record_supplier_invoice_payment(uuid,text,numeric,text,text,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_record_supplier_invoice_payment(uuid,text,numeric,text,text,text,uuid,uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_apply_supplier_credit_note(uuid,text,text,text,numeric,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_apply_supplier_credit_note(uuid,text,text,text,numeric,text,uuid,uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_receive_purchase_order(uuid,text,text,bigint,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_receive_purchase_order(uuid,text,text,bigint,text,uuid,uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_receive_purchase_order_inspected(uuid,text,text,bigint,bigint,text,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_receive_purchase_order_inspected(uuid,text,text,bigint,bigint,text,text,uuid,uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_submit_purchase_order(uuid,text,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_submit_purchase_order(uuid,text,uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_set_purchase_order_commitment(uuid,text,date,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_set_purchase_order_commitment(uuid,text,date,uuid) TO service_role;
 
 SET LOCAL ROLE service_role;
 
@@ -79,28 +99,28 @@ DECLARE
   v_other_shop uuid := gen_random_uuid();
   v_calls text[];
   v_new_signatures text[] := ARRAY[
-    'public.whatsapp_create_supplier(uuid,text,text,text,text)',
-    'public.whatsapp_create_purchase_order(uuid,text,uuid,uuid,bigint,numeric,text,uuid)',
-    'public.whatsapp_create_purchase_order_by_name(uuid,text,text,text,bigint,numeric,text,uuid)',
-    'public.whatsapp_register_supplier_invoice(uuid,text,text,text,numeric,date,date,text,uuid,uuid)',
-    'public.whatsapp_record_supplier_invoice_payment(uuid,text,text,numeric,text,text,text,uuid,uuid)',
-    'public.whatsapp_apply_supplier_credit_note(uuid,text,text,text,text,numeric,text,uuid,uuid)',
-    'public.whatsapp_receive_purchase_order(uuid,text,text,text,bigint,text,uuid,uuid)',
-    'public.whatsapp_receive_purchase_order_inspected(uuid,text,text,text,bigint,bigint,text,text,uuid,uuid)',
-    'public.whatsapp_submit_purchase_order(uuid,text,text,uuid)',
-    'public.whatsapp_set_purchase_order_commitment(uuid,text,text,date,uuid)'
+    'public.whatsapp_create_supplier_authorized(uuid,text,text,text,text)',
+    'public.whatsapp_create_purchase_order_authorized(uuid,text,uuid,uuid,bigint,numeric,text,uuid)',
+    'public.whatsapp_create_purchase_order_by_name_authorized(uuid,text,text,text,bigint,numeric,text,uuid)',
+    'public.whatsapp_register_supplier_invoice_authorized(uuid,text,text,text,numeric,date,date,text,uuid,uuid)',
+    'public.whatsapp_record_supplier_invoice_payment_authorized(uuid,text,text,numeric,text,text,text,uuid,uuid)',
+    'public.whatsapp_apply_supplier_credit_note_authorized(uuid,text,text,text,text,numeric,text,uuid,uuid)',
+    'public.whatsapp_receive_purchase_order_authorized(uuid,text,text,text,bigint,text,uuid,uuid)',
+    'public.whatsapp_receive_purchase_order_inspected_authorized(uuid,text,text,text,bigint,bigint,text,text,uuid,uuid)',
+    'public.whatsapp_submit_purchase_order_authorized(uuid,text,text,uuid)',
+    'public.whatsapp_set_purchase_order_commitment_authorized(uuid,text,text,date,uuid)'
   ];
   v_old_signatures text[] := ARRAY[
-    'public.whatsapp_create_supplier(uuid,text,text,text)',
-    'public.whatsapp_create_purchase_order(uuid,uuid,uuid,bigint,numeric,text,uuid)',
-    'public.whatsapp_create_purchase_order_by_name(uuid,text,text,bigint,numeric,text,uuid)',
-    'public.whatsapp_register_supplier_invoice(uuid,text,text,numeric,date,date,text,uuid,uuid)',
-    'public.whatsapp_record_supplier_invoice_payment(uuid,text,numeric,text,text,text,uuid,uuid)',
-    'public.whatsapp_apply_supplier_credit_note(uuid,text,text,text,numeric,text,uuid,uuid)',
-    'public.whatsapp_receive_purchase_order(uuid,text,text,bigint,text,uuid,uuid)',
-    'public.whatsapp_receive_purchase_order_inspected(uuid,text,text,bigint,bigint,text,text,uuid,uuid)',
-    'public.whatsapp_submit_purchase_order(uuid,text,uuid)',
-    'public.whatsapp_set_purchase_order_commitment(uuid,text,date,uuid)'
+    'public.whatsapp_create_supplier_authorized(uuid,text,text,text)',
+    'public.whatsapp_create_purchase_order_authorized(uuid,uuid,uuid,bigint,numeric,text,uuid)',
+    'public.whatsapp_create_purchase_order_by_name_authorized(uuid,text,text,bigint,numeric,text,uuid)',
+    'public.whatsapp_register_supplier_invoice_authorized(uuid,text,text,numeric,date,date,text,uuid,uuid)',
+    'public.whatsapp_record_supplier_invoice_payment_authorized(uuid,text,numeric,text,text,text,uuid,uuid)',
+    'public.whatsapp_apply_supplier_credit_note_authorized(uuid,text,text,text,numeric,text,uuid,uuid)',
+    'public.whatsapp_receive_purchase_order_authorized(uuid,text,text,bigint,text,uuid,uuid)',
+    'public.whatsapp_receive_purchase_order_inspected_authorized(uuid,text,text,bigint,bigint,text,text,uuid,uuid)',
+    'public.whatsapp_submit_purchase_order_authorized(uuid,text,uuid)',
+    'public.whatsapp_set_purchase_order_commitment_authorized(uuid,text,date,uuid)'
   ];
 BEGIN
   IF current_user <> 'service_role' THEN
@@ -117,8 +137,11 @@ BEGIN
   END LOOP;
 
   FOREACH v_fn IN ARRAY v_old_signatures LOOP
-    IF to_regprocedure(v_fn) IS NOT NULL THEN
-      RAISE EXCEPTION 'Legacy unscoped RPC overload still exists: %',v_fn;
+    IF to_regprocedure(v_fn) IS NULL
+       OR NOT has_function_privilege('service_role',v_fn,'EXECUTE')
+       OR has_function_privilege('anon',v_fn,'EXECUTE')
+       OR has_function_privilege('authenticated',v_fn,'EXECUTE') THEN
+      RAISE EXCEPTION 'Legacy RPC compatibility path is not service-role-only: %',v_fn;
     END IF;
   END LOOP;
 
@@ -194,8 +217,8 @@ BEGIN
   IF NOT v_rejected THEN RAISE EXCEPTION 'An already-active sender hash was invited again'; END IF;
 
   -- Owner and manager can perform shop-wide supplier/PO actions.
-  PERFORM public.whatsapp_create_supplier(v_shop,v_owner,'CI Owner Supplier',NULL,NULL);
-  PERFORM public.whatsapp_create_supplier(v_shop,v_manager,'CI Manager Supplier',NULL,NULL);
+  PERFORM public.whatsapp_create_supplier_authorized(v_shop,v_owner,'CI Owner Supplier',NULL,NULL);
+  PERFORM public.whatsapp_create_supplier_authorized(v_shop,v_manager,'CI Manager Supplier',NULL,NULL);
   v_result := public.whatsapp_create_purchase_order_by_name(
     v_shop,v_manager,'CI Manager Supplier','CI Mutation Product',2,50,'TZS',NULL
   );
@@ -264,16 +287,16 @@ BEGIN
 
   -- A manager must pass the final authorization guard on every protected RPC.
   v_calls := ARRAY[
-    format('SELECT public.whatsapp_create_supplier(%L::uuid,%L::text,NULL::text,NULL::text,NULL::text)',v_shop,v_manager),
-    format('SELECT public.whatsapp_create_purchase_order(%L::uuid,%L::text,NULL::uuid,NULL::uuid,NULL::bigint,NULL::numeric,NULL::text,NULL::uuid)',v_shop,v_manager),
-    format('SELECT public.whatsapp_create_purchase_order_by_name(%L::uuid,%L::text,NULL::text,NULL::text,NULL::bigint,NULL::numeric,NULL::text,NULL::uuid)',v_shop,v_manager),
-    format('SELECT public.whatsapp_register_supplier_invoice(%L::uuid,%L::text,NULL::text,NULL::text,NULL::numeric,NULL::date,NULL::date,NULL::text,NULL::uuid,NULL::uuid)',v_shop,v_manager),
-    format('SELECT public.whatsapp_record_supplier_invoice_payment(%L::uuid,%L::text,NULL::text,NULL::numeric,NULL::text,NULL::text,NULL::text,NULL::uuid,NULL::uuid)',v_shop,v_manager),
-    format('SELECT public.whatsapp_apply_supplier_credit_note(%L::uuid,%L::text,NULL::text,NULL::text,NULL::text,NULL::numeric,NULL::text,NULL::uuid,NULL::uuid)',v_shop,v_manager),
-    format('SELECT public.whatsapp_receive_purchase_order(%L::uuid,%L::text,NULL::text,NULL::text,NULL::bigint,NULL::text,NULL::uuid,NULL::uuid)',v_shop,v_manager),
-    format('SELECT public.whatsapp_receive_purchase_order_inspected(%L::uuid,%L::text,NULL::text,NULL::text,NULL::bigint,NULL::bigint,NULL::text,NULL::text,NULL::uuid,NULL::uuid)',v_shop,v_manager),
-    format('SELECT public.whatsapp_submit_purchase_order(%L::uuid,%L::text,NULL::text,NULL::uuid)',v_shop,v_manager),
-    format('SELECT public.whatsapp_set_purchase_order_commitment(%L::uuid,%L::text,NULL::text,NULL::date,NULL::uuid)',v_shop,v_manager)
+    format('SELECT public.whatsapp_create_supplier_authorized(%L::uuid,%L::text,NULL::text,NULL::text,NULL::text)',v_shop,v_manager),
+    format('SELECT public.whatsapp_create_purchase_order_authorized(%L::uuid,%L::text,NULL::uuid,NULL::uuid,NULL::bigint,NULL::numeric,NULL::text,NULL::uuid)',v_shop,v_manager),
+    format('SELECT public.whatsapp_create_purchase_order_by_name_authorized(%L::uuid,%L::text,NULL::text,NULL::text,NULL::bigint,NULL::numeric,NULL::text,NULL::uuid)',v_shop,v_manager),
+    format('SELECT public.whatsapp_register_supplier_invoice_authorized(%L::uuid,%L::text,NULL::text,NULL::text,NULL::numeric,NULL::date,NULL::date,NULL::text,NULL::uuid,NULL::uuid)',v_shop,v_manager),
+    format('SELECT public.whatsapp_record_supplier_invoice_payment_authorized(%L::uuid,%L::text,NULL::text,NULL::numeric,NULL::text,NULL::text,NULL::text,NULL::uuid,NULL::uuid)',v_shop,v_manager),
+    format('SELECT public.whatsapp_apply_supplier_credit_note_authorized(%L::uuid,%L::text,NULL::text,NULL::text,NULL::text,NULL::numeric,NULL::text,NULL::uuid,NULL::uuid)',v_shop,v_manager),
+    format('SELECT public.whatsapp_receive_purchase_order_authorized(%L::uuid,%L::text,NULL::text,NULL::text,NULL::bigint,NULL::text,NULL::uuid,NULL::uuid)',v_shop,v_manager),
+    format('SELECT public.whatsapp_receive_purchase_order_inspected_authorized(%L::uuid,%L::text,NULL::text,NULL::text,NULL::bigint,NULL::bigint,NULL::text,NULL::text,NULL::uuid,NULL::uuid)',v_shop,v_manager),
+    format('SELECT public.whatsapp_submit_purchase_order_authorized(%L::uuid,%L::text,NULL::text,NULL::uuid)',v_shop,v_manager),
+    format('SELECT public.whatsapp_set_purchase_order_commitment_authorized(%L::uuid,%L::text,NULL::text,NULL::date,NULL::uuid)',v_shop,v_manager)
   ];
   FOREACH v_call IN ARRAY v_calls LOOP
     BEGIN
@@ -288,16 +311,16 @@ BEGIN
 
   -- Staff must be rejected by every shop-wide supplier/PO mutation.
   v_calls := ARRAY[
-    format('SELECT public.whatsapp_create_supplier(%L::uuid,%L::text,NULL::text,NULL::text,NULL::text)',v_shop,v_staff_a),
-    format('SELECT public.whatsapp_create_purchase_order(%L::uuid,%L::text,NULL::uuid,NULL::uuid,NULL::bigint,NULL::numeric,NULL::text,NULL::uuid)',v_shop,v_staff_a),
-    format('SELECT public.whatsapp_create_purchase_order_by_name(%L::uuid,%L::text,NULL::text,NULL::text,NULL::bigint,NULL::numeric,NULL::text,NULL::uuid)',v_shop,v_staff_a),
-    format('SELECT public.whatsapp_register_supplier_invoice(%L::uuid,%L::text,NULL::text,NULL::text,NULL::numeric,NULL::date,NULL::date,NULL::text,NULL::uuid,NULL::uuid)',v_shop,v_staff_a),
-    format('SELECT public.whatsapp_record_supplier_invoice_payment(%L::uuid,%L::text,NULL::text,NULL::numeric,NULL::text,NULL::text,NULL::text,NULL::uuid,NULL::uuid)',v_shop,v_staff_a),
-    format('SELECT public.whatsapp_apply_supplier_credit_note(%L::uuid,%L::text,NULL::text,NULL::text,NULL::text,NULL::numeric,NULL::text,NULL::uuid,NULL::uuid)',v_shop,v_staff_a),
-    format('SELECT public.whatsapp_receive_purchase_order(%L::uuid,%L::text,NULL::text,NULL::text,NULL::bigint,NULL::text,NULL::uuid,NULL::uuid)',v_shop,v_staff_a),
-    format('SELECT public.whatsapp_receive_purchase_order_inspected(%L::uuid,%L::text,NULL::text,NULL::text,NULL::bigint,NULL::bigint,NULL::text,NULL::text,NULL::uuid,NULL::uuid)',v_shop,v_staff_a),
-    format('SELECT public.whatsapp_submit_purchase_order(%L::uuid,%L::text,NULL::text,NULL::uuid)',v_shop,v_staff_a),
-    format('SELECT public.whatsapp_set_purchase_order_commitment(%L::uuid,%L::text,NULL::text,NULL::date,NULL::uuid)',v_shop,v_staff_a)
+    format('SELECT public.whatsapp_create_supplier_authorized(%L::uuid,%L::text,NULL::text,NULL::text,NULL::text)',v_shop,v_staff_a),
+    format('SELECT public.whatsapp_create_purchase_order_authorized(%L::uuid,%L::text,NULL::uuid,NULL::uuid,NULL::bigint,NULL::numeric,NULL::text,NULL::uuid)',v_shop,v_staff_a),
+    format('SELECT public.whatsapp_create_purchase_order_by_name_authorized(%L::uuid,%L::text,NULL::text,NULL::text,NULL::bigint,NULL::numeric,NULL::text,NULL::uuid)',v_shop,v_staff_a),
+    format('SELECT public.whatsapp_register_supplier_invoice_authorized(%L::uuid,%L::text,NULL::text,NULL::text,NULL::numeric,NULL::date,NULL::date,NULL::text,NULL::uuid,NULL::uuid)',v_shop,v_staff_a),
+    format('SELECT public.whatsapp_record_supplier_invoice_payment_authorized(%L::uuid,%L::text,NULL::text,NULL::numeric,NULL::text,NULL::text,NULL::text,NULL::uuid,NULL::uuid)',v_shop,v_staff_a),
+    format('SELECT public.whatsapp_apply_supplier_credit_note_authorized(%L::uuid,%L::text,NULL::text,NULL::text,NULL::text,NULL::numeric,NULL::text,NULL::uuid,NULL::uuid)',v_shop,v_staff_a),
+    format('SELECT public.whatsapp_receive_purchase_order_authorized(%L::uuid,%L::text,NULL::text,NULL::text,NULL::bigint,NULL::text,NULL::uuid,NULL::uuid)',v_shop,v_staff_a),
+    format('SELECT public.whatsapp_receive_purchase_order_inspected_authorized(%L::uuid,%L::text,NULL::text,NULL::text,NULL::bigint,NULL::bigint,NULL::text,NULL::text,NULL::uuid,NULL::uuid)',v_shop,v_staff_a),
+    format('SELECT public.whatsapp_submit_purchase_order_authorized(%L::uuid,%L::text,NULL::text,NULL::uuid)',v_shop,v_staff_a),
+    format('SELECT public.whatsapp_set_purchase_order_commitment_authorized(%L::uuid,%L::text,NULL::text,NULL::date,NULL::uuid)',v_shop,v_staff_a)
   ];
   FOREACH v_call IN ARRAY v_calls LOOP
     v_rejected:=false;
@@ -313,7 +336,7 @@ BEGIN
   -- A valid sender from another shop cannot supply a foreign shop ID.
   v_rejected:=false;
   BEGIN
-    PERFORM public.whatsapp_create_supplier(v_other_shop,v_owner,'Cross Shop Supplier',NULL,NULL);
+    PERFORM public.whatsapp_create_supplier_authorized(v_other_shop,v_owner,'Cross Shop Supplier',NULL,NULL);
   EXCEPTION WHEN OTHERS THEN
     GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
     IF v_message='Active owner or manager required' THEN v_rejected:=true; ELSE RAISE; END IF;
@@ -331,7 +354,7 @@ BEGIN
 
   v_rejected:=false;
   BEGIN
-    PERFORM public.whatsapp_create_supplier(v_shop,v_manager,'Revoked Manager Supplier',NULL,NULL);
+    PERFORM public.whatsapp_create_supplier_authorized(v_shop,v_manager,'Revoked Manager Supplier',NULL,NULL);
   EXCEPTION WHEN OTHERS THEN
     GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
     IF v_message='Active owner or manager required' THEN v_rejected:=true; ELSE RAISE; END IF;
@@ -346,7 +369,7 @@ BEGIN
   END IF;
   v_rejected:=false;
   BEGIN
-    PERFORM public.whatsapp_create_supplier(v_shop,v_owner,'Mismatched Owner Supplier',NULL,NULL);
+    PERFORM public.whatsapp_create_supplier_authorized(v_shop,v_owner,'Mismatched Owner Supplier',NULL,NULL);
   EXCEPTION WHEN OTHERS THEN
     GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;
     IF v_message='Active owner or manager required' THEN v_rejected:=true; ELSE RAISE; END IF;
