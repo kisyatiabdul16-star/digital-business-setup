@@ -86,6 +86,10 @@ BEGIN
 END;
 $fixture$;
 
+-- The production schema is restored with --no-privileges in CI. Recreate only
+-- the schema-level access needed for the intended webhook execution role.
+GRANT USAGE ON SCHEMA public TO service_role;
+
 SET LOCAL ROLE service_role;
 
 DO $assertions$
