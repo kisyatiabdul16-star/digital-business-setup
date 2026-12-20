@@ -8,16 +8,16 @@ const migrationPrep = await readFile(new URL("./prepare_pr_migrations.mjs", impo
 const workflow = await readFile(new URL("../.github/workflows/dbs-quality.yml", import.meta.url), "utf8");
 
 const protectedRpcs = [
-  "whatsapp_create_supplier",
-  "whatsapp_create_purchase_order",
-  "whatsapp_create_purchase_order_by_name",
-  "whatsapp_register_supplier_invoice",
-  "whatsapp_record_supplier_invoice_payment",
-  "whatsapp_apply_supplier_credit_note",
-  "whatsapp_receive_purchase_order",
-  "whatsapp_receive_purchase_order_inspected",
-  "whatsapp_submit_purchase_order",
-  "whatsapp_set_purchase_order_commitment",
+  "whatsapp_create_supplier_authorized",
+  "whatsapp_create_purchase_order_authorized",
+  "whatsapp_create_purchase_order_by_name_authorized",
+  "whatsapp_register_supplier_invoice_authorized",
+  "whatsapp_record_supplier_invoice_payment_authorized",
+  "whatsapp_apply_supplier_credit_note_authorized",
+  "whatsapp_receive_purchase_order_authorized",
+  "whatsapp_receive_purchase_order_inspected_authorized",
+  "whatsapp_submit_purchase_order_authorized",
+  "whatsapp_set_purchase_order_commitment_authorized",
 ];
 
 assert.match(migration, /o\.status='active'[\s\S]*o\.revoked_at IS NULL[\s\S]*s\.status='active'/i);
@@ -27,7 +27,7 @@ for (const name of protectedRpcs) {
   assert.ok(migration.includes(`FUNCTION public.${name}(`), `missing guarded overload: ${name}`);
   assert.ok(migration.includes(`DROP FUNCTION IF EXISTS public.${name}(`), `missing legacy signature removal: ${name}`);
 }
-for (const name of protectedRpcs.filter(n => n !== "whatsapp_create_purchase_order")) {
+for (const name of protectedRpcs.filter(n => n !== "whatsapp_create_purchase_order_authorized")) {
   const start = webhook.indexOf(`rpc("${name}"`);
   assert.notEqual(start, -1, `missing webhook call: ${name}`);
   const end = webhook.indexOf("});", start);
@@ -36,6 +36,9 @@ for (const name of protectedRpcs.filter(n => n !== "whatsapp_create_purchase_ord
 }
 assert.match(migration, /public\.whatsapp_create_purchase_order\(p_shop_id,p_sender_hash,v_supplier,v_product/);
 assert.match(test, /Staff reached protected mutation RPC/);
+assert.match(test, /Legacy RPC compatibility path is not service-role-only/);
+assert.match(migration, /Legacy service-role-only RPCs remain until the new Edge Function is verified/);
+assert.doesNotMatch(migration, /DROP FUNCTION IF EXISTS public\\.whatsapp_/);
 assert.match(test, /cross-branch staff attempt/);
 assert.match(test, /revoked_at set/);
 assert.match(test, /owner-link integrity/);
