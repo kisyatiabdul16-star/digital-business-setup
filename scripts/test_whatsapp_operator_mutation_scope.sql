@@ -179,7 +179,7 @@ BEGIN
   END IF;
 
   v_result := public.whatsapp_complete_operator_invite(repeat('9',64),repeat('1',64));
-  IF v_result->>'linked' <> 'false' OR v_result->>'reason' IS DISTINCT FROM 'expired_or_used' THEN
+  IF v_result->>'linked' IS DISTINCT FROM 'false' OR v_result->>'reason' IS DISTINCT FROM 'expired_or_used' THEN
     RAISE EXCEPTION 'Expired operator invitation was accepted: %',v_result;
   END IF;
 
