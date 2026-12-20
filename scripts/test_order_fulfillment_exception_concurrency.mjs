@@ -36,6 +36,10 @@ try {
     [productId, shopId],
   );
   await seed.query(
+    "INSERT INTO private.inventory_product_settings(shop_id,product_id,tracking_enabled) VALUES ($1,$2,true)",
+    [shopId, productId],
+  );
+  await seed.query(
     `INSERT INTO public.orders(id,shop_id,order_reference,customer_name,customer_phone,total_amount,currency,status)
      VALUES ($1,$2,$3,'CI Concurrency Customer','255700000013',100,'TZS','confirmed')`,
     [orderId, shopId, orderReference],
