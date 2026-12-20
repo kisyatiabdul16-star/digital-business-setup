@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261214250000_whatsapp_full_refund_ledger_and_callback_validation.sql", {
+    productionVersion: "20261214071950",
+    productionName: "whatsapp_full_refund_ledger_and_callback_validation",
+    localGitBlobSha: "972e84ba39074acb81dcbf5f3874113e37928d37",
+    productionSqlMd5: "7b8f68ee6549797719b3768f7f0631b0",
+    reason: "The exact local Git blob and production-history SQL checksum are pinned to the deployed same-name migration row at version 20261214071950. Production retains the refund table with RLS enabled and postgres-only table privileges, the full-refund uniqueness constraints, and the active-intent uniqueness index. The live payment-result callback remains SECURITY DEFINER with an empty search_path and postgres-only EXECUTE after later payment-workflow shutdown hardening. Replaying this historical migration would restore service_role execution to a customer-payment callback that is intentionally disabled; represent the deployed history without replay and preserve current production ACLs."
+  }],
   ["20261214240000_whatsapp_payment_intent_idempotency_and_single_active_guard.sql", {
     productionVersion: "20261214070415",
     productionName: "whatsapp_payment_intent_idempotency_and_single_active_guard",
