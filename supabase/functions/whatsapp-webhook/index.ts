@@ -1980,7 +1980,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Usajili wa supplier unaruhusiwa kwa mmiliki au meneja pekee.";
     const parts = message.replace(/^SUPPLIER\s+ONGEZA\s+/i,"").split("|").map((part:string)=>part.trim());
     if (parts.length < 1 || parts.length > 3 || parts[0].length < 2) return "Tumia: SUPPLIER ONGEZA jina | simu | maelezo";
-    const created = await admin.rpc("whatsapp_create_supplier", {
+    const created = await admin.rpc("whatsapp_create_supplier_authorized", {
       p_shop_id:operator.shop_id,p_sender_hash:senderHash,p_supplier_name:parts[0],p_contact_phone:parts[1] || null,p_notes:parts[2] || null,
     });
     if (created.error) {
@@ -2042,7 +2042,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
   const invoiceMatch=message.match(/^PO\s+ANKARA\s+([A-Z0-9-]{3,40})\s*\|\s*(.{1,100}?)\s*\|\s*([0-9]{1,14}(?:\.[0-9]{1,2})?)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*(\d{4}-\d{2}-\d{2}|-)$/i);
   if(invoiceMatch) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kusajili ankara ya supplier kunaruhusiwa kwa mmiliki au meneja pekee.";
-    const result=await admin.rpc("whatsapp_register_supplier_invoice",{
+    const result=await admin.rpc("whatsapp_register_supplier_invoice_authorized",{
       p_shop_id:operator.shop_id,p_sender_hash:senderHash,p_order_reference:invoiceMatch[1].toUpperCase(),
       p_supplier_invoice_number:invoiceMatch[2].trim(),p_amount:Number(invoiceMatch[3]),
       p_invoice_date:invoiceMatch[4],p_due_date:invoiceMatch[5]==="-"?null:invoiceMatch[5],
@@ -2057,7 +2057,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
   if(paymentMatch) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kurekodi malipo ya supplier kunaruhusiwa kwa mmiliki au meneja pekee.";
     const method=paymentMatch[3].toLowerCase(),reference=paymentMatch[4].trim()==="-"?null:paymentMatch[4].trim();
-    const result=await admin.rpc("whatsapp_record_supplier_invoice_payment",{
+    const result=await admin.rpc("whatsapp_record_supplier_invoice_payment_authorized",{
       p_shop_id:operator.shop_id,p_sender_hash:senderHash,p_invoice_reference:paymentMatch[1].toUpperCase(),
       p_amount:Number(paymentMatch[2]),p_payment_method:method,p_payment_reference:reference,
       p_note:paymentMatch[5].trim(),p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"supplier-invoice-payment"),p_actor_user_id:operator.user_id||null,
@@ -2071,7 +2071,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
   const creditMatch=message.match(/^PO\s+CREDIT\s+(SI-[A-Z0-9]{8})\s*\|\s*(SC-[A-Z0-9]{8})\s*\|\s*(.{1,100}?)\s*\|\s*([0-9]{1,14}(?:\.[0-9]{1,2})?)\s*\|\s*(.{3,500})$/i);
   if(creditMatch) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kurekodi supplier credit note kunaruhusiwa kwa mmiliki au meneja pekee.";
-    const result=await admin.rpc("whatsapp_apply_supplier_credit_note",{
+    const result=await admin.rpc("whatsapp_apply_supplier_credit_note_authorized",{
       p_shop_id:operator.shop_id,p_sender_hash:senderHash,p_invoice_reference:creditMatch[1].toUpperCase(),
       p_claim_reference:creditMatch[2].toUpperCase(),p_credit_note_number:creditMatch[3].trim(),
       p_amount:Number(creditMatch[4]),p_note:creditMatch[5].trim(),
@@ -2441,7 +2441,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
   const poCreateMatch=message.match(/^PO\s+ANZA\s+(.{2,120}?)\s*\|\s*(.{2,160}?)\s*\|\s*([0-9]{1,10})\s*\|\s*([0-9]{1,12}(?:\.[0-9]{1,2})?)$/i);
   if(poCreateMatch) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kuandaa manunuzi kunaruhusiwa kwa mmiliki au meneja pekee.";
-    const created=await admin.rpc("whatsapp_create_purchase_order_by_name",{
+    const created=await admin.rpc("whatsapp_create_purchase_order_by_name_authorized",{
       p_shop_id:operator.shop_id,p_sender_hash:senderHash,p_supplier_name:poCreateMatch[1].trim(),p_product_name:poCreateMatch[2].trim(),
       p_quantity:Number(poCreateMatch[3]),p_unit_cost:Number(poCreateMatch[4]),p_currency:String(operator.currency || "TZS"),
       p_created_by:operator.user_id || null,
@@ -2560,7 +2560,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
   if (/^PO\s+TUMA\s+([A-Z0-9-]{3,40})$/i.test(message)) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kutuma purchase order kunaruhusiwa kwa mmiliki au meneja pekee.";
     const ref=message.match(/^PO\s+TUMA\s+([A-Z0-9-]{3,40})$/i)![1];
-    const result=await admin.rpc("whatsapp_submit_purchase_order",{p_shop_id:operator.shop_id,p_sender_hash:senderHash,p_order_reference:ref,p_actor_user_id:operator.user_id || null});
+    const result=await admin.rpc("whatsapp_submit_purchase_order_authorized",{p_shop_id:operator.shop_id,p_sender_hash:senderHash,p_order_reference:ref,p_actor_user_id:operator.user_id || null});
     if(result.error) {
       if((result.error.message||"").includes("approval required")) return "PO hii bado haijaidhinishwa. Tumia PO IDHINI rejea | sababu, kisha PO KUBALI rejea | sababu."; if((result.error.message||"").includes("Only draft")) return "Oda hii tayari imeshatumwa au imepokelewa. Angalia MANUNUZI.";
       return "Oda haijabadilishwa kuwa imetumwa. Hakiki rejea yake.";
@@ -2582,7 +2582,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     const dateValue=commitmentMatch[2];
     const parsedDate=new Date(dateValue+"T00:00:00Z");
     if(Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0,10)!==dateValue) return "Tarehe si sahihi. Tumia muundo YYYY-MM-DD, mfano 2026-12-20.";
-    const result=await admin.rpc("whatsapp_set_purchase_order_commitment",{
+    const result=await admin.rpc("whatsapp_set_purchase_order_commitment_authorized",{
       p_shop_id:operator.shop_id,p_sender_hash:senderHash,p_order_reference:commitmentMatch[1].toUpperCase(),
       p_expected_delivery_date:dateValue,p_actor_user_id:operator.user_id || null,
     });
@@ -2749,7 +2749,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
     const receivedQuantity=Number(inspectedReceiveMatch[3]);
     const damagedQuantity=Number(inspectedReceiveMatch[4]);
     if(damagedQuantity>receivedQuantity) return "Kiasi kilichoharibika hakiwezi kuzidi kiasi kilichofika.";
-    const result=await admin.rpc("whatsapp_receive_purchase_order_inspected",{
+    const result=await admin.rpc("whatsapp_receive_purchase_order_inspected_authorized",{
       p_shop_id:operator.shop_id,p_sender_hash:senderHash,p_order_reference:inspectedReceiveMatch[1].toUpperCase(),
       p_product_name:inspectedReceiveMatch[2].trim(),p_quantity_received:receivedQuantity,
       p_quantity_damaged:damagedQuantity,p_location_name:inspectedReceiveMatch[5].trim(),
@@ -2783,7 +2783,7 @@ async function handleCommand(senderHash: string, input: string, idempotencyKey =
   const receiveMatch=message.match(/^PO\s+POKEA\s+([A-Z0-9-]{3,40})\s*\|\s*(.{1,160}?)\s*\|\s*([0-9]{1,10})\s*\|\s*(.{1,120})$/i);
   if(receiveMatch) {
     if (!["owner","manager"].includes(String(operator.operator_role || "").toLowerCase())) return "Kupokea bidhaa kunaruhusiwa kwa mmiliki au meneja pekee.";
-    const result=await admin.rpc("whatsapp_receive_purchase_order",{
+    const result=await admin.rpc("whatsapp_receive_purchase_order_authorized",{
       p_shop_id:operator.shop_id,p_sender_hash:senderHash,p_order_reference:receiveMatch[1].toUpperCase(),p_product_name:receiveMatch[2].trim(),
       p_quantity:Number(receiveMatch[3]),p_location_name:receiveMatch[4].trim(),p_request_id:await whatsappMessageRequestId(senderHash,idempotencyKey,"purchase-receive:"+receiveMatch[1].toUpperCase()),
       p_actor_user_id:operator.user_id || null,
