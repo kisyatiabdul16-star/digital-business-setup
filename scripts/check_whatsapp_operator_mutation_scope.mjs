@@ -40,6 +40,6 @@ assert.match(test, /owner-link integrity/);
 assert.match(test, /wrong_sender/);
 assert.match(test, /expired_or_used/);
 assert.match(test, /already an active operator/);
-assert.match(migration, /REVOKE ALL ON FUNCTION public\\.whatsapp_manager_context\\(text\\) FROM PUBLIC, anon, authenticated/);
-assert.match(migration, /REVOKE ALL ON FUNCTION public\\.whatsapp_manager_create_operator_invite/);
+assert.ok(migration.includes("REVOKE ALL ON FUNCTION public.whatsapp_manager_context(text) FROM PUBLIC, anon, authenticated"));
+assert.ok(migration.includes("REVOKE ALL ON FUNCTION public.whatsapp_manager_create_operator_invite("));
 console.log("WhatsApp operator mutation scope checks passed.");
