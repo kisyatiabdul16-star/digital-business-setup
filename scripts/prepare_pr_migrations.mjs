@@ -119,6 +119,23 @@ const reviewedHistoricalAliases = new Map([
   }]
 ]);
 
+// A historical function-only migration was superseded by a later deployed migration.
+// Reconcile it only when the exact local blob, exact replacement migration SQL, and
+// the live function definition/security posture all match independently pinned values.
+const reviewedSupersededHistoricalAliases = new Map([
+  ["20261213221000_whatsapp_smart_reorder_forecast.sql", {
+    localGitBlobSha: "4d3e0c9030a2049aaca08994900c0ada9f4939a9",
+    replacementVersion: "20261214043826",
+    replacementName: "whatsapp_smart_reorder_incoming_purchase_orders",
+    replacementSqlMd5: "c742ffd96a2ac5046887e98887f4066b",
+    functionSignature: "public.whatsapp_smart_reorder_snapshot(uuid,integer,integer)",
+    liveFunctionMd5: "928da727e88797104dcec21d97af852b",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    reason: "This file only replaces the smart-reorder RPC and its EXECUTE grants. Production later replaced that RPC with the incoming-purchase-order-aware implementation. The exact local file blob, deployed replacement migration checksum, current SECURITY DEFINER function definition, empty search_path, and hardened postgres/service_role-only grants are pinned; replaying the older paid-order forecast would downgrade production behavior."
+  }]
+]);
+
 const client = new Client({ connectionString: localDbUrl });
 await client.connect();
 
@@ -281,6 +298,58 @@ try {
         return normalizeSql(appliedSql) === normalizeSql(sql);
       });
       if (!exactNamedMatch) {
+        const superseded = reviewedSupersededHistoricalAliases.get(filename);
+        if (superseded) {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\\0${sql}`)
+            .digest("hex");
+          const replacement = rows.find(
+            (row) => row.version === superseded.replacementVersion && row.name === superseded.replacementName
+          );
+          const replacementSql = replacement && Array.isArray(replacement.statements)
+            ? replacement.statements.join("\\n")
+            : "";
+          const replacementSqlMd5 = replacement
+            ? createHash("md5").update(replacementSql).digest("hex")
+            : "";
+          const liveCheck = await client.query(`
+            select md5(pg_get_functiondef(p.oid)) as function_md5,
+                   p.prosecdef as security_definer,
+                   array_to_string(p.proconfig, ',') as function_config,
+                   (select string_agg(grantee||':'||privilege_type, ',' order by grantee, privilege_type)
+                    from information_schema.routine_privileges
+                    where specific_schema='public' and routine_name=p.proname) as grants
+            from pg_proc p
+            join pg_namespace n on n.oid=p.pronamespace
+            where n.nspname='public' and p.oid=$1::regprocedure
+          `, [superseded.functionSignature]);
+          const live = liveCheck.rows[0];
+          if (
+            localBlobSha !== superseded.localGitBlobSha ||
+            !replacement ||
+            replacementSqlMd5 !== superseded.replacementSqlMd5 ||
+            !live ||
+            live.function_md5 !== superseded.liveFunctionMd5 ||
+            live.security_definer !== true ||
+            live.function_config !== superseded.expectedFunctionConfig ||
+            live.grants !== superseded.expectedGrants
+          ) {
+            throw new Error(
+              `Superseded historical migration ${filename} failed its pinned local/replacement/live-function security checks.`
+            );
+          }
+          await client.query(
+            `insert into supabase_migrations.schema_migrations (version, name, statements)
+             values ($1, $2, $3)
+             on conflict (version) do nothing`,
+            [version, name, replacement.statements]
+          );
+          console.log(
+            `Reconciled reviewed superseded historical migration: ${filename} -> deployed replacement ${superseded.replacementVersion}. ${superseded.reason}`
+          );
+          continue;
+        }
+
         const approved = reviewedHistoricalAliases.get(filename);
         const remote = approved
           ? rows.find((row) => row.version === approved.productionVersion && row.name === name)
