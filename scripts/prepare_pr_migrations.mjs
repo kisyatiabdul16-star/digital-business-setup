@@ -290,6 +290,49 @@ const reviewedHistoricalAliases = new Map([
 // function is present in the schema snapshot. Reconcile only against pinned live
 // function identity, SECURITY DEFINER settings, ACL, and private source-table controls.
 const reviewedLiveFunctionAliases = new Map([
+  ["20261214260000_whatsapp_staff_inventory_location_scope.sql", {
+    localGitBlobSha: "827c2b324314123217d486ec712efcc2c9a2014f",
+    functionSignature: "public.whatsapp_inventory_products(text)",
+    liveFunctionMd5: "f37c675a1a5c9d912dbf350a67d2611a",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE,service_role:EXECUTE",
+    sourceTable: "private.whatsapp_operator_location_access",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:DELETE,service_role:INSERT,service_role:SELECT",
+    expectedColumns: ["id:uuid", "shop_id:uuid", "sender_hash:text", "location_id:uuid",
+      "granted_by_sender_hash:text", "created_at:timestamp with time zone"],
+    relatedTables: [
+      {
+        schema: "private",
+        name: "inventory_product_settings",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+        expectedColumns: ["shop_id:uuid", "product_id:uuid", "tracking_enabled:boolean",
+          "allow_backorder:boolean", "low_stock_threshold:integer", "updated_at:timestamp with time zone"]
+      },
+      {
+        schema: "private",
+        name: "inventory_locations",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+        expectedColumns: ["id:uuid", "shop_id:uuid", "name:text", "location_type:text",
+          "fulfillment_enabled:boolean", "priority:integer", "is_active:boolean",
+          "created_at:timestamp with time zone", "updated_at:timestamp with time zone"]
+      },
+      {
+        schema: "private",
+        name: "inventory_balances",
+        expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+        expectedColumns: ["id:uuid", "shop_id:uuid", "location_id:uuid", "product_id:uuid",
+          "on_hand:bigint", "reserved:bigint", "blocked:bigint", "available:bigint",
+          "updated_at:timestamp with time zone"]
+      }
+    ],
+    additionalFunctions: [{
+      functionSignature: "public.whatsapp_inventory_summary(text)",
+      liveFunctionMd5: "94da4816b2a5829e25ac76a98730792e",
+      expectedFunctionConfig: 'search_path=""',
+      expectedGrants: "postgres:EXECUTE,service_role:EXECUTE"
+    }],
+    reason: "Production has no retained migration-history row for this historical staff inventory-scope migration, but both exact functions are deployed. The local Git blob and live function-definition checksums for product and summary RPCs are pinned; both are SECURITY DEFINER with an empty search_path and postgres/service_role EXECUTE. The operator-location access table and inventory settings/location/balance tables were independently verified with RLS enabled, no client policies, the expected restricted grants, and required columns. Represent the deployed branch-scoped inventory reads in the isolated CI clone without replaying historical SQL."
+  }],
   ["20261214190000_order_inventory_reserve_across_locations.sql", {
     localGitBlobSha: "3de0f445cbd8dd5e41b6d2514981064538de7010",
     functionSchema: "private",
