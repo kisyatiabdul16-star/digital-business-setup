@@ -281,7 +281,6 @@ jobs:
           SKIPPED_MIGRATIONS=(
             "supabase/migrations/20261219103000_supplier_claim_rpc_operator_context.sql"
             "supabase/migrations/20261219190000_harden_whatsapp_cancel_action.sql"
-            "supabase/migrations/20261220180000_atomic_damaged_lost_fulfillment_exceptions.sql"
           )
           BACKUP_DIR="$(mktemp -d)"
           restore_skipped_migrations() {
@@ -335,6 +334,7 @@ jobs:
       # Staff read scoping is merged but not yet deployed to production.
       # Validate branch isolation and hidden monetary totals against the same disposable snapshot.
       - name: Apply WhatsApp staff read-scope migration to isolated clone
+        if: env.PR_MIGRATION_FILES == '' && inputs.full_reconciliation != true
         env:
           PGSSLMODE: disable
         run: psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261219160000_scope_whatsapp_staff_reads_to_assigned_locations.sql
@@ -356,6 +356,7 @@ jobs:
       # This feature migration is not deployed to production yet. Apply it only
       # to the disposable production-schema clone so runtime tests always execute.
       - name: Apply atomic damaged/lost fulfillment exception migration to isolated clone
+        if: env.PR_MIGRATION_FILES == '' && inputs.full_reconciliation != true
         env:
           PGSSLMODE: disable
         run: psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261220180000_atomic_damaged_lost_fulfillment_exceptions.sql
