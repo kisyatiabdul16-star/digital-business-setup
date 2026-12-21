@@ -1954,26 +1954,6 @@ try {
           continue;
         }
 
-        if (filename === "20261221170417_whatsapp_operator_mutation_scope.sql") {
-          const localBlobSha = createHash("sha1")
-            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
-            .digest("hex");
-          if (
-            changedPaths.includes(filename) ||
-            localBlobSha !== "a932bd9b8e456fb8c08d2994da16e76551f26404"
-          ) {
-            throw new Error(
-              `Merged but not yet deployed operator-mutation baseline changed unexpectedly: ${filename}. ` +
-              JSON.stringify({localBlobSha, expectedLocalBlobSha:"a932bd9b8e456fb8c08d2994da16e76551f26404"})
-            );
-          }
-          pending.add(filename);
-          console.log(
-            `Keeping merged operator-mutation baseline pending for isolated CI application: ${filename}. Production migration history has no row for it; apply it before the current PR migration in the local schema clone only. Production is not changed.`
-          );
-          continue;
-        }
-
         const approved = reviewedHistoricalAliases.get(filename);
         let remote = approved
           ? rows.find((row) => row.version === approved.productionVersion && row.name === (approved.productionName ?? name))
