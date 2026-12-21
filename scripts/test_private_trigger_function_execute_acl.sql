@@ -66,7 +66,7 @@ FOR EACH ROW EXECUTE FUNCTION pg_temp.khan_trigger_acl_probe_fn();
 
 REVOKE ALL PRIVILEGES ON FUNCTION pg_temp.khan_trigger_acl_probe_fn()
   FROM PUBLIC, anon, authenticated;
-DO $
+DO $$
 DECLARE
   v_temp_schema text;
 BEGIN
@@ -75,7 +75,7 @@ BEGIN
   WHERE n.oid = pg_my_temp_schema();
   EXECUTE format('GRANT USAGE ON SCHEMA %I TO authenticated', v_temp_schema);
 END;
-$;
+$$;
 
 GRANT INSERT ON pg_temp.khan_trigger_acl_probe TO authenticated;
 
