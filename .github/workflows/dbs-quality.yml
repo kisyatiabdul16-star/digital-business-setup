@@ -2,6 +2,11 @@ name: DBS Quality Checks
 
 on:
   workflow_dispatch:
+    inputs:
+      baseline_diff_base_sha:
+        description: "Optional commit SHA before the migration files to replay in the isolated clone"
+        required: false
+        type: string
   push:
     branches: [main]
   pull_request:
@@ -229,10 +234,18 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
+          DISPATCH_BASE_SHA: ${{ inputs.baseline_diff_base_sha }}
+          HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
           HEAD_SHA: ${{ github.sha }}
         run: |
           BASE_SHA="$PUSH_BEFORE_SHA"
-          if [ "$EVENT_NAME" = "pull_request" ]; then BASE_SHA="$PR_BASE_SHA"; fi
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            BASE_SHA="$PR_BASE_SHA"
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$DISPATCH_BASE_SHA" ]; then
+            BASE_SHA="$DISPATCH_BASE_SHA"
+          elif [ "$EVENT_NAME" = "push" ] && [[ "$HEAD_COMMIT_MESSAGE" =~ \\[baseline-replay:([0-9a-f]{40})\\] ]]; then
+            BASE_SHA="${BASH_REMATCH[1]}"
+          fi
           : > /tmp/pr-migration-files.txt
           if [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ]; then
             git diff --name-status --no-renames "$BASE_SHA" "$HEAD_SHA" -- supabase/migrations/ > /tmp/migration-changes.txt
