@@ -1954,7 +1954,7 @@ try {
           continue;
         }
 
-        if (filename === "20261220160000_whatsapp_operator_mutation_scope.sql") {
+        if (filename === "20261221170417_whatsapp_operator_mutation_scope.sql") {
           const localBlobSha = createHash("sha1")
             .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
             .digest("hex");
