@@ -108,3 +108,42 @@ All fixtures use synthetic shops/users/orders/locations/products/variants/moveme
 ## Exclusions
 
 No customer-sale payment processing, customer refund or physical-return workflow, supplier payment changes, UI changes, production migration, or production data changes.
+
+## Additional source-code integration findings (2026-12-22)
+
+The exact current migrations were re-read before implementation. These findings refine the integration plan; they do not change the selected per-dispatch accounting policy.
+
+### Normal good-unit dispatch currently has no explicit event-to-movement link
+
+In `20261218143000_add_partial_order_fulfillment_dispatch_ledger.sql`, `public.seller_record_order_fulfillment_dispatch(...)` currently:
+
+1. Updates the relevant inventory balance.
+2. Inserts one or more `sale_commit` movements with independent random movement request IDs.
+3. Inserts the `order_fulfillment_item_events` row only after those movements.
+
+The event has the caller's request ID, but the movement rows do not store the event ID or a deterministic event/movement bridge key. The shared order/item identifiers are insufficient as a durable link when an item has multiple partial dispatches. The implementation must therefore change the ordering and add an explicit link in the isolated forward-design branch before any event-level processor can safely identify the sale movements.
+
+Preferred approach remains a nullable `fulfillment_event_id` on `private.inventory_movements`, FK to `private.order_fulfillment_item_events(id)`, with the event inserted first in the same transaction and the ID attached to every sale movement created for that item event. Validate shop/order/item consistency. Do not retrofit historical rows by guessing; historical movement/event associations must remain explicitly unresolved unless a deterministic existing key proves them.
+
+### Damaged/lost delivery exceptions are a separate current workflow
+
+The existing `private.apply_order_fulfillment_exception(...)` path creates a `delivery_exception` event, releases the corresponding outstanding reservation, inserts `adjustment_out` movements, forces the deferred write-off valuation constraint, and verifies the valuation and posted write-off journal before returning. Its movement request IDs are deterministically derived from the exception event ID and location.
+
+This is not the same event as the normal good-unit `dispatch` event. The normal dispatch RPC is already restricted to good units; damaged/lost quantities are recorded later through the separate delivery-exception flow. Therefore, the initial per-dispatch COGS implementation must preserve that separation:
+- `dispatch` event: link each sale-commit movement and recognize FIFO COGS once per item event.
+- `delivery_exception` event: preserve the existing release + adjustment-out + write-off valuation/journal lifecycle, and prove it consumes only remaining reserved units.
+- Never charge damaged/lost units to sale COGS, and never let a second FIFO processor consume the same cost positions.
+
+The shared FIFO stream lock must serialize sale allocation and delivery-exception write-off even though they are distinct RPCs/transactions. Tests must include both orderings (dispatch first, exception first) and concurrent attempts against the same stream.
+
+### Revised minimum integration gates
+
+Before authoring a forward migration, isolated tests must prove:
+1. The event row is created before sale movements and every new sale movement has exactly one valid event link.
+2. Multi-location movements for one item event all map to the same item event; a request containing multiple items produces one event per item and one COGS journal per event.
+3. Same event retry returns the original result and cannot add another movement/allocation/journal; changed payload is rejected.
+4. A later delivery exception only consumes the outstanding reservation and posts write-off valuation/journal, without touching prior dispatch allocations or COGS.
+5. Dispatch and delivery-exception operations serialize under the same canonical FIFO stream lock; both operation orders reconcile.
+6. Historical unlinked movements are not silently assigned to new event journals.
+7. All deferred journal-balance constraints are exercised at COMMIT and failure rolls back the event and all inventory/accounting effects.
+
