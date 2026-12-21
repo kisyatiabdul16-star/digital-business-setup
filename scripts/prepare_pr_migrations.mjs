@@ -1411,6 +1411,26 @@ try {
           continue;
         }
 
+        if (filename === "20261220180000_atomic_damaged_lost_fulfillment_exceptions.sql") {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\\0${sql}`)
+            .digest("hex");
+          if (
+            changedPaths.includes(filename) ||
+            localBlobSha !== "6504acf124b86164ff7217eb503339ddb5d4dd13"
+          ) {
+            throw new Error(
+              `Unapplied damaged/lost fulfillment baseline migration changed unexpectedly: ${filename}. ` +
+              JSON.stringify({localBlobSha, expectedLocalBlobSha:"6504acf124b86164ff7217eb503339ddb5d4dd13"})
+            );
+          }
+          pending.add(filename);
+          console.log(
+            `Keeping merged damaged/lost fulfillment migration pending for isolated CI application: ${filename}. It is absent from production migration history and is applied explicitly after the baseline replay in the disposable clone only.`
+          );
+          continue;
+        }
+
         const approved = reviewedHistoricalAliases.get(filename);
           const localBlobSha = createHash("sha1")
             .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
