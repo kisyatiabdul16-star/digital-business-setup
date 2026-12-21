@@ -23,6 +23,23 @@ Consequences:
 4. The restored schema is current-state DDL, not a replay of the repository's migration history from an empty database.
 5. Historical migration aliases in `scripts/prepare_pr_migrations.mjs` are deliberately reconciled using pinned Git blob SHAs and deployed SQL checksums. Do not replace this with a version-only mapping or blindly replay old migration bodies over the current-state snapshot.
 
+## First clone inventory (2026-12-21)
+
+CI run [#1361](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/50858128159) completed successfully, including the read-only catalog inventory against the disposable schema clone.
+
+Observed structural results from that clone:
+
+- 92 application tables and 20 views in `private`, plus one sequence.
+- 5 tables and 1 view in `public`.
+- RLS was enabled on all 97 application tables; none had FORCE RLS enabled.
+- 11 RLS policies were present in the restored `public`/`private` schemas.
+- 65 non-internal triggers were present in `public`/`private`.
+- The test database reported 9 installed extensions; this is not yet a verified production extension manifest because the CI image and explicit setup contribute extensions.
+
+**Important interpretation:** the clone is restored with `--no-owner --no-privileges`. Consequently, the reported `postgres` object owners and reconstructed/default ACL entries are artifacts of the clone, not evidence of production ownership or grants. The zero-row default-privileges result is likewise not evidence that production has no default privileges. The initial clone inventory is useful for object shape, RLS flags/policies, and trigger shape only.
+
+The workflow now adds a separate catalog-only inventory step against the production connection with PostgreSQL `default_transaction_read_only=on`. It runs the same SELECT-only script and does not query application rows. Its output must be reviewed before the production owner/grant/extension manifest is considered verified.
+
 ## Required baseline design
 
 A production-safe baseline must be built from a reviewed, versioned source and tested without production writes.
