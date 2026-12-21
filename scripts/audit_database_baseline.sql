@@ -125,21 +125,10 @@ WHERE n.nspname IN ('public','private')
 ORDER BY 1,2,3,4;
 
 \echo '--- 12. Column-level ACL entries ---'
-SELECT n.nspname AS schema_name, c.relname AS table_name,
-       a.attname AS column_name,
-       CASE WHEN x.grantee=0 THEN 'PUBLIC'
-            ELSE pg_get_userbyid(x.grantee) END AS grantee,
-       x.privilege_type, x.is_grantable
-FROM pg_attribute a
-JOIN pg_class c ON c.oid=a.attrelid
-JOIN pg_namespace n ON n.oid=c.relnamespace
-CROSS JOIN LATERAL aclexplode(
-  COALESCE(a.attacl, '{}'::aclitem[])
-) AS x
-WHERE n.nspname IN ('public','private')
-  AND c.relkind IN ('r','p','v','m')
-  AND a.attnum > 0
-  AND NOT a.attisdropped
+SELECT table_schema AS schema_name, table_name, column_name,
+       grantee, privilege_type, is_grantable
+FROM information_schema.column_privileges
+WHERE table_schema IN ('public','private')
 ORDER BY 1,2,3,4,5;
 
 \echo '--- 13. Database role memberships (names and grant flags only) ---'
