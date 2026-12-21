@@ -171,3 +171,20 @@ A follow-up read-only production catalog query inspected all seven private SECUR
 - `queue_whatsapp_variant_inventory_catalog_change` → AFTER INSERT/UPDATE/DELETE on `private.inventory_variant_balances`.
 
 These are trigger entry points, not ordinary callable RPCs. In addition, the `private` schema does not grant USAGE to `PUBLIC` or `anon` (USAGE is granted to `authenticated` and `service_role`). Therefore the observed PUBLIC EXECUTE entries do not establish an anonymous direct-call path. No grant was revoked: retain these as trigger-only helpers unless a separate review identifies an actual exposed wrapper or unsafe call path. This finding is limited to these seven functions and does not clear other SECURITY DEFINER functions.
+
+
+### Public SECURITY DEFINER RPC review and production compatibility gap
+
+A read-only production catalog query found five application-facing `public` SECURITY DEFINER functions with EXECUTE for `authenticated` and `service_role`, but not `anon`:
+
+- `seller_order_fulfillment_progress(uuid)`
+- `seller_record_order_fulfillment_dispatch(uuid,uuid,jsonb,text)`
+- `whatsapp_product_variant_save(uuid,uuid,text,jsonb,text,numeric)`
+- `whatsapp_product_variant_set_active(uuid,uuid,boolean)`
+- `whatsapp_product_variants_list(uuid)`
+
+The inspected definitions use an empty `search_path`. Each checks `auth.uid()` before work. The seller order functions join the order to its shop and require `shops.owner_id = auth.uid()`; the product-variant functions require the authenticated user to own the active shop containing the product. This is a positive source-level review of these five functions only; it is not a blanket approval of all SECURITY DEFINER routines.
+
+One compatibility gap is confirmed in the currently deployed production schema: `seller_record_order_fulfillment_dispatch` is the older good-units dispatch RPC and explicitly rejects nonzero damaged/lost quantities, directing them to a separate exception workflow. The separate seller and WhatsApp delivery-exception RPCs introduced by `20261220180000_atomic_damaged_lost_fulfillment_exceptions.sql` were not found in production, and the migration history query did not show that migration as applied. The progress RPC in production also still has its pre-exception definition. The only version among the checked set recorded in production history was `20261221170417`.
+
+This means the atomic damaged/lost exception feature is proven on the isolated clone, but is **not yet available in production**. Do not route production UI or WhatsApp flows to those RPCs until the migration and dependent compatibility changes receive explicit rollout approval and are deployed/verified. No production mutation was made during this review.
