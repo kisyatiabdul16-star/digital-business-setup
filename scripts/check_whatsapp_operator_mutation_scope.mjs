@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const migration = await readFile(new URL("../supabase/migrations/20261220160000_whatsapp_operator_mutation_scope.sql", import.meta.url), "utf8");
+const migration = await readFile(new URL("../supabase/migrations/20261221170417_whatsapp_operator_mutation_scope.sql", import.meta.url), "utf8");
 const webhook = await readFile(new URL("../supabase/functions/whatsapp-webhook/index.ts", import.meta.url), "utf8");
 const test = await readFile(new URL("./test_whatsapp_operator_mutation_scope.sql", import.meta.url), "utf8");
 const migrationPrep = await readFile(new URL("./prepare_pr_migrations.mjs", import.meta.url), "utf8");
