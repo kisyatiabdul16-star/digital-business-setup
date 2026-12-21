@@ -269,8 +269,14 @@ jobs:
         env:
           PGSSLMODE: disable
         run: psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f scripts/test_whatsapp_operator_mutation_scope.sql
+      # This migration exists in the repository but is not yet present in production
+      # migration history. Apply it only to this disposable schema clone so the runtime
+      # test exercises the hardened definition rather than the older production snapshot.
+      - name: Apply WhatsApp cancel-action hardening to isolated clone
+        env:
+          PGSSLMODE: disable
+        run: psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261219190000_harden_whatsapp_cancel_action.sql
       - name: Run WhatsApp cancel-action runtime authorization tests
-        if: env.PR_MIGRATION_FILES != ''
         env:
           PGSSLMODE: disable
         run: psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f scripts/test_whatsapp_cancel_action.sql
