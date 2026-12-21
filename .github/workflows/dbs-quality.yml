@@ -257,22 +257,37 @@ jobs:
         env:
           PGSSLMODE: disable
         run: |
-          # This unchanged supplier-claim migration is intentionally not deployed
-          # and is unrelated to this PR. Hide it while applying pending baseline and PR migrations.
-          SKIPPED_MIGRATION="supabase/migrations/20261219103000_supplier_claim_rpc_operator_context.sql"
-          BACKUP_PATH="$(mktemp)"
-          if [ -f "$SKIPPED_MIGRATION" ]; then
-            mv "$SKIPPED_MIGRATION" "$BACKUP_PATH"
-          fi
-          restore_skipped_migration() {
-            if [ -f "$BACKUP_PATH" ]; then
-              mv "$BACKUP_PATH" "$SKIPPED_MIGRATION"
-            fi
+          # These migrations are deliberately exercised in dedicated steps below;
+          # they are not recorded in production migration history yet.
+          SKIPPED_MIGRATIONS=(
+            "supabase/migrations/20261219103000_supplier_claim_rpc_operator_context.sql"
+            "supabase/migrations/20261219160000_scope_whatsapp_staff_reads_to_assigned_locations.sql"
+            "supabase/migrations/20261219190000_harden_whatsapp_cancel_action.sql"
+            "supabase/migrations/20261220180000_atomic_whatsapp_damaged_lost_fulfillment.sql"
+          )
+          BACKUP_DIR="$(mktemp -d)"
+          restore_skipped_migrations() {
+            for index in "${!SKIPPED_MIGRATIONS[@]}"; do
+              if [ -f "$BACKUP_DIR/$index.sql" ]; then
+                mv "$BACKUP_DIR/$index.sql" "${SKIPPED_MIGRATIONS[$index]}"
+              fi
+            done
+            rmdir "$BACKUP_DIR"
           }
-          trap restore_skipped_migration EXIT
+          for index in "${!SKIPPED_MIGRATIONS[@]}"; do
+            if [ -f "${SKIPPED_MIGRATIONS[$index]}" ]; then
+              mv "${SKIPPED_MIGRATIONS[$index]}" "$BACKUP_DIR/$index.sql"
+            fi
+          done
+          trap restore_skipped_migrations EXIT
           supabase migration up --include-all --db-url "$LOCAL_DB_URL"
-          restore_skipped_migration
+          restore_skipped_migrations
           trap - EXIT
+      - name: Run private trigger function EXECUTE ACL regression test
+        if: env.PR_MIGRATION_FILES != ''
+        env:
+          PGSSLMODE: disable
+        run: psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f scripts/test_private_trigger_function_execute_acl.sql
       - name: Run WhatsApp staff read role-matrix integration test
         if: env.PR_MIGRATION_FILES != ''
         env:
