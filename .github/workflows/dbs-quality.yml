@@ -263,7 +263,7 @@ jobs:
             "supabase/migrations/20261219103000_supplier_claim_rpc_operator_context.sql"
             "supabase/migrations/20261219160000_scope_whatsapp_staff_reads_to_assigned_locations.sql"
             "supabase/migrations/20261219190000_harden_whatsapp_cancel_action.sql"
-            "supabase/migrations/20261220180000_atomic_whatsapp_damaged_lost_fulfillment.sql"
+            "supabase/migrations/20261220180000_atomic_damaged_lost_fulfillment_exceptions.sql"
           )
           BACKUP_DIR="$(mktemp -d)"
           restore_skipped_migrations() {
