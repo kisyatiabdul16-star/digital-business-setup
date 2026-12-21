@@ -99,6 +99,36 @@ GRANT EXECUTE ON FUNCTION public.whatsapp_submit_purchase_order(uuid,text,uuid) 
 REVOKE ALL ON FUNCTION public.whatsapp_set_purchase_order_commitment(uuid,text,date,uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.whatsapp_set_purchase_order_commitment(uuid,text,date,uuid) TO service_role;
 
+
+-- pg_dump uses --no-privileges, so reconstruct the deployed RPC ACL boundary
+-- on this disposable clone before asserting the service-role-only contract.
+REVOKE ALL ON FUNCTION public.whatsapp_create_supplier_authorized(uuid,text,text,text,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_create_supplier_authorized(uuid,text,text,text,text) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_create_purchase_order_authorized(uuid,text,uuid,uuid,bigint,numeric,text,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_create_purchase_order_authorized(uuid,text,uuid,uuid,bigint,numeric,text,uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_create_purchase_order_by_name_authorized(uuid,text,text,text,bigint,numeric,text,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_create_purchase_order_by_name_authorized(uuid,text,text,text,bigint,numeric,text,uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_register_supplier_invoice_authorized(uuid,text,text,text,numeric,date,date,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_register_supplier_invoice_authorized(uuid,text,text,text,numeric,date,date,text,uuid,uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_record_supplier_invoice_payment_authorized(uuid,text,text,numeric,text,text,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_record_supplier_invoice_payment_authorized(uuid,text,text,numeric,text,text,text,uuid,uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_apply_supplier_credit_note_authorized(uuid,text,text,text,text,numeric,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_apply_supplier_credit_note_authorized(uuid,text,text,text,text,numeric,text,uuid,uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_receive_purchase_order_authorized(uuid,text,text,text,bigint,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_receive_purchase_order_authorized(uuid,text,text,text,bigint,text,uuid,uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_receive_purchase_order_inspected_authorized(uuid,text,text,text,bigint,bigint,text,text,uuid,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_receive_purchase_order_inspected_authorized(uuid,text,text,text,bigint,bigint,text,text,uuid,uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_submit_purchase_order_authorized(uuid,text,text,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_submit_purchase_order_authorized(uuid,text,text,uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_set_purchase_order_commitment_authorized(uuid,text,text,date,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_set_purchase_order_commitment_authorized(uuid,text,text,date,uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_manager_context(text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_manager_context(text) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_manager_create_operator_invite(text,text,text,text,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_manager_create_operator_invite(text,text,text,text,text) TO service_role;
+REVOKE ALL ON FUNCTION public.whatsapp_complete_operator_invite(text,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_complete_operator_invite(text,text) TO service_role;
+
 SET LOCAL ROLE service_role;
 
 DO $assertions$
