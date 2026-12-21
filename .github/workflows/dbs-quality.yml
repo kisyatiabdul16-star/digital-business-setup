@@ -181,6 +181,15 @@ jobs:
         run: |
           set -euo pipefail
           node -e 'const fs=require("fs"); const u=new URL(process.env.SUPABASE_DB_URL); if (u.hostname.endsWith(".pooler.supabase.com") && decodeURIComponent(u.username)==="postgres") u.username="postgres.mrtfagryspzupulbutra"; const values={PGHOST:u.hostname,PGPORT:u.port||"5432",PGUSER:decodeURIComponent(u.username),PGDATABASE:decodeURIComponent(u.pathname.slice(1)),PGPASSWORD:decodeURIComponent(u.password),PGSSLMODE:"require"}; if (!values.PGHOST || !values.PGUSER || !values.PGDATABASE || !values.PGPASSWORD) throw new Error("Incomplete PostgreSQL connection URI"); console.log("::add-mask::"+values.PGPASSWORD); for (const [k,v] of Object.entries(values)) fs.appendFileSync(process.env.GITHUB_ENV, k+"<<KHAN_ENV_END\n"+v+"\nKHAN_ENV_END\n"); console.log("PostgreSQL host="+values.PGHOST+" port="+values.PGPORT+" user="+values.PGUSER+" database="+values.PGDATABASE);'
+      - name: Capture production metadata inventory (read-only; no business rows)
+        shell: bash
+        env:
+          PGCONNECT_TIMEOUT: "20"
+          PGOPTIONS: "-c default_transaction_read_only=on -c statement_timeout=60000"
+        run: |
+          set -euo pipefail
+          echo "Reading PostgreSQL catalog metadata only; default_transaction_read_only is enforced."
+          psql "host=$PGHOST port=$PGPORT user=$PGUSER dbname=$PGDATABASE sslmode=require connect_timeout=20" -X -v ON_ERROR_STOP=1 -f scripts/audit_database_baseline.sql
       - name: Dump production schema and migration history only
         shell: bash
         env:
