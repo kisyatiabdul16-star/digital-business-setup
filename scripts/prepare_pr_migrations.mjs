@@ -1413,7 +1413,7 @@ try {
 
         if (filename === "20261220180000_atomic_damaged_lost_fulfillment_exceptions.sql") {
           const localBlobSha = createHash("sha1")
-            .update(`blob ${Buffer.byteLength(sql)}\\0${sql}`)
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
             .digest("hex");
           if (
             changedPaths.includes(filename) ||
