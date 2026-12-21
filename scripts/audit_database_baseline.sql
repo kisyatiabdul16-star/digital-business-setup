@@ -106,4 +106,48 @@ JOIN pg_namespace n ON n.oid=c.relnamespace
 WHERE NOT t.tgisinternal AND n.nspname IN ('public','private')
 ORDER BY 1,2,3;
 
+ 
+\echo '--- 11. Relation ACL entries (tables, views and sequences) ---'
+SELECT n.nspname AS schema_name, c.relname AS object_name,
+       CASE WHEN x.grantee=0 THEN 'PUBLIC'
+            ELSE pg_get_userbyid(x.grantee) END AS grantee,
+       x.privilege_type, x.is_grantable
+FROM pg_class c
+JOIN pg_namespace n ON n.oid=c.relnamespace
+CROSS JOIN LATERAL aclexplode(
+  COALESCE(c.relacl, acldefault(
+    CASE WHEN c.relkind='S' THEN 'S' ELSE 'r' END,
+    c.relowner
+  ))
+) AS x
+WHERE n.nspname IN ('public','private')
+  AND c.relkind IN ('r','p','v','m','S','f')
+ORDER BY 1,2,3,4;
+
+\echo '--- 12. Column-level ACL entries ---'
+SELECT n.nspname AS schema_name, c.relname AS table_name,
+       a.attname AS column_name,
+       CASE WHEN x.grantee=0 THEN 'PUBLIC'
+            ELSE pg_get_userbyid(x.grantee) END AS grantee,
+       x.privilege_type, x.is_grantable
+FROM pg_attribute a
+JOIN pg_class c ON c.oid=a.attrelid
+JOIN pg_namespace n ON n.oid=c.relnamespace
+CROSS JOIN LATERAL aclexplode(
+  COALESCE(a.attacl, '{}'::aclitem[])
+) AS x
+WHERE n.nspname IN ('public','private')
+  AND c.relkind IN ('r','p','v','m')
+  AND a.attnum > 0
+  AND NOT a.attisdropped
+ORDER BY 1,2,3,4,5;
+
+\echo '--- 13. Database role memberships (names and grant flags only) ---'
+SELECT pg_get_userbyid(m.member) AS member_role,
+       pg_get_userbyid(m.roleid) AS granted_role,
+       pg_get_userbyid(m.grantor) AS grantor_role,
+       m.admin_option
+FROM pg_auth_members m
+ORDER BY 1,2;
+
 \echo '=== END OF INVENTORY ==='
