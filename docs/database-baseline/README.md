@@ -152,3 +152,22 @@ The run completed **SUCCESS**. Production metadata capture, schema-only dump, mi
 The generic pending-baseline/PR migration replay and final local migration-history verification steps were skipped because `PR_MIGRATION_FILES` was empty for this commit (it changed audit/docs/workflow files, not migration SQL). Therefore this run is not proof of clean-from-zero bootstrap or full migration replay. The schema dump still uses `--no-owner --no-privileges`, so it does not reproduce production owners or ACLs.
 
 The Pages deployment for the same commit also completed **SUCCESS**. No production migration, ACL repair, deployment, or business-data mutation occurred in this baseline audit run.
+
+
+## Follow-up CI and trigger-helper review (2026-12-21, run #50861507944)
+
+CI run [#50861507944](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/50861507944) completed **SUCCESS**. The production read-only metadata capture, schema/history dumps, isolated restore and audit all passed. The supplier-claim authorization matrix, staff read-scope matrix, cancel-action runtime tests, damaged/lost fulfillment integration/regression tests, and atomic concurrency test also passed.
+
+As in the previous run, generic pending-baseline/PR migration replay and final migration-history verification were skipped because `PR_MIGRATION_FILES` was empty. This is an explicitly tested compatibility lane, not a clean-from-zero migration replay.
+
+A follow-up read-only production catalog query inspected all seven private SECURITY DEFINER helpers that had PUBLIC EXECUTE in the ACL report. All seven are zero-argument PL/pgSQL functions returning `trigger`, owned by `postgres`, and each is attached to at least one expected table trigger:
+
+- `enqueue_whatsapp_delivery_status_notification` → AFTER INSERT on `private.whatsapp_fulfillment_events`.
+- `enqueue_whatsapp_order_status_notification` → AFTER UPDATE on `public.orders`.
+- `ensure_inventory_default_location` → AFTER INSERT on `public.shops`.
+- `queue_whatsapp_inventory_catalog_change` → AFTER INSERT/UPDATE/DELETE on `private.inventory_balances` and `private.inventory_product_settings`.
+- `queue_whatsapp_product_catalog_change` → AFTER INSERT/UPDATE/DELETE on `public.products`.
+- `queue_whatsapp_variant_catalog_change` → AFTER INSERT/UPDATE/DELETE on `public.product_variants`.
+- `queue_whatsapp_variant_inventory_catalog_change` → AFTER INSERT/UPDATE/DELETE on `private.inventory_variant_balances`.
+
+These are trigger entry points, not ordinary callable RPCs. In addition, the `private` schema does not grant USAGE to `PUBLIC` or `anon` (USAGE is granted to `authenticated` and `service_role`). Therefore the observed PUBLIC EXECUTE entries do not establish an anonymous direct-call path. No grant was revoked: retain these as trigger-only helpers unless a separate review identifies an actual exposed wrapper or unsafe call path. This finding is limited to these seven functions and does not clear other SECURITY DEFINER functions.
