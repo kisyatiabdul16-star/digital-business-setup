@@ -29,7 +29,7 @@ These are code-path findings, not evidence of a successful production sale lifec
 
 The row in `private.order_fulfillment_item_events` is the item-level accounting dispatch identity. A single dispatch request may contain multiple items, so each item event receives its own COGS journal.
 
-The implementation must explicitly link every sale-commit and damaged/lost adjustment-out movement to that event. Preferred design: nullable `fulfillment_event_id` FK on `private.inventory_movements`, populated inside the same transaction. Insert/validate the event before linked movements. If existing append-only/FK constraints make that unsafe, use a dedicated append-only event-to-movement bridge with unique (event_id,movement_id), shop/order/item validation. Do not infer linkage from timestamps, notes, or random movement request IDs.
+The implementation must explicitly link every sale-commit and damaged/lost adjustment-out movement to that event. Preferred design: nullable `fulfillment_event_id` on `private.inventory_movements`, populated inside the same transaction. A simple FK on event ID is not enough: add a unique key on the event tuple `(id, shop_id, order_id, order_item_id)` and a composite FK from `(fulfillment_event_id, shop_id, reference_id, order_item_id)` to that tuple. Add a check that a non-null fulfillment event link is used only by the intended `sale_commit` / `adjustment_out` movement types and matching reference types. Insert/validate the item event before linked movements, then attach the event ID to every movement generated for that item. If existing append-only/FK constraints make the composite FK unsafe, use a dedicated append-only bridge with unique `(event_id,movement_id)` plus equivalent shop/order/item consistency constraints. Do not infer linkage from timestamps, notes, or random movement request IDs.
 
 ### One atomic processor
 
@@ -147,3 +147,11 @@ Before authoring a forward migration, isolated tests must prove:
 6. Historical unlinked movements are not silently assigned to new event journals.
 7. All deferred journal-balance constraints are exercised at COMMIT and failure rolls back the event and all inventory/accounting effects.
 
+
+### Live FIFO lock compatibility and deferred-trigger ownership
+
+The current live sale-allocation trigger and the adjustment-out write-off trigger both use the same advisory lock key derived from `shop_id:location_id:product_id:variant_id`. The new central processor must preserve that exact key derivation for compatibility; introducing a differently namespaced lock would fail to serialize sale COGS against delivery-exception write-offs. For multi-stream events, acquire these same keys in deterministic lexical order before consuming any layer.
+
+The existing sale-allocation constraint trigger is deferred and fires from each `sale_commit` movement. Once an event is linked and the new processor has posted its allocations, that legacy trigger must explicitly skip event-linked movements; otherwise it can allocate again at COMMIT or depend on full-order completion. The existing order-item snapshot COGS trigger must also be prevented from creating a second item-level journal. Preserve it only as a reporting snapshot updater if that behavior is separately safe and tested; it must no longer be the accounting posting authority for newly linked dispatches.
+
+The exception write-off trigger remains the only write-off allocator for legacy unlinked adjustment-outs. For fulfillment-linked exception movements, exactly one processor must own valuation. Because the current exception RPC immediately verifies the write-off journal, a future integrated design must not silently bypass that verification; it must either retain the existing exception processor for the write-off side under the shared stream lock or deliberately refactor both paths together with equivalent atomic verification tests.
