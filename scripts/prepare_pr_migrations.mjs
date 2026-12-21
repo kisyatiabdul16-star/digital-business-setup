@@ -1418,6 +1418,569 @@ try {
           continue;
         }
 
+        if (filename === "20261220180000_atomic_damaged_lost_fulfillment_exceptions.sql") {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
+            .digest("hex");
+          if (
+            changedPaths.includes(filename) ||
+            localBlobSha !== "6504acf124b86164ff7217eb503339ddb5d4dd13"
+          ) {
+            throw new Error(
+              `Unapplied damaged/lost fulfillment baseline migration changed unexpectedly: ${filename}. ` +
+              JSON.stringify({localBlobSha, expectedLocalBlobSha:"6504acf124b86164ff7217eb503339ddb5d4dd13"})
+            );
+          }
+          pending.add(filename);
+          console.log(
+            `Keeping merged damaged/lost fulfillment migration pending for isolated CI application: ${filename}. It is absent from production migration history and is applied explicitly after the baseline replay in the disposable clone only.`
+          );
+          continue;
+        }
+
+        const approved = reviewedHistoricalAliases.get(filename);
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
+            .digest("hex");
+          const productionSqlMd5 = createHash("md5")
+            .update(appliedSql)
+            .digest("hex");
+          if (
+            !approved ||
+            approved.productionVersion !== version ||
+            existing.name !== name ||
+            localBlobSha !== approved.localGitBlobSha ||
+            productionSqlMd5 !== approved.productionSqlMd5
+          ) {
+            throw new Error(
+              `Local migration ${filename} does not exactly match production history for version ${version}; refusing to mark it applied. ${JSON.stringify({
+                approvedFound: Boolean(approved),
+                expectedVersion: approved?.productionVersion ?? null,
+                actualVersion: version,
+                expectedName: approved?.productionName ?? null,
+                actualName: existing.name,
+                expectedBlobSha: approved?.localGitBlobSha ?? null,
+                actualBlobSha: localBlobSha,
+                expectedProductionSqlMd5: approved?.productionSqlMd5 ?? null,
+                actualProductionSqlMd5: productionSqlMd5
+              })}`
+            );
+          }
+          console.log(
+            `Reconciled reviewed same-version historical alias: ${filename}. ${approved.reason}`
+          );
+        }
+        continue;
+      }
+
+      const namedRows = byName.get(name) ?? [];
+      const exactNamedMatch = namedRows.find((row) => {
+        const appliedSql = Array.isArray(row.statements) ? row.statements.join("\n") : "";
+        return normalizeSql(appliedSql) === normalizeSql(sql);
+      });
+      if (!exactNamedMatch) {
+        const supplierFinanceAlias = filename === "20261214111000_whatsapp_supplier_finance_currency_and_claim_scope.sql"
+          ? {
+              localGitBlobSha: "36e04ed1a6c07ffb2633ee0d312dd5a2aac39b1b",
+              functions: [
+                { signature: "public.whatsapp_apply_supplier_credit_note(uuid,text,text,text,numeric,text,uuid,uuid)", md5: "3a8ce1d117716b4370d3fa493388e272" },
+                { signature: "public.whatsapp_supplier_finance_snapshot(uuid)", md5: "aa0242442f7782061e514581d54b71ce" }
+              ],
+              tables: [
+                "whatsapp_supplier_invoices",
+                "whatsapp_supplier_invoice_payments",
+                "whatsapp_supplier_credit_notes"
+              ],
+              expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:INSERT,service_role:SELECT"
+            }
+          : null;
+        if (supplierFinanceAlias) {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
+            .digest("hex");
+          const functionChecks = [];
+          for (const expected of supplierFinanceAlias.functions) {
+            const result = await productionClient.query(`
+              select md5(pg_get_functiondef(p.oid)) as function_md5,
+                     p.prosecdef as security_definer,
+                     array_to_string(p.proconfig, ',') as function_config,
+                     (select string_agg(
+                       case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end
+                       || ':' || acl.privilege_type,
+                       ',' order by case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end,
+                                acl.privilege_type
+                     )
+                      from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) as acl
+                      left join pg_roles grantee_role on grantee_role.oid = acl.grantee
+                      where acl.privilege_type = 'EXECUTE') as grants
+              from pg_proc p
+              join pg_namespace n on n.oid=p.pronamespace
+              where n.nspname='public' and p.oid=$1::regprocedure
+            `, [expected.signature]);
+            functionChecks.push({ expected, actual: result.rows[0] });
+          }
+          const tableChecks = [];
+          for (const tableName of supplierFinanceAlias.tables) {
+            const result = await productionClient.query(`
+              select c.relrowsecurity as rls_enabled,
+                     (select string_agg(
+                       case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end
+                       || ':' || acl.privilege_type,
+                       ',' order by case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end,
+                                acl.privilege_type
+                     )
+                      from aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) as acl
+                      left join pg_roles grantee_role on grantee_role.oid = acl.grantee) as grants
+              from pg_class c join pg_namespace n on n.oid=c.relnamespace
+              where n.nspname='private' and c.relname=$1
+            `, [tableName]);
+            tableChecks.push({ table: tableName, actual: result.rows[0] });
+          }
+          const invalidFunctions = functionChecks.filter(({expected,actual}) =>
+            !actual || actual.function_md5 !== expected.md5 ||
+            actual.security_definer !== true || actual.function_config !== 'search_path=""' ||
+            actual.grants !== "postgres:EXECUTE,service_role:EXECUTE"
+          );
+          const invalidTables = tableChecks.filter(({actual}) =>
+            !actual || actual.rls_enabled !== true ||
+            actual.grants !== supplierFinanceAlias.expectedTableGrants
+          );
+          if (localBlobSha !== supplierFinanceAlias.localGitBlobSha ||
+              invalidFunctions.length || invalidTables.length) {
+            throw new Error("Supplier finance historical migration failed pinned live-function/schema security checks. " +
+              JSON.stringify({localBlobSha, expectedLocalBlobSha:supplierFinanceAlias.localGitBlobSha,
+                invalidFunctions, invalidTables}));
+          }
+          await client.query(
+            `insert into supabase_migrations.schema_migrations (version, name, statements)
+             values ($1, $2, $3)
+             on conflict (version) do nothing`,
+            [version, name, [sql]]
+          );
+          console.log("Reconciled reviewed supplier-finance historical migration using pinned live function hashes, SECURITY DEFINER/search_path/EXECUTE checks, and private-table RLS/grants. The deployed schema snapshot is retained; historical SQL is not replayed.");
+          continue;
+        }
+        const liveIndexAlias = reviewedLiveIndexAliases.get(filename);
+        if (liveIndexAlias) {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
+            .digest("hex");
+          const indexChecks = [];
+          for (const expected of liveIndexAlias.indexes) {
+            const result = await productionClient.query(
+              "select indexdef from pg_indexes where schemaname = 'private' and indexname = $1",
+              [expected.name]
+            );
+            indexChecks.push({ expected, actual: result.rows[0]?.indexdef ?? null });
+          }
+          const invalidIndexes = indexChecks.filter(({expected,actual}) =>
+            !actual || normalizeSql(actual) !== normalizeSql(expected.definition)
+          );
+          if (localBlobSha !== liveIndexAlias.localGitBlobSha || invalidIndexes.length > 0) {
+            throw new Error(
+              `Live-index historical migration ${filename} failed its pinned local/schema checks. ` +
+              JSON.stringify({
+                localBlobSha,
+                expectedLocalBlobSha: liveIndexAlias.localGitBlobSha,
+                invalidIndexes
+              })
+            );
+          }
+          await client.query(
+            `insert into supabase_migrations.schema_migrations (version, name, statements)
+             values ($1, $2, $3)
+             on conflict (version) do nothing`,
+            [version, name, [sql]]
+          );
+          console.log(
+            `Reconciled reviewed live-index historical migration: ${filename}. ${liveIndexAlias.reason}`
+          );
+          continue;
+        }
+        const liveAlias = reviewedLiveFunctionAliases.get(filename);
+        if (liveAlias) {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
+            .digest("hex");
+          const liveCheck = await productionClient.query(`
+            select md5(pg_get_functiondef(p.oid)) as function_md5,
+                   p.prosecdef as security_definer,
+                   array_to_string(p.proconfig, ',') as function_config,
+                   (select string_agg(
+                     case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end
+                     || ':' || acl.privilege_type,
+                     ',' order by case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end,
+                              acl.privilege_type
+                   )
+                    from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) as acl
+                    left join pg_roles grantee_role on grantee_role.oid = acl.grantee
+                    where acl.privilege_type = 'EXECUTE') as grants
+            from pg_proc p
+            join pg_namespace n on n.oid=p.pronamespace
+            where n.nspname=$2 and p.oid=$1::regprocedure
+          `, [liveAlias.functionSignature, liveAlias.functionSchema ?? "public"]);
+          const live = liveCheck.rows[0];
+          const additionalFunctionChecks = [];
+          for (const expected of liveAlias.additionalFunctions ?? []) {
+            const extra = await productionClient.query(`
+              select md5(pg_get_functiondef(p.oid)) as function_md5,
+                     p.prosecdef as security_definer,
+                     array_to_string(p.proconfig, ',') as function_config,
+                     (select string_agg(
+                       case when acl.grantee=0 then 'PUBLIC' else grantee_role.rolname end
+                       || ':' || acl.privilege_type,
+                       ',' order by case when acl.grantee=0 then 'PUBLIC' else grantee_role.rolname end,
+                                acl.privilege_type
+                     )
+                      from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) as acl
+                      left join pg_roles grantee_role on grantee_role.oid=acl.grantee
+                      where acl.privilege_type='EXECUTE') as grants
+              from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+              where n.nspname=$2 and p.oid=$1::regprocedure
+            `, [expected.functionSignature, expected.functionSchema ?? "public"]);
+            additionalFunctionChecks.push({expected, actual: extra.rows[0] ?? null});
+          }
+          const invalidAdditionalFunctions = additionalFunctionChecks.filter(({expected,actual}) =>
+            !actual ||
+            actual.function_md5 !== expected.liveFunctionMd5 ||
+            actual.security_definer !== true ||
+            actual.function_config !== expected.expectedFunctionConfig ||
+            actual.grants !== expected.expectedGrants
+          );
+          const [sourceSchema, sourceTableName] = liveAlias.sourceTable.split(".");
+          const tableCheck = await productionClient.query(`
+            select c.relrowsecurity as rls_enabled,
+                   (select string_agg(
+                     case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end
+                     || ':' || acl.privilege_type,
+                     ',' order by case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end,
+                              acl.privilege_type
+                   )
+                    from aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) as acl
+                    left join pg_roles grantee_role on grantee_role.oid = acl.grantee) as grants,
+                   (select count(*)::integer from pg_policies
+                    where schemaname=$1 and tablename=$2) as policy_count
+            from pg_class c
+            join pg_namespace n on n.oid=c.relnamespace
+            where n.nspname=$1 and c.relname=$2
+          `, [sourceSchema, sourceTableName]);
+          const table = tableCheck.rows[0];
+          const columnCheck = await productionClient.query(`
+            select column_name || ':' || data_type as field
+            from information_schema.columns
+            where table_schema=$1 and table_name=$2
+            order by ordinal_position
+          `, [sourceSchema, sourceTableName]);
+          const availableColumns = new Set(columnCheck.rows.map((row) => row.field));
+          const missingColumns = liveAlias.expectedColumns.filter((column) => !availableColumns.has(column));
+          const relatedTableChecks = [];
+          for (const expected of liveAlias.relatedTables ?? []) {
+            const relatedTableResult = await productionClient.query(`
+              select c.relrowsecurity as rls_enabled,
+                     (select string_agg(
+                       case when acl.grantee=0 then 'PUBLIC' else grantee_role.rolname end
+                       || ':' || acl.privilege_type,
+                       ',' order by case when acl.grantee=0 then 'PUBLIC' else grantee_role.rolname end,
+                                acl.privilege_type
+                     )
+                      from aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) as acl
+                      left join pg_roles grantee_role on grantee_role.oid=acl.grantee) as grants,
+                     (select count(*)::integer from pg_policies
+                      where schemaname=$1 and tablename=$2) as policy_count
+              from pg_class c join pg_namespace n on n.oid=c.relnamespace
+              where n.nspname=$1 and c.relname=$2
+            `, [expected.schema, expected.name]);
+            const relatedTable = relatedTableResult.rows[0];
+            const relatedColumnsResult = await productionClient.query(`
+              select column_name || ':' || data_type as field
+              from information_schema.columns where table_schema=$1 and table_name=$2
+            `, [expected.schema, expected.name]);
+            const relatedAvailableColumns = new Set(relatedColumnsResult.rows.map((row) => row.field));
+            const relatedMissingColumns = expected.expectedColumns.filter((column) => !relatedAvailableColumns.has(column));
+            relatedTableChecks.push({expected, actual: relatedTable, missingColumns: relatedMissingColumns});
+          }
+          const invalidRelatedTables = relatedTableChecks.filter(({expected,actual,missingColumns}) =>
+            !actual || actual.rls_enabled !== true ||
+            actual.grants !== expected.expectedTableGrants ||
+            actual.policy_count !== 0 || missingColumns.length > 0
+          );
+          let actualTrigger = null;
+          if (liveAlias.expectedTrigger) {
+            const triggerResult = await productionClient.query(`
+              select pg_get_triggerdef(t.oid) as definition
+              from pg_trigger t
+              where t.tgrelid=$1::regclass and t.tgname=$2
+                and not t.tgisinternal and t.tgfoid=$3::regprocedure
+            `, [liveAlias.expectedTrigger.table, liveAlias.expectedTrigger.name, liveAlias.functionSignature]);
+            actualTrigger = triggerResult.rows[0]?.definition ?? null;
+          }
+          if (
+            localBlobSha !== liveAlias.localGitBlobSha ||
+            !live ||
+            live.function_md5 !== liveAlias.liveFunctionMd5 ||
+            live.security_definer !== true ||
+            live.function_config !== liveAlias.expectedFunctionConfig ||
+            live.grants !== liveAlias.expectedGrants ||
+            !table ||
+            table.rls_enabled !== true ||
+            table.grants !== liveAlias.expectedTableGrants ||
+            table.policy_count !== 0 ||
+            missingColumns.length > 0 ||
+            invalidRelatedTables.length > 0 ||
+            invalidAdditionalFunctions.length > 0 ||
+            (liveAlias.expectedTrigger && actualTrigger !== liveAlias.expectedTrigger.definition)
+          ) {
+            throw new Error(
+              `Live-function historical migration ${filename} failed its pinned identity/security checks. ` +
+              JSON.stringify({
+                localBlobSha, expectedLocalBlobSha: liveAlias.localGitBlobSha,
+                liveFunctionMd5: live?.function_md5, expectedLiveFunctionMd5: liveAlias.liveFunctionMd5,
+                securityDefiner: live?.security_definer,
+                functionConfig: live?.function_config, expectedFunctionConfig: liveAlias.expectedFunctionConfig,
+                grants: live?.grants, expectedGrants: liveAlias.expectedGrants,
+                table, expectedTableGrants: liveAlias.expectedTableGrants,
+                missingColumns, relatedTableChecks, additionalFunctionChecks, actualTrigger,
+                expectedTrigger: liveAlias.expectedTrigger
+              })
+            );
+          }
+          await client.query(
+            `insert into supabase_migrations.schema_migrations (version, name, statements)
+             values ($1, $2, $3)
+             on conflict (version) do nothing`,
+            [version, name, [sql]]
+          );
+          console.log(
+            `Reconciled reviewed live-function historical migration: ${filename}. ${liveAlias.reason}`
+          );
+          continue;
+        }
+
+        const superseded = reviewedSupersededHistoricalAliases.get(filename);
+        if (superseded) {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
+            .digest("hex");
+          const replacement = rows.find(
+            (row) => row.version === superseded.replacementVersion && row.name === superseded.replacementName
+          );
+          const replacementSql = replacement && Array.isArray(replacement.statements)
+            ? replacement.statements.join("\n")
+            : "";
+          const replacementSqlMd5 = replacement
+            ? createHash("md5").update(replacementSql).digest("hex")
+            : "";
+          // The schema-only dump intentionally excludes ACLs. Inspect the live
+          // production function over the read-only source connection, not the local
+          // restored clone (whose default ACLs are not production security evidence).
+          const liveCheck = await productionClient.query(`
+            select md5(pg_get_functiondef(p.oid)) as function_md5,
+                   p.prosecdef as security_definer,
+                   array_to_string(p.proconfig, ',') as function_config,
+                   (select string_agg(
+                     case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end
+                     || ':' || acl.privilege_type,
+                     ',' order by case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end,
+                              acl.privilege_type
+                   )
+                    from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) as acl
+                    left join pg_roles grantee_role on grantee_role.oid = acl.grantee
+                    where acl.privilege_type = 'EXECUTE') as grants
+            from pg_proc p
+            join pg_namespace n on n.oid=p.pronamespace
+            where n.nspname='public' and p.oid=$1::regprocedure
+          `, [superseded.functionSignature]);
+          const live = liveCheck.rows[0];
+          const additionalLiveChecks = [];
+          for (const check of superseded.additionalFunctionChecks ?? []) {
+            const result = await productionClient.query(`
+              select md5(pg_get_functiondef(p.oid)) as function_md5,
+                     p.prosecdef as security_definer,
+                     array_to_string(p.proconfig, ',') as function_config,
+                     (select string_agg(
+                       case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end
+                       || ':' || acl.privilege_type,
+                       ',' order by case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end,
+                                acl.privilege_type
+                     )
+                      from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) as acl
+                      left join pg_roles grantee_role on grantee_role.oid = acl.grantee
+                      where acl.privilege_type = 'EXECUTE') as grants
+              from pg_proc p
+              join pg_namespace n on n.oid=p.pronamespace
+              where n.nspname='public' and p.oid=$1::regprocedure
+            `, [check.functionSignature]);
+            additionalLiveChecks.push({ expected: check, actual: result.rows[0] });
+          }
+          const missingColumns = [];
+          for (const column of superseded.requiredColumns ?? []) {
+            const result = await productionClient.query(
+              `select data_type, is_nullable from information_schema.columns
+               where table_schema=$1 and table_name=$2 and column_name=$3`,
+              [column.schema, column.table, column.column]
+            );
+            const actual = result.rows[0];
+            if (!actual || actual.data_type !== column.type || actual.is_nullable !== column.nullable) {
+              missingColumns.push({ expected: column, actual });
+            }
+          }
+          const invalidTables = [];
+          for (const expected of superseded.expectedTables ?? []) {
+            const result = await productionClient.query(`
+              select c.relrowsecurity as rls_enabled,
+                     (select string_agg(
+                       case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end
+                       || ':' || acl.privilege_type,
+                       ',' order by case when acl.grantee = 0 then 'PUBLIC' else grantee_role.rolname end,
+                                acl.privilege_type
+                     )
+                      from aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) as acl
+                      left join pg_roles grantee_role on grantee_role.oid = acl.grantee) as grants,
+                     (select count(*)::integer from pg_policies
+                      where schemaname='private' and tablename=c.relname) as policy_count
+              from pg_class c join pg_namespace n on n.oid=c.relnamespace
+              where n.nspname='private' and c.relname=$1 and c.relkind='r'
+            `, [expected.name]);
+            const actual = result.rows[0];
+            if (!actual || actual.rls_enabled !== true || actual.grants !== expected.grants || actual.policy_count !== 0) {
+              invalidTables.push({ expected, actual });
+            }
+          }
+          const missingConstraints = [];
+          for (const expected of superseded.expectedConstraints ?? []) {
+            const result = await productionClient.query(
+              `select pg_get_constraintdef(oid) as definition
+               from pg_constraint
+               where conrelid=format('%I.%I', 'private', $1::text)::regclass
+                 and conname=$2`,
+              [expected.table, expected.name]
+            );
+            const actual = result.rows[0]?.definition ?? null;
+            if (actual !== expected.definition) {
+              missingConstraints.push({ expected, actual });
+            }
+          }
+          let attemptConstraint = null;
+          if (superseded.expectedAttemptConstraint) {
+            const result = await productionClient.query(
+              `select pg_get_constraintdef(oid) as definition
+               from pg_constraint
+               where conrelid='private.whatsapp_customer_notification_outbox'::regclass
+                 and conname='whatsapp_customer_notification_outbox_attempt_count_check'`
+            );
+            attemptConstraint = result.rows[0]?.definition ?? null;
+          }
+          let dispatchIndex = null;
+          if (superseded.expectedDispatchIndex) {
+            const result = await productionClient.query(
+              `select indexdef from pg_indexes
+               where schemaname='private' and tablename='whatsapp_customer_notification_outbox'
+                 and indexname='whatsapp_customer_notification_outbox_dispatch_idx'`
+            );
+            dispatchIndex = result.rows[0]?.indexdef ?? null;
+          }
+          const missingSupportingHistory = (superseded.supportingHistory ?? []).filter((expected) => {
+            const row = rows.find((candidate) => candidate.version === expected.version && candidate.name === expected.name);
+            const statements = row && Array.isArray(row.statements) ? row.statements.join("\\n") : "";
+            return !row || createHash("md5").update(statements).digest("hex") !== expected.sqlMd5;
+          });
+          const invalidAdditionalFunctions = additionalLiveChecks.filter(({expected,actual}) =>
+            !actual ||
+            actual.function_md5 !== expected.liveFunctionMd5 ||
+            actual.security_definer !== true ||
+            actual.function_config !== expected.expectedFunctionConfig ||
+            actual.grants !== expected.expectedGrants
+          );
+          if (
+            localBlobSha !== superseded.localGitBlobSha ||
+            !replacement ||
+            replacementSqlMd5 !== superseded.replacementSqlMd5 ||
+            !live ||
+            live.function_md5 !== superseded.liveFunctionMd5 ||
+            live.security_definer !== true ||
+            live.function_config !== superseded.expectedFunctionConfig ||
+            live.grants !== superseded.expectedGrants ||
+            invalidAdditionalFunctions.length > 0 ||
+            missingColumns.length > 0 ||
+            invalidTables.length > 0 ||
+             missingConstraints.length > 0 ||
+            missingSupportingHistory.length > 0 ||
+            (superseded.expectedAttemptConstraint && attemptConstraint !== superseded.expectedAttemptConstraint) ||
+            (superseded.expectedDispatchIndex && dispatchIndex !== superseded.expectedDispatchIndex)
+          ) {
+            throw new Error(
+              `Superseded historical migration ${filename} failed its pinned local/replacement/live-function security checks. ` +
+              JSON.stringify({
+                localBlobSha, expectedLocalBlobSha: superseded.localGitBlobSha,
+                replacementFound: Boolean(replacement),
+                replacementSqlMd5, expectedReplacementSqlMd5: superseded.replacementSqlMd5,
+                liveFunctionMd5: live?.function_md5, expectedLiveFunctionMd5: superseded.liveFunctionMd5,
+                securityDefiner: live?.security_definer,
+                functionConfig: live?.function_config,
+                expectedFunctionConfig: superseded.expectedFunctionConfig,
+                grants: live?.grants, expectedGrants: superseded.expectedGrants,
+                invalidAdditionalFunctions,
+                missingColumns,
+                missingConstraints,
+                missingSupportingHistory,
+                attemptConstraint,
+                expectedAttemptConstraint: superseded.expectedAttemptConstraint,
+                dispatchIndex,
+                expectedDispatchIndex: superseded.expectedDispatchIndex
+              })
+            );
+          }
+          await client.query(
+            `insert into supabase_migrations.schema_migrations (version, name, statements)
+             values ($1, $2, $3)
+             on conflict (version) do nothing`,
+            [version, name, replacement.statements]
+          );
+          console.log(
+            `Reconciled reviewed superseded historical migration: ${filename} -> deployed replacement ${superseded.replacementVersion}. ${superseded.reason}`
+          );
+          continue;
+        }
+
+        if (filename === "20261219103000_supplier_claim_rpc_operator_context.sql") {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
+            .digest("hex");
+          if (
+            changedPaths.includes(filename) ||
+            localBlobSha !== "d2f6d03103403b6a696b94eba35ed0682e6facc6"
+          ) {
+            throw new Error(
+              `Unapplied supplier-claim baseline migration changed unexpectedly: ${filename}. ` +
+              JSON.stringify({localBlobSha, expectedLocalBlobSha:"d2f6d03103403b6a696b94eba35ed0682e6facc6"})
+            );
+          }
+          console.log(
+            `Skipped unchanged, unapplied baseline migration: ${filename}. Production history has no corresponding row and the authorized wrapper RPCs are absent from production; this file is not part of the current PR, so it is not marked applied or replayed. The PR migration is independent of supplier-claim RPCs.`
+          );
+          continue;
+        }
+
+        if (filename === "20261219160000_scope_whatsapp_staff_reads_to_assigned_locations.sql") {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
+            .digest("hex");
+          if (
+            changedPaths.includes(filename) ||
+            localBlobSha !== "3277cb34ecf4216a661fade4973a850f5ba3503c"
+          ) {
+            throw new Error(
+              `Merged but not yet deployed baseline migration changed unexpectedly: ${filename}. ` +
+              JSON.stringify({localBlobSha, expectedLocalBlobSha:"3277cb34ecf4216a661fade4973a850f5ba3503c"})
+            );
+          }
+          pending.add(filename);
+          console.log(
+            `Keeping merged baseline migration pending for isolated CI application: ${filename}. It is absent from production migration history and must be applied before this PR migration in the local schema clone only.`
+          );
+          continue;
+        }
+
         if (filename === "20261221200000_restrict_private_trigger_function_execute.sql") {
           const localBlobSha = createHash("sha1")
             .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
