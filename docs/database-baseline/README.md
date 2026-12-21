@@ -126,3 +126,29 @@ A passing isolated test is not production deployment approval. Do not deploy the
 3. Generate a reviewed manifest for owners, grants, RLS and extensions.
 4. Select a baseline cutoff only after the manifest review.
 5. Implement the clean bootstrap CI lane alongside—not in place of—the current clone lane.
+
+## Production catalog inventory (2026-12-21, CI run #50860606712)
+
+The read-only production inventory completed successfully after correcting the column-ACL query. The inventory connection used `default_transaction_read_only=on`; it queried PostgreSQL catalogs only and did not select business rows.
+
+Observed production catalog facts:
+
+- Non-system schemas: `auth`, `cron`, `extensions`, `graphql`, `graphql_public`, `net`, `pgbouncer`, `private`, `public`, `realtime`, `storage`, `supabase_migrations`, and `vault`.
+- Schema ownership is mixed: Supabase-managed schemas are owned by `supabase_admin` (with `pgbouncer` owned by `pgbouncer`); `private` and `supabase_migrations` are owned by `postgres`; `public` is owned by `pg_database_owner`; `extensions` is owned by `postgres`.
+- Production extension inventory returned 7 entries: `pg_cron 1.6.4` (pg_catalog), `pg_net 0.20.4`, `pg_stat_statements 1.11`, `pgcrypto 1.3`, `plpgsql 1.0` (pg_catalog), `supabase_vault 0.3.2` (vault), and `uuid-ossp 1.1`. Treat this as the observed extension manifest for this capture; verify compatibility/provisioning on the target clean-bootstrap platform before encoding install steps.
+- Application relation inventory: 92 private tables, 20 private views, 1 private sequence; 5 public tables and 1 public view. The application relation-owner inventory returned 119 rows.
+- RLS is enabled on all 97 application tables; FORCE RLS is disabled on all 97. There are 11 RLS policies and 65 non-internal triggers.
+- ACL inventory returned 1,195 relation privilege rows and 7,531 column privilege rows; role-membership inventory returned 24 rows. Schema ACL inventory returned 38 rows; default-privilege inventory returned 0 rows.
+- `private` schema USAGE is granted to `authenticated` and `service_role`, but not `anon`. `public` schema USAGE is granted to PUBLIC, `anon`, and `authenticated`.
+
+### Security-definer grant review queue
+
+The production inventory reports EXECUTE for `authenticated` on several SECURITY DEFINER `private.finance_*_impl` functions, and PUBLIC EXECUTE on a small set of private notification/catalog helper functions. The finance implementation migration deliberately moved these implementations into `private`, granted `authenticated` execution for use by public SECURITY INVOKER wrappers, and retains the owner check inside the SECURITY DEFINER implementation. Do not revoke these grants without redesigning and retesting the wrapper path. The PUBLIC grants on private trigger/helper functions also require function-type and call-path review; trigger-returning functions cannot be called as ordinary SQL functions. This catalog report is a review queue, not by itself proof of an exploitable vulnerability.
+
+### CI run #50860606712 outcome
+
+The run completed **SUCCESS**. Production metadata capture, schema-only dump, migration-history-only dump, and restore into the isolated clone passed. Supplier-claim, staff-read-scope, cancel-action, and atomic damaged/lost fulfillment integration/regression/concurrency tests passed.
+
+The generic pending-baseline/PR migration replay and final local migration-history verification steps were skipped because `PR_MIGRATION_FILES` was empty for this commit (it changed audit/docs/workflow files, not migration SQL). Therefore this run is not proof of clean-from-zero bootstrap or full migration replay. The schema dump still uses `--no-owner --no-privileges`, so it does not reproduce production owners or ACLs.
+
+The Pages deployment for the same commit also completed **SUCCESS**. No production migration, ACL repair, deployment, or business-data mutation occurred in this baseline audit run.
