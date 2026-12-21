@@ -18,7 +18,7 @@ BEGIN
   RETURNING id INTO v_shop;
 
   INSERT INTO public.shops (owner_id, shop_name, slug, phone_whatsapp, status)
-  VALUES (v_revoked_user, 'CI Cancel Action Inactive', 'ci-cancel-inactive-'||gen_random_uuid()::text, '255700000022', 'inactive')
+  VALUES (v_revoked_user, 'CI Cancel Action Inactive', 'ci-cancel-inactive-'||gen_random_uuid()::text, '255700000022', 'suspended')
   RETURNING id INTO v_inactive_shop;
 
   INSERT INTO public.shops (owner_id, shop_name, slug, phone_whatsapp, status)
