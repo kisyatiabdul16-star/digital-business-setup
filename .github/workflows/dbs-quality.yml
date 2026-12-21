@@ -208,7 +208,9 @@ jobs:
           echo "Checking read-only production PostgreSQL connection (host=$PGHOST port=$PGPORT database=$PGDATABASE user=$PGUSER)"
           psql "host=$PGHOST port=$PGPORT user=$PGUSER dbname=$PGDATABASE sslmode=require connect_timeout=20" -v ON_ERROR_STOP=1 -c "select current_database(), current_user, now();" >/dev/null
           echo "Dumping public/private schema definitions only"
-          pg_dump -v -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" --schema=public --schema=private --schema-only --no-owner --no-privileges -f /tmp/khan-production-schema.sql
+          # Preserve production ACLs on the schema clone so authorization tests see real effective EXECUTE/table grants.
+          # Local Supabase provides anon/authenticated/service_role; --no-owner avoids production role ownership.
+          pg_dump -v -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" --schema=public --schema=private --schema-only --no-owner -f /tmp/khan-production-schema.sql
           echo "Dumping migration history rows only"
           pg_dump -v -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" --schema=supabase_migrations --data-only --no-owner --no-privileges -f /tmp/khan-migration-history.sql
           test -s /tmp/khan-production-schema.sql
