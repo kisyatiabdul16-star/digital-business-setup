@@ -7,6 +7,11 @@ on:
         description: "Optional commit SHA before the migration files to replay in the isolated clone"
         required: false
         type: string
+      full_reconciliation:
+        description: "Run full repository migration reconciliation and replay on the disposable schema clone"
+        required: false
+        default: false
+        type: boolean
   push:
     branches: [main]
   pull_request:
@@ -262,12 +267,12 @@ jobs:
             echo "KHAN_MIGRATIONS_EOF"
           } >> "$GITHUB_ENV"
       - name: Mark historical files as represented by the production snapshot
-        if: env.PR_MIGRATION_FILES != ''
+        if: env.PR_MIGRATION_FILES != '' || inputs.full_reconciliation == true
         env:
           PGSSLMODE: disable
         run: node scripts/prepare_pr_migrations.mjs prepare
       - name: Apply pending baseline and PR migrations to isolated clone
-        if: env.PR_MIGRATION_FILES != ''
+        if: env.PR_MIGRATION_FILES != '' || inputs.full_reconciliation == true
         env:
           PGSSLMODE: disable
         run: |
@@ -308,12 +313,12 @@ jobs:
           PGSSLMODE: disable
         run: psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f scripts/test_private_trigger_function_execute_acl.sql
       - name: Run WhatsApp staff read role-matrix integration test
-        if: env.PR_MIGRATION_FILES != ''
+        if: env.PR_MIGRATION_FILES != '' || inputs.full_reconciliation == true
         env:
           PGSSLMODE: disable
         run: psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f scripts/test_whatsapp_staff_read_scope.sql
       - name: Run WhatsApp operator mutation role-matrix integration test
-        if: env.PR_MIGRATION_FILES != ''
+        if: env.PR_MIGRATION_FILES != '' || inputs.full_reconciliation == true
         env:
           PGSSLMODE: disable
         run: psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f scripts/test_whatsapp_operator_mutation_scope.sql
@@ -363,7 +368,7 @@ jobs:
           PGSSLMODE: disable
         run: node scripts/test_order_fulfillment_exception_concurrency.mjs
       - name: Verify local migration history and applied PR migrations
-        if: env.PR_MIGRATION_FILES != ''
+        if: env.PR_MIGRATION_FILES != '' || inputs.full_reconciliation == true
         env:
           PGSSLMODE: disable
         run: |
