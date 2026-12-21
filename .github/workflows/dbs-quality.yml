@@ -224,6 +224,9 @@ jobs:
           psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -c "DROP SCHEMA IF EXISTS public CASCADE; DROP SCHEMA IF EXISTS private CASCADE; DROP SCHEMA IF EXISTS supabase_migrations CASCADE;"
           # pg_dump from newer PostgreSQL versions emits SET transaction_timeout, which PostgreSQL 15 does not support.
           sed -i '/^SET transaction_timeout = /d' /tmp/khan-production-schema.sql
+          # PostgreSQL 17 adds MAINTAIN ACLs, which the pinned PostgreSQL 15 clone cannot parse.
+          # Strip only those unsupported statements; preserve every ACL supported by PostgreSQL 15.
+          sed -i -E '/^(GRANT|REVOKE) MAINTAIN ON TABLE /d' /tmp/khan-production-schema.sql
           psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f /tmp/khan-production-schema.sql
           psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -c "CREATE SCHEMA IF NOT EXISTS supabase_migrations; CREATE TABLE IF NOT EXISTS supabase_migrations.schema_migrations (version text NOT NULL PRIMARY KEY, statements text[], name text, created_by text, idempotency_key text UNIQUE, rollback text[]);"
           # The production history dump can also contain newer PostgreSQL-only settings.
