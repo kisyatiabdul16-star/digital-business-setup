@@ -36,13 +36,13 @@ BEGIN
   INSERT INTO private.whatsapp_command_sessions
     (shop_id, sender_hash, action_type, action_payload, confirmation_hash, status, expires_at)
   VALUES
-    (v_shop, repeat('a',64), 'ci_noop', '{"sentinel":"must_not_execute"}', 'ci-valid-'||gen_random_uuid()::text, 'pending', now()+interval '5 minutes'),
-    (v_shop, repeat('a',64), 'ci_noop', '{"sentinel":"wrong_sender"}', 'ci-wrong-sender-'||gen_random_uuid()::text, 'pending', now()+interval '5 minutes'),
-    (v_shop, repeat('a',64), 'ci_noop', '{"sentinel":"wrong_confirmation"}', 'ci-wrong-confirm-'||gen_random_uuid()::text, 'pending', now()+interval '5 minutes'),
-    (v_shop, repeat('a',64), 'ci_noop', '{"sentinel":"expired"}', 'ci-expired-'||gen_random_uuid()::text, 'pending', now()-interval '1 minute'),
-    (v_shop, repeat('b',64), 'ci_noop', '{"sentinel":"revoked"}', 'ci-revoked-'||gen_random_uuid()::text, 'pending', now()+interval '5 minutes'),
-    (v_inactive_shop, repeat('c',64), 'ci_noop', '{"sentinel":"inactive_shop"}', 'ci-inactive-shop-'||gen_random_uuid()::text, 'pending', now()+interval '5 minutes'),
-    (v_shop, repeat('d',64), 'ci_noop', '{"sentinel":"cross_shop"}', 'ci-cross-shop-'||gen_random_uuid()::text, 'pending', now()+interval '5 minutes');
+    (v_shop, repeat('a',64), 'update_price', '{"sentinel":"must_not_execute"}', encode(gen_random_bytes(32),'hex'), 'pending', now()+interval '5 minutes'),
+    (v_shop, repeat('a',64), 'update_price', '{"sentinel":"wrong_sender"}', encode(gen_random_bytes(32),'hex'), 'pending', now()+interval '5 minutes'),
+    (v_shop, repeat('a',64), 'update_price', '{"sentinel":"wrong_confirmation"}', encode(gen_random_bytes(32),'hex'), 'pending', now()+interval '5 minutes'),
+    (v_shop, repeat('a',64), 'update_price', '{"sentinel":"expired"}', encode(gen_random_bytes(32),'hex'), 'pending', now()-interval '1 minute'),
+    (v_shop, repeat('b',64), 'update_price', '{"sentinel":"revoked"}', encode(gen_random_bytes(32),'hex'), 'pending', now()+interval '5 minutes'),
+    (v_inactive_shop, repeat('c',64), 'update_price', '{"sentinel":"inactive_shop"}', encode(gen_random_bytes(32),'hex'), 'pending', now()+interval '5 minutes'),
+    (v_shop, repeat('d',64), 'update_price', '{"sentinel":"cross_shop"}', encode(gen_random_bytes(32),'hex'), 'pending', now()+interval '5 minutes');
 
   PERFORM set_config('khan_ci.cancel_shop_id',v_shop::text,true);
 END;
