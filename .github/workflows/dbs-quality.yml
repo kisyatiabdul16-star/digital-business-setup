@@ -244,7 +244,7 @@ jobs:
           elif [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$DISPATCH_BASE_SHA" ]; then
             BASE_SHA="$DISPATCH_BASE_SHA"
           elif [ "$EVENT_NAME" = "push" ] && [[ "$HEAD_COMMIT_MESSAGE" =~ \[baseline-replay:([0-9a-f]{40})\] ]]; then
-            # Marker SHA selects the reviewed pre-migration baseline for a one-time replay.
+            # Marker SHA selects the reviewed pre-migration baseline for a one-time replay; do not use for routine pushes.
             BASE_SHA="${BASH_REMATCH[1]}"
           fi
           : > /tmp/pr-migration-files.txt
