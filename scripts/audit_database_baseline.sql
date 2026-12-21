@@ -65,7 +65,7 @@ SELECT n.nspname AS schema_name, p.proname AS function_name,
 FROM pg_proc p
 JOIN pg_namespace n ON n.oid=p.pronamespace
 CROSS JOIN LATERAL aclexplode(
-  COALESCE(p.proacl, acldefault('f', p.proowner))
+  COALESCE(p.proacl, acldefault('f'::"char", p.proowner))
 ) AS x
 WHERE n.nspname IN ('public','private')
   AND p.prosecdef
@@ -79,7 +79,7 @@ SELECT n.nspname AS schema_name,
        x.privilege_type, x.is_grantable
 FROM pg_namespace n
 CROSS JOIN LATERAL aclexplode(
-  COALESCE(n.nspacl, acldefault('n', n.nspowner))
+  COALESCE(n.nspacl, acldefault('n'::"char", n.nspowner))
 ) AS x
 WHERE n.nspname IN ('public','private','extensions','storage','auth')
 ORDER BY 1,2,3;
@@ -116,7 +116,7 @@ FROM pg_class c
 JOIN pg_namespace n ON n.oid=c.relnamespace
 CROSS JOIN LATERAL aclexplode(
   COALESCE(c.relacl, acldefault(
-    CASE WHEN c.relkind='S' THEN 'S' ELSE 'r' END,
+    (CASE WHEN c.relkind='S' THEN 'S' ELSE 'r' END)::"char",
     c.relowner
   ))
 ) AS x
