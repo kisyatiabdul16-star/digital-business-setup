@@ -127,7 +127,7 @@ Preferred approach remains a nullable `fulfillment_event_id` on `private.invento
 
 ### Damaged/lost delivery exceptions are a separate current workflow
 
-The existing `private.apply_order_fulfillment_exception(...)` path creates a `delivery_exception` event, releases the corresponding outstanding reservation, inserts `adjustment_out` movements, forces the deferred write-off valuation constraint, and verifies the valuation and posted write-off journal before returning. Its movement request IDs are deterministically derived from the exception event ID and location.
+The existing `private.apply_order_fulfillment_exception(...)` path creates a `delivery_exception` event, releases the corresponding outstanding reservation, and inserts `adjustment_out` movements. The ordinary `inventory_movements_capture_adjustment_out_cost_writeoff` AFTER INSERT trigger performs FIFO write-off valuation immediately under the stream advisory lock; the separate `inventory_cost_events_post_adjustment_writeoff_journal` constraint trigger is deferred, and the RPC explicitly forces that journal trigger before verifying the valuation and posted write-off journal. Its movement request IDs are deterministically derived from the exception event ID and location.
 
 This is not the same event as the normal good-unit `dispatch` event. The normal dispatch RPC is already restricted to good units; damaged/lost quantities are recorded later through the separate delivery-exception flow. Therefore, the initial per-dispatch COGS implementation must preserve that separation:
 - `dispatch` event: link each sale-commit movement and recognize FIFO COGS once per item event.
