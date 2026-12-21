@@ -296,8 +296,14 @@ jobs:
           supabase migration up --include-all --db-url "$LOCAL_DB_URL"
           restore_skipped_migrations
           trap - EXIT
+      # Always validate the newest private-trigger ACL hardening against the disposable
+      # production-schema clone. Do not make this security regression depend on whether
+      # the current push happened to add a migration file.
+      - name: Apply private trigger function EXECUTE ACL hardening to isolated clone
+        env:
+          PGSSLMODE: disable
+        run: psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261221200000_restrict_private_trigger_function_execute.sql
       - name: Run private trigger function EXECUTE ACL regression test
-        if: env.PR_MIGRATION_FILES != ''
         env:
           PGSSLMODE: disable
         run: psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f scripts/test_private_trigger_function_execute_acl.sql
