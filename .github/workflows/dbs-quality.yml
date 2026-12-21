@@ -137,7 +137,7 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-      LOCAL_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      LOCAL_DB_URL: postgresql://postgres:postgres@127.0.0.1:55432/postgres
     steps:
       - name: Check out repository with migration history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -166,7 +166,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker run --detach --name khan-ci-postgres --publish 54322:5432 \
+          docker run --detach --name khan-ci-postgres --publish 55432:5432 \
             --env POSTGRES_PASSWORD=postgres \
             --health-cmd="pg_isready -U postgres -d postgres" \
             --health-interval=2s --health-timeout=3s --health-retries=60 \
