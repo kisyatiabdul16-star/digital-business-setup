@@ -1974,6 +1974,46 @@ try {
           continue;
         }
 
+        if (filename === "20261220180000_atomic_damaged_lost_fulfillment_exceptions.sql") {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
+            .digest("hex");
+          if (
+            changedPaths.includes(filename) ||
+            localBlobSha !== "6504acf124b86164ff7217eb503339ddb5d4dd13"
+          ) {
+            throw new Error(
+              `Unapplied damaged/lost fulfillment baseline migration changed unexpectedly: ${filename}. ` +
+              JSON.stringify({localBlobSha,expectedLocalBlobSha:"6504acf124b86164ff7217eb503339ddb5d4dd13"})
+            );
+          }
+          pending.add(filename);
+          console.log(
+            `Keeping merged damaged/lost fulfillment migration pending for isolated CI application: ${filename}. It is absent from production migration history and must be applied only to the disposable schema clone before its integration and concurrency tests; it is not marked as applied in production.`
+          );
+          continue;
+        }
+
+        if (filename === "20261221200000_restrict_private_trigger_function_execute.sql") {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
+            .digest("hex");
+          if (
+            changedPaths.includes(filename) ||
+            localBlobSha !== "8f74360e42e5f2495e05770539c17322d69acf79"
+          ) {
+            throw new Error(
+              `Unapplied private trigger ACL baseline migration changed unexpectedly: ${filename}. ` +
+              JSON.stringify({localBlobSha,expectedLocalBlobSha:"8f74360e42e5f2495e05770539c17322d69acf79"})
+            );
+          }
+          pending.add(filename);
+          console.log(
+            `Keeping private trigger EXECUTE ACL migration pending for isolated CI application: ${filename}. It is absent from production migration history and must be applied only to the disposable schema clone; it is not marked as applied in production.`
+          );
+          continue;
+        }
+
         const approved = reviewedHistoricalAliases.get(filename);
         let remote = approved
           ? rows.find((row) => row.version === approved.productionVersion && row.name === (approved.productionName ?? name))
