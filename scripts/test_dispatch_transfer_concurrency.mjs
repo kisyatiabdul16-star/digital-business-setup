@@ -1,0 +1,145 @@
+import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
+import pg from "pg";
+
+const { Client } = pg;
+const connectionString = process.env.LOCAL_DB_URL;
+assert.ok(connectionString, "LOCAL_DB_URL is required");
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function seed(label) {
+  const ids = {
+    owner: randomUUID(), shop: randomUUID(), source: randomUUID(), destination: randomUUID(),
+    product: randomUUID(), order: randomUUID(), item: randomUUID(), transfer: randomUUID(),
+    reference: "CI-XFER-" + randomUUID().slice(0, 8).toUpperCase(),
+    sender: randomBytes(32).toString("hex"),
+  };
+  const c = new Client({ connectionString, ssl: false });
+  await c.connect();
+  try {
+    await c.query("GRANT USAGE ON SCHEMA public TO authenticated");
+    await c.query("BEGIN");
+    await c.query("INSERT INTO auth.users(id) VALUES ($1)", [ids.owner]);
+    await c.query(
+      "INSERT INTO public.shops(id,owner_id,shop_name,slug,phone_whatsapp,currency) VALUES ($1,$2,$3,$4,'255700000015','TZS')",
+      [ids.shop,ids.owner,"CI sale/transfer "+label,"ci-st-"+ids.shop.slice(0,8)],
+    );
+    await c.query(
+      "INSERT INTO private.inventory_locations(id,shop_id,name,location_type,is_active) VALUES ($1,$3,$4,'store',true),($2,$3,$5,'warehouse',true)",
+      [ids.source,ids.destination,ids.shop,"CI FIFO source "+label,"CI FIFO destination "+label],
+    );
+    await c.query("INSERT INTO public.products(id,shop_id,name,price,is_available) VALUES ($1,$2,$3,100,true)",[ids.product,ids.shop,"CI FIFO "+label]);
+    await c.query("INSERT INTO private.inventory_product_settings(shop_id,product_id,tracking_enabled) VALUES ($1,$2,true)",[ids.shop,ids.product]);
+    await c.query(
+      "INSERT INTO public.orders(id,shop_id,order_reference,customer_name,customer_phone,total_amount,currency,status) VALUES ($1,$2,$3,'CI customer','255700000015',100,'TZS','confirmed')",
+      [ids.order,ids.shop,ids.reference],
+    );
+    await c.query(
+      "INSERT INTO public.order_items(id,order_id,product_id,variant_id,product_name_snapshot,quantity,unit_price_snapshot,line_total,inventory_tracking_enabled_at_creation) VALUES ($1,$2,$3,NULL,$4,1,100,100,true)",
+      [ids.item,ids.order,ids.product,"CI item "+label],
+    );
+    const movement=randomUUID(), layer=randomUUID();
+    await c.query(
+      "INSERT INTO private.inventory_movements(id,shop_id,location_id,product_id,movement_type,quantity,delta_on_hand,delta_reserved,delta_blocked,reference_type,reference_id,request_id,note) VALUES ($1,$2,$3,$4,'receive',2,2,0,0,'ci_sale_transfer_seed',$5,$6,'two-unit FIFO seed')",
+      [movement,ids.shop,ids.source,ids.product,randomUUID(),randomUUID()],
+    );
+    await c.query(
+      "INSERT INTO private.inventory_cost_source_layers(id,shop_id,source_type,source_movement_id,source_id,location_id,product_id,currency,quantity_total,quantity_good,quantity_damaged) VALUES ($1,$2,'opening_stock',$3,$3,$4,$5,'TZS',2,2,0)",
+      [layer,ids.shop,movement,ids.source,ids.product],
+    );
+    await c.query(
+      "INSERT INTO private.inventory_cost_source_valuation_events(shop_id,cost_source_layer_id,event_type,quantity_affected,unit_cost_delta,total_cost_delta,currency,source_table,source_id,request_id,note) VALUES ($1,$2,'initial_valuation',2,100,200,'TZS','ci_sale_transfer_valuation',$2,$3,'two-unit FIFO valuation')",
+      [ids.shop,layer,randomUUID()],
+    );
+    await c.query("INSERT INTO private.inventory_balances(shop_id,location_id,product_id,on_hand,reserved,blocked) VALUES ($1,$2,$3,2,1,0)",[ids.shop,ids.source,ids.product]);
+    await c.query(
+      "INSERT INTO private.inventory_movements(shop_id,location_id,product_id,movement_type,quantity,delta_on_hand,delta_reserved,reference_type,reference_id,order_item_id,request_id,note) VALUES ($1,$2,$3,'reserve',1,0,1,'order',$4,$5,$6,'one reserved sale unit')",
+      [ids.shop,ids.source,ids.product,ids.order,ids.item,randomUUID()],
+    );
+    await c.query(
+      "INSERT INTO private.whatsapp_merchant_operators(shop_id,user_id,sender_hash,operator_role,status) VALUES ($1,$2,$3,'owner','active')",
+      [ids.shop,ids.owner,ids.sender],
+    );
+    await c.query(
+      "INSERT INTO private.whatsapp_stock_transfers(id,shop_id,transfer_reference,request_id,product_id,product_name_snapshot,source_location_id,destination_location_id,quantity,status,requested_by_sender_hash,note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,1,'requested',$9,'CI sale/transfer race')",
+      [ids.transfer,ids.shop,ids.reference,randomUUID(),ids.product,"CI FIFO "+label,ids.source,ids.destination,ids.sender],
+    );
+    await c.query("COMMIT");
+    return ids;
+  } catch(e) { await c.query("ROLLBACK"); throw e; }
+  finally { await c.end(); }
+}
+
+async function session(app, owner) {
+  const c=new Client({connectionString,ssl:false});
+  await c.connect();
+  await c.query("SELECT set_config('application_name',$1,false)",[app]);
+  await c.query("BEGIN");
+  if(owner) {
+    await c.query("SELECT set_config('request.jwt.claim.sub',$1,true)",[owner]);
+    await c.query("SET LOCAL ROLE authenticated");
+  }
+  return c;
+}
+async function waitBlocked(app, observer) {
+  for(let i=0;i<200;i++) {
+    const r=await observer.query("SELECT wait_event_type FROM pg_stat_activity WHERE application_name=$1",[app]);
+    if(r.rows[0]?.wait_event_type==="Lock") return;
+    await pause(25);
+  }
+  throw new Error("Sale and transfer did not serialize: "+app);
+}
+async function sale(c,ids) {
+  const r=await c.query(
+    "SELECT public.seller_record_order_fulfillment_dispatch($1,$2,$3::jsonb,$4) result",
+    [ids.order,randomUUID(),JSON.stringify([{order_item_id:ids.item,quantity_dispatched:1}]),"CI competing sale"],
+  );
+  assert.equal(r.rows[0].result.status,"applied");
+  await c.query("SET CONSTRAINTS ALL IMMEDIATE");
+}
+async function transfer(c,ids) {
+  const r=await c.query("SELECT public.whatsapp_dispatch_stock_transfer($1,$2,$3) result",[ids.shop,ids.reference,ids.sender]);
+  assert.equal(r.rows[0].result.success,true);
+  assert.equal(r.rows[0].result.status,"dispatched");
+}
+async function verify(ids) {
+  const c=new Client({connectionString,ssl:false}); await c.connect();
+  try {
+    const b=await c.query("SELECT on_hand,reserved FROM private.inventory_balances WHERE shop_id=$1 AND location_id=$2 AND product_id=$3",[ids.shop,ids.source,ids.product]);
+    assert.equal(Number(b.rows[0].on_hand),0);
+    assert.equal(Number(b.rows[0].reserved),0);
+    const t=await c.query("SELECT count(*)::int n,sum(quantity)::bigint qty,sum(total_cost)::numeric(24,2) cost FROM private.inventory_transfer_cost_events WHERE shop_id=$1 AND transfer_id=$2 AND event_type='dispatch_cost_out'",[ids.shop,ids.transfer]);
+    assert.equal(t.rows[0].n,1); assert.equal(Number(t.rows[0].qty),1); assert.equal(Number(t.rows[0].cost),100);
+    const s=await c.query(
+      "SELECT e.id,sum(a.quantity)::bigint qty,sum(a.total_cost)::numeric(24,6) cost,count(DISTINCT j.id)::int journals,sum(l.debit)::numeric(24,4) debit,sum(l.credit)::numeric(24,4) credit FROM private.order_fulfillment_item_events e JOIN private.inventory_movements m ON m.fulfillment_event_id=e.id JOIN private.inventory_cost_source_sale_allocations a ON a.inventory_movement_id=m.id LEFT JOIN private.finance_journal_entries j ON j.shop_id=e.shop_id AND j.source_type='sale_cogs' AND j.source_id=e.id AND j.status='posted' LEFT JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id WHERE e.shop_id=$1 AND e.order_id=$2 AND e.order_item_id=$3 AND e.event_type='dispatch' GROUP BY e.id",
+      [ids.shop,ids.order,ids.item],
+    );
+    assert.equal(s.rows.length,1); assert.equal(Number(s.rows[0].qty),1); assert.equal(Number(s.rows[0].cost),100);
+    assert.equal(Number(s.rows[0].journals),1); assert.equal(Number(s.rows[0].debit),100); assert.equal(Number(s.rows[0].credit),100);
+    const p=await c.query("SELECT sum(good_units_remaining)::bigint units,sum(good_cost_remaining)::numeric(24,6) cost FROM private.inventory_cost_source_layer_positions WHERE shop_id=$1 AND location_id=$2 AND product_id=$3 AND variant_id IS NULL",[ids.shop,ids.source,ids.product]);
+    assert.equal(Number(p.rows[0].units),0); assert.equal(Number(p.rows[0].cost),0);
+    const m=await c.query("SELECT movement_type,count(*)::int n FROM private.inventory_movements WHERE shop_id=$1 AND location_id=$2 AND product_id=$3 AND movement_type IN ('sale_commit','transfer_out') GROUP BY movement_type",[ids.shop,ids.source,ids.product]);
+    const counts=Object.fromEntries(m.rows.map(x=>[x.movement_type,x.n]));
+    assert.equal(counts.sale_commit??0,1); assert.equal(counts.transfer_out??0,1);
+  } finally { await c.end(); }
+}
+async function saleWins() {
+  const ids=await seed("SALE-WINS"), observer=new Client({connectionString,ssl:false}); await observer.connect();
+  const s=await session("ci_sale_wins_holder",ids.owner); await sale(s,ids);
+  const app="ci_sale_wins_transfer_waiter";
+  const pending=(async()=>{const c=await session(app);try{await transfer(c,ids);await c.query("COMMIT");return {ok:true};}catch(e){await c.query("ROLLBACK").catch(()=>{});return {ok:false,error:e.message};}finally{await c.end();}})();
+  await waitBlocked(app,observer); await s.query("COMMIT"); await s.end();
+  const result=await pending; assert.equal(result.ok,true,result.error); await verify(ids); await observer.end();
+}
+async function transferWins() {
+  const ids=await seed("TRANSFER-WINS"), observer=new Client({connectionString,ssl:false}); await observer.connect();
+  const t=await session("ci_transfer_wins_holder"); await transfer(t,ids);
+  const app="ci_transfer_wins_sale_waiter";
+  const pending=(async()=>{const c=await session(app,ids.owner);try{await sale(c,ids);await c.query("COMMIT");return {ok:true};}catch(e){await c.query("ROLLBACK").catch(()=>{});return {ok:false,error:e.message};}finally{await c.end();}})();
+  await waitBlocked(app,observer); await t.query("COMMIT"); await t.end();
+  const result=await pending; assert.equal(result.ok,true,result.error); await verify(ids); await observer.end();
+}
+await saleWins();
+await transferWins();
+console.log("Sale dispatch and WhatsApp transfer dispatch FIFO concurrency passed in both operation orders; stock and costs reconciled.");
