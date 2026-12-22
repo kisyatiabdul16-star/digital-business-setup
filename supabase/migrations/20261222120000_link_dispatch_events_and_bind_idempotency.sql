@@ -447,8 +447,8 @@ BEGIN
     v_result := v_result||jsonb_build_array(jsonb_build_object(
       'order_item_id',v_order_item_id,
       'quantity_dispatched',v_qty,
-      'quantity_damaged',0,
-      'quantity_lost',0,
+      'quantity_damaged',v_damaged,
+      'quantity_lost',v_lost,
       'remaining_to_dispatch',v_item_qty-v_already_dispatched-v_qty
     ));
   END LOOP;
