@@ -491,9 +491,14 @@ async function verifyReconciliation(ids, scenario) {
          AND source_table='whatsapp_supplier_claim_returns'`,
       [ids.shopId, ids.costSourceLayerId],
     );
-    // The detailed supplier-return write-off invariant is covered by PR #46;
-    // this PR verifies it cannot steal the good FIFO side from sale COGS.
-    assert.ok(Number(supplierWriteoff.rows[0].quantity) <= 1);
+    // In the combined PR replay, the fail-closed supplier-return trigger must
+    // write off exactly the damaged unit's invoice-confirmed TZS 100 valuation.
+    assert.equal(Number(supplierWriteoff.rows[0].n), 1,
+      "one supplier return must create exactly one damaged-stock cost write-off");
+    assert.equal(Number(supplierWriteoff.rows[0].quantity), 1,
+      "supplier-return write-off quantity must match the single damaged unit");
+    assert.equal(Number(supplierWriteoff.rows[0].cost), -UNIT_COST,
+      "supplier-return write-off must release the damaged unit's TZS 100 value exactly once");
   } finally {
     await client.end();
   }
