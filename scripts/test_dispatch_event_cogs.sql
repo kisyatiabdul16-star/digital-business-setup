@@ -1036,6 +1036,7 @@ BEGIN
     GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
   END;
 
+  RESET ROLE;
   IF NOT v_rejected OR v_error NOT LIKE '%FIFO coverage is insufficient%' THEN
     RAISE EXCEPTION 'Insufficient FIFO coverage did not fail closed: %',v_error;
   END IF;
@@ -1079,6 +1080,7 @@ BEGIN
     v_rejected:=true;
     GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
   END;
+  RESET ROLE;
   IF NOT v_rejected OR v_error NOT LIKE '%FIFO coverage is insufficient, unvalued, or mixed-currency%' THEN
     RAISE EXCEPTION 'Mixed-currency FIFO did not fail closed: %',v_error;
   END IF;
@@ -1114,6 +1116,7 @@ BEGIN
     v_rejected:=true;
     GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
   END;
+  RESET ROLE;
   IF NOT v_rejected OR v_error NOT LIKE '%FIFO coverage is insufficient, unvalued, or mixed-currency%' THEN
     RAISE EXCEPTION 'Unvalued FIFO did not fail closed: %',v_error;
   END IF;
@@ -1154,6 +1157,7 @@ BEGIN
     GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
   END;
 
+  RESET ROLE;
   IF NOT v_rejected OR v_error NOT LIKE '%CI forced dispatch COGS journal failure%' THEN
     RAISE EXCEPTION 'Forced COGS journal failure did not abort dispatch: %',v_error;
   END IF;
