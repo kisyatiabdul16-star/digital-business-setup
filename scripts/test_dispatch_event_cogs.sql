@@ -128,8 +128,10 @@ DO $seed$
 DECLARE
   v_user uuid := gen_random_uuid();
   v_shop uuid;
-  v_loc_a uuid := gen_random_uuid();
-  v_loc_b uuid := gen_random_uuid();
+  -- Stable UUID ordering makes the dispatch reservation walk deterministic:
+  -- Location A must sort before Location B for the FIFO expectation below.
+  v_loc_a uuid := '00000000-0000-4000-8000-00000000000a';
+  v_loc_b uuid := '00000000-0000-4000-8000-00000000000b';
   v_order uuid := gen_random_uuid();
   v_product_a uuid;
   v_product_b uuid;
