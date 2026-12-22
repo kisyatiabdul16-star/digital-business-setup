@@ -282,3 +282,24 @@ CI #1440 replayed both PR migrations successfully in the disposable schema-only 
 The run still failed its fractional assertion. The observed event journal amounts are the expected cumulative-rounding distribution; the next CI replay will validate the assertion against the distribution as a multiset (two 0.3333 entries and one 0.3334), not assume a particular event receives the residual cent fraction. This is a test assertion correction only; the cumulative rounding implementation remains unchanged until the next run confirms it.
 
 CI #1440: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/50988316825) — failed at the fractional FIFO assertion; earlier migration replay, dispatch idempotency, and fulfillment exception checks passed. No production database writes or migrations were performed.
+
+### Journal precision and cumulative fractional rounding (2026-12-22, CI #1441)
+
+A live read-only catalog query confirmed that `private.finance_journal_lines.debit` and `credit` are `numeric(20,4)`, while FIFO sale allocations and layer remaining cost are `numeric(24,6)`. Rounding each partial-dispatch journal independently can therefore accumulate a mismatch between total FIFO cost and total posted COGS.
+
+The event processor now:
+- keeps each movement/layer allocation at six-decimal precision;
+- sums prior item-level dispatch allocations and prior event COGS journal lines;
+- assigns the current event the residual needed so cumulative event journals equal the cumulative FIFO allocation total rounded once to four decimals;
+- validates the previous cumulative journal debit/credit before posting the next event;
+- validates the cumulative allocation/journal total when encountering an existing event journal.
+
+This avoids widening the shared finance journal schema and prevents repeated partial dispatches from accumulating per-event rounding drift. The event that receives the final 0.0001 adjustment can vary with event processing order, but the cumulative posted journal total is deterministic and reconciles.
+
+A fractional test fixture represents 3 units with total FIFO cost 1.000000 using two valid six-decimal valuation entries (1 unit at 0.500000 and 2 units at 0.250000). Three one-unit dispatches allocate 0.999999 in six-decimal FIFO totals; their three four-decimal journal lines sum to 1.0000, with two events at 0.3333 and one at 0.3334. The final FIFO position is exactly zero quantity and zero cost.
+
+CI #1441: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/50988939820) passed HTML/JavaScript checks and the complete schema-only database job, including migration replay, dispatch linkage/idempotency, FIFO COGS integration, mixed/unvalued fail-closed checks, fractional cumulative rounding, journal rollback, and existing damaged/lost fulfillment regression/concurrency.
+
+The earlier fractional test failures were test-fixture/expectation issues: first, an invalid seven-decimal valuation violated the ledger's exact-total constraint; then, an order-dependent assertion expected a particular event to receive the rounding residual. Both were corrected without weakening the database constraints or changing the six-decimal FIFO allocation policy.
+
+**Still open:** direct dispatch-vs-delivery-exception concurrency in both operation orders, cross-shop/location/product/variant isolation, complete event-level reconciliation, and the broader transfer/supplier-return/generic-adjustment/reporting/completion/cancellation review. Production deployment remains unapproved.
