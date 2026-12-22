@@ -29,6 +29,13 @@ DECLARE
   v_existing_journal_debit numeric(24,6);
   v_existing_journal_credit numeric(24,6);
   v_existing_status text;
+  v_prior_allocated_cost numeric(24,6);
+  v_cumulative_allocated_cost numeric(24,6);
+  v_prior_journal_debit numeric(24,4);
+  v_prior_journal_credit numeric(24,4);
+  v_cumulative_journal_debit numeric(24,4);
+  v_cumulative_journal_credit numeric(24,4);
+  v_journal_cost numeric(24,4);
   v_cogs_account uuid;
   v_inventory_account uuid;
   v_entry_id uuid;
@@ -124,17 +131,39 @@ BEGIN
     JOIN private.inventory_movements m ON m.id=a.inventory_movement_id
     WHERE m.fulfillment_event_id=v_event.id;
 
-    SELECT coalesce(sum(l.debit),0)::numeric(24,6),
-           coalesce(sum(l.credit),0)::numeric(24,6)
-    INTO v_existing_journal_debit,v_existing_journal_credit
-    FROM private.finance_journal_lines l
-    WHERE l.journal_entry_id=v_existing_entry_id;
+    SELECT coalesce(sum(a.total_cost),0)::numeric(24,6)
+    INTO v_cumulative_allocated_cost
+    FROM private.inventory_cost_source_sale_allocations a
+    JOIN private.inventory_movements m ON m.id=a.inventory_movement_id
+    JOIN private.order_fulfillment_item_events e ON e.id=m.fulfillment_event_id
+    WHERE e.shop_id=v_event.shop_id
+      AND e.order_id=v_event.order_id
+      AND e.order_item_id=v_event.order_item_id
+      AND e.event_type='dispatch'
+      AND (e.created_at,e.id) <= (v_event.created_at,v_event.id);
+
+    SELECT coalesce(sum(l.debit),0)::numeric(24,4),
+           coalesce(sum(l.credit),0)::numeric(24,4)
+    INTO v_cumulative_journal_debit,v_cumulative_journal_credit
+    FROM private.finance_journal_entries j
+    JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id
+    WHERE j.shop_id=v_event.shop_id
+      AND j.source_type='sale_cogs'
+      AND j.source_id IN (
+        SELECT e.id
+        FROM private.order_fulfillment_item_events e
+        WHERE e.shop_id=v_event.shop_id
+          AND e.order_id=v_event.order_id
+          AND e.order_item_id=v_event.order_item_id
+          AND e.event_type='dispatch'
+          AND (e.created_at,e.id) <= (v_event.created_at,v_event.id)
+      );
 
     IF v_existing_status <> 'posted'
        OR v_existing_allocated_qty <> v_event.quantity_dispatched
-       OR round(v_existing_allocated_cost,6) <> round(v_existing_journal_debit,6)
-       OR round(v_existing_journal_debit,6) <> round(v_existing_journal_credit,6) THEN
-      RAISE EXCEPTION 'Existing dispatch COGS journal does not reconcile to its event';
+       OR round(v_cumulative_allocated_cost,4) <> v_cumulative_journal_debit
+       OR v_cumulative_journal_debit <> v_cumulative_journal_credit THEN
+      RAISE EXCEPTION 'Existing dispatch COGS journal does not reconcile to cumulative FIFO cost';
     END IF;
     RETURN NEW;
   END IF;
@@ -260,6 +289,49 @@ BEGIN
     RAISE EXCEPTION 'Dispatch COGS requires a fully valued positive FIFO cost';
   END IF;
 
+  -- Journal lines are numeric(20,4), while FIFO allocations are numeric(24,6).
+  -- Round the cumulative item cost once, then assign this event only the residual
+  -- needed to make all per-event journals sum to the rounded cumulative FIFO value.
+  SELECT coalesce(sum(a.total_cost),0)::numeric(24,6)
+  INTO v_prior_allocated_cost
+  FROM private.inventory_cost_source_sale_allocations a
+  JOIN private.inventory_movements m ON m.id=a.inventory_movement_id
+  JOIN private.order_fulfillment_item_events e ON e.id=m.fulfillment_event_id
+  WHERE e.shop_id=v_event.shop_id
+    AND e.order_id=v_event.order_id
+    AND e.order_item_id=v_event.order_item_id
+    AND e.event_type='dispatch'
+    AND (e.created_at,e.id) < (v_event.created_at,v_event.id);
+
+  SELECT coalesce(sum(l.debit),0)::numeric(24,4),
+         coalesce(sum(l.credit),0)::numeric(24,4)
+  INTO v_prior_journal_debit,v_prior_journal_credit
+  FROM private.finance_journal_entries j
+  JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id
+  WHERE j.shop_id=v_event.shop_id
+    AND j.source_type='sale_cogs'
+    AND j.source_id IN (
+      SELECT e.id
+      FROM private.order_fulfillment_item_events e
+      WHERE e.shop_id=v_event.shop_id
+        AND e.order_id=v_event.order_id
+        AND e.order_item_id=v_event.order_item_id
+        AND e.event_type='dispatch'
+        AND (e.created_at,e.id) < (v_event.created_at,v_event.id)
+    );
+
+  IF round(v_prior_allocated_cost,4) <> v_prior_journal_debit
+     OR v_prior_journal_debit <> v_prior_journal_credit THEN
+    RAISE EXCEPTION 'Prior dispatch COGS journals do not reconcile to cumulative FIFO cost';
+  END IF;
+
+  v_cumulative_allocated_cost := v_prior_allocated_cost+v_total_cost;
+  v_journal_cost := round(v_cumulative_allocated_cost,4)-v_prior_journal_debit;
+
+  IF v_journal_cost<=0 THEN
+    RAISE EXCEPTION 'Dispatch COGS is below the finance journal precision threshold';
+  END IF;
+
   -- One journal per item-level dispatch event, not per order item or movement.
   INSERT INTO private.finance_accounts(
     shop_id,account_code,account_name,account_type,currency,is_system
@@ -296,14 +368,14 @@ BEGIN
     journal_entry_id,shop_id,account_id,line_description,debit
   ) VALUES (
     v_entry_id,v_event.shop_id,v_cogs_account,
-    'Cost of goods sold - dispatch event '||v_event.id,v_total_cost
+    'Cost of goods sold - dispatch event '||v_event.id,v_journal_cost
   );
 
   INSERT INTO private.finance_journal_lines(
     journal_entry_id,shop_id,account_id,line_description,credit
   ) VALUES (
     v_entry_id,v_event.shop_id,v_inventory_account,
-    'Inventory asset released - dispatch event '||v_event.id,v_total_cost
+    'Inventory asset released - dispatch event '||v_event.id,v_journal_cost
   );
 
   UPDATE private.finance_journal_entries
