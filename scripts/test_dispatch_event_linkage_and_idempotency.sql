@@ -169,8 +169,7 @@ DECLARE
   v_rejected boolean;
   v_error text;
 BEGIN
-  -- Damaged/lost quantities across multiple outstanding locations are
-  -- ambiguous without an explicit per-location split and must fail closed.
+  -- Normal dispatch is good-unit-only; damaged/lost stock uses the separate exception RPC.
   v_rejected:=false; v_error:=NULL;
   BEGIN
     PERFORM public.seller_record_order_fulfillment_dispatch(
@@ -184,8 +183,8 @@ BEGIN
     v_rejected:=true;
     GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
   END;
-  IF NOT v_rejected OR v_error NOT LIKE '%requires explicit per-location attribution%' THEN
-    RAISE EXCEPTION 'Ambiguous multi-location damaged dispatch was not rejected: %',v_error;
+  IF NOT v_rejected OR v_error NOT LIKE '%good units only%' THEN
+    RAISE EXCEPTION 'Damaged/lost dispatch bypassed the good-units-only guard: %',v_error;
   END IF;
 
   v_result := public.seller_record_order_fulfillment_dispatch(
