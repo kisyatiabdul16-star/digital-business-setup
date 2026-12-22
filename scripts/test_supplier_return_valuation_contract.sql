@@ -3,6 +3,7 @@
 DO $test$
 DECLARE
   v_function text;
+  v_adjustment_function text;
   v_view text;
   v_security_definer boolean;
   v_config text[];
@@ -18,6 +19,8 @@ BEGIN
     RAISE EXCEPTION 'Supplier-return valuation trigger function is missing';
   END IF;
 
+  SELECT pg_get_functiondef('private.capture_inventory_adjustment_out_cost_writeoff()'::regprocedure)
+  INTO v_adjustment_function;
   SELECT pg_get_viewdef('private.inventory_receipt_cost_layer_valuation'::regclass,true)
   INTO v_view;
   IF position('valuation_status<>''invoice_confirmed''' IN v_function)=0
@@ -42,6 +45,9 @@ BEGIN
   END IF;
   IF position('ON CONFLICT DO NOTHING' IN upper(v_function))>0 THEN
     RAISE EXCEPTION 'Supplier-return valuation event must not silently ignore ledger conflicts';
+  END IF;
+  IF position('reference_type=''supplier_claim''' IN v_adjustment_function)=0 THEN
+    RAISE EXCEPTION 'Generic adjustment-out costing must skip supplier_claim movements to prevent a second write-off';
   END IF;
 
   v_return_count := (length(v_function)-length(replace(v_function,'RETURN NEW;','')))/length('RETURN NEW;');
