@@ -367,3 +367,10 @@ Extended the isolated COGS integration test with a real `private.product_variant
 CI #1470: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/50993593372) passed the complete schema-only database job and HTML/JavaScript checks. Dispatch linkage/idempotency, base FIFO COGS, fractional cumulative rounding, variant FIFO isolation, and dispatch-vs-exception concurrency all passed.
 
 **Still open:** explicit cross-shop isolation test, full event-level reconciliation across all dispatch/write-off sources, and the broader transfer/supplier-return/generic-adjustment/reporting/completion/cancellation review. Production deployment remains unapproved.
+### Legacy snapshot-journal suppression review (2026-12-22)
+
+A read-only trigger-graph review found the legacy `order_items_post_cogs_journal` trigger can run when a completed order later receives aggregate `unit_cost_snapshot` values. Because event-level allocations also satisfy the legacy full-quantity checks after an item is fully dispatched, the legacy function could otherwise post a second journal with `source_id=order_item_id` alongside the event journals.
+
+The isolated COGS migration now replaces that trigger function with a narrow guard: if the order item has any event-linked `sale_commit` movement, the legacy snapshot function returns without posting. Historical/unlinked items retain the legacy behavior. The SQL suite now completes a fully dispatched order, writes aggregate item snapshots, and asserts that no order-item-source duplicate journal appears while all event-source journals remain unchanged. This test is awaiting the next CI replay.
+
+No production function or trigger was changed; the production catalog was inspected read-only.
