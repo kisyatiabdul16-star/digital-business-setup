@@ -951,4 +951,105 @@ $journal_failure$;
 DROP TRIGGER ci_fail_dispatch_cogs_journal ON private.finance_journal_entries;
 DROP FUNCTION private.ci_fail_dispatch_cogs_journal();
 
+-- Event-level reconciliation audit: every dispatch movement, FIFO allocation,
+-- source layer and journal must remain inside the exact shop/order/item/location/
+-- product/variant scope and reconcile to the dispatched good-unit quantity.
+DO $event_reconciliation$
+DECLARE
+  v_event record;
+  v_movement_qty bigint;
+  v_allocation_qty bigint;
+  v_allocation_cost numeric(24,6);
+  v_journal_count bigint;
+  v_journal_status text;
+  v_journal_currency text;
+  v_debits numeric(24,4);
+  v_credits numeric(24,4);
+BEGIN
+  FOR v_event IN
+    SELECT e.id,e.shop_id,e.order_id,e.order_item_id,e.quantity_dispatched,
+           o.currency,oi.product_id,oi.variant_id
+    FROM private.order_fulfillment_item_events e
+    JOIN public.orders o ON o.id=e.order_id AND o.shop_id=e.shop_id
+    JOIN public.order_items oi ON oi.id=e.order_item_id AND oi.order_id=e.order_id
+    WHERE e.event_type='dispatch'
+  LOOP
+    SELECT coalesce(sum(m.quantity),0)::bigint
+    INTO v_movement_qty
+    FROM private.inventory_movements m
+    WHERE m.fulfillment_event_id=v_event.id
+      AND m.shop_id=v_event.shop_id
+      AND m.reference_type='order'
+      AND m.reference_id=v_event.order_id
+      AND m.order_item_id=v_event.order_item_id
+      AND m.movement_type='sale_commit'
+      AND m.product_id=v_event.product_id
+      AND m.variant_id IS NOT DISTINCT FROM v_event.variant_id
+      AND m.delta_on_hand=-m.quantity
+      AND m.delta_reserved=-m.quantity;
+
+    SELECT coalesce(sum(a.quantity_allocated),0)::bigint,
+           coalesce(sum(a.total_cost),0)::numeric(24,6)
+    INTO v_allocation_qty,v_allocation_cost
+    FROM private.inventory_movements m
+    JOIN private.inventory_cost_source_sale_allocations a
+      ON a.inventory_movement_id=m.id
+    JOIN private.inventory_cost_source_layers s
+      ON s.id=a.cost_source_layer_id
+    WHERE m.fulfillment_event_id=v_event.id
+      AND a.shop_id=v_event.shop_id
+      AND a.order_id=v_event.order_id
+      AND a.order_item_id=v_event.order_item_id
+      AND a.location_id=m.location_id
+      AND a.product_id=m.product_id
+      AND a.variant_id IS NOT DISTINCT FROM m.variant_id
+      AND s.shop_id=m.shop_id
+      AND s.location_id=m.location_id
+      AND s.product_id=m.product_id
+      AND s.variant_id IS NOT DISTINCT FROM m.variant_id
+      AND s.currency=v_event.currency;
+
+    SELECT count(*),min(j.status),min(j.currency),
+           coalesce(sum(l.debit),0)::numeric(24,4),
+           coalesce(sum(l.credit),0)::numeric(24,4)
+    INTO v_journal_count,v_journal_status,v_journal_currency,v_debits,v_credits
+    FROM private.finance_journal_entries j
+    LEFT JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id
+    WHERE j.shop_id=v_event.shop_id
+      AND j.source_type='sale_cogs'
+      AND j.source_id=v_event.id;
+
+    IF v_movement_qty<>v_event.quantity_dispatched
+       OR v_allocation_qty<>v_event.quantity_dispatched
+       OR v_journal_count<>1
+       OR v_journal_status<>'posted'
+       OR v_journal_currency IS DISTINCT FROM v_event.currency
+       OR v_debits<>v_credits
+       OR v_debits<>round(v_allocation_cost,4) THEN
+      RAISE EXCEPTION
+        'Dispatch event reconciliation failed for %: movement %, allocation %, event qty %, journals %, status %, currency %, debit %, credit %, FIFO cost %',
+        v_event.id,v_movement_qty,v_allocation_qty,v_event.quantity_dispatched,
+        v_journal_count,v_journal_status,v_journal_currency,v_debits,v_credits,v_allocation_cost;
+    END IF;
+
+    IF EXISTS (
+      SELECT 1
+      FROM private.inventory_movements m
+      WHERE m.fulfillment_event_id=v_event.id
+        AND (
+          m.shop_id IS DISTINCT FROM v_event.shop_id
+          OR m.reference_type IS DISTINCT FROM 'order'
+          OR m.reference_id IS DISTINCT FROM v_event.order_id
+          OR m.order_item_id IS DISTINCT FROM v_event.order_item_id
+          OR m.product_id IS DISTINCT FROM v_event.product_id
+          OR m.variant_id IS DISTINCT FROM v_event.variant_id
+          OR m.movement_type IS DISTINCT FROM 'sale_commit'
+        )
+    ) THEN
+      RAISE EXCEPTION 'Dispatch event % contains an out-of-scope movement',v_event.id;
+    END IF;
+  END LOOP;
+END;
+$event_reconciliation$;
+
 ROLLBACK;
