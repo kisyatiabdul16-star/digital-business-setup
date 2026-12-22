@@ -560,6 +560,7 @@ DECLARE
   v_journal_cost numeric(24,6);
   v_remaining_qty bigint;
   v_remaining_cost numeric(24,6);
+  v_event_journal_costs numeric[];
 BEGIN
   SELECT count(*) INTO v_events
   FROM private.order_fulfillment_item_events
@@ -588,13 +589,29 @@ BEGIN
   WHERE e.shop_id=v_shop AND e.order_id=v_order AND e.order_item_id=v_item
     AND e.event_type='dispatch';
 
+  SELECT array_agg(event_debit ORDER BY created_at,event_id)
+  INTO v_event_journal_costs
+  FROM (
+    SELECT e.created_at,e.id event_id,sum(l.debit)::numeric(24,4) event_debit
+    FROM private.order_fulfillment_item_events e
+    JOIN private.finance_journal_entries j
+      ON j.shop_id=e.shop_id AND j.source_type='sale_cogs' AND j.source_id=e.id
+    JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id AND l.debit>0
+    WHERE e.shop_id=v_shop AND e.order_id=v_order AND e.order_item_id=v_item
+      AND e.event_type='dispatch'
+    GROUP BY e.created_at,e.id
+  ) event_journals;
+
   SELECT p.good_units_remaining,p.good_cost_remaining
   INTO v_remaining_qty,v_remaining_cost
   FROM private.inventory_cost_source_layer_positions p
   WHERE p.cost_source_layer_id=v_layer;
 
   IF v_events<>3 OR v_journals<>3 OR v_allocated_qty<>3
-     OR v_allocated_cost<>1.000000 OR v_journal_cost<>1.000000
+     OR v_allocated_cost<>0.999999
+     OR v_journal_cost<>round(v_allocated_cost,4)
+     OR v_journal_cost<>1.000000
+     OR v_event_journal_costs IS DISTINCT FROM ARRAY[0.3333::numeric,0.3334::numeric,0.3333::numeric]
      OR coalesce(v_remaining_qty,0)<>0 OR coalesce(v_remaining_cost,0)<>0 THEN
     RAISE EXCEPTION
       'Fractional FIFO reconciliation failed: events %, journals %, qty %, allocations %, journal %, remaining qty %, cost %',
