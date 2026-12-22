@@ -138,6 +138,8 @@ The forward design must preserve both supported exception timings:
 
 The shared FIFO stream lock must serialize good-unit sale allocation and damaged/lost write-off valuation regardless of whether the exception is reported during dispatch or later. The design must explicitly document how each location's reservation is split when one item event spans multiple locations; it must not silently assign all damaged/lost units to an arbitrary location.
 
+**Location-allocation requirement:** the current dispatch payload identifies an item and aggregate good/damaged/lost quantities, but not the location from which each category was picked. The current RPC walks outstanding reservations in sorted location order and consumes the aggregate quantity, which is insufficient evidence for assigning damaged/lost units to a specific location. For a mixed good/damaged/lost dispatch spanning multiple locations, the forward API must either accept an explicit per-location breakdown (with item ID, location ID, good quantity, damaged quantity, lost quantity) and validate each row against that item's outstanding reservation, or reject the ambiguous mixed-location request. It must not invent a category-to-location allocation. All-good legacy dispatches can retain the existing aggregate payload if the existing deterministic reservation walk is preserved and each generated movement is linked to the event.
+
 The shared FIFO stream lock must serialize sale allocation and delivery-exception write-off even though they are distinct RPCs/transactions. Tests must include both orderings (dispatch first, exception first) and concurrent attempts against the same stream.
 
 ### Revised minimum integration gates
