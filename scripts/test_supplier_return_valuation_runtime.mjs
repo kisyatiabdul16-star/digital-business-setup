@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import pg from "pg";
 
 const { Client } = pg;
@@ -7,7 +7,6 @@ const connectionString = process.env.LOCAL_DB_URL;
 assert.ok(connectionString, "LOCAL_DB_URL is required; this test must run against the disposable CI PostgreSQL clone only.");
 
 const UNIT_COST = 100;
-const OWNER_HASH = "c".repeat(64);
 
 function newId() {
   return randomUUID();
@@ -32,7 +31,7 @@ async function seedFixture({ label, damagedQuantity, claimQuantities, invoiceCon
     receiptId: newId(),
     receiptRequestId: newId(),
     legacyCostLayerId: newId(),
-    senderHash: OWNER_HASH,
+    senderHash: randomBytes(32).toString("hex"),
     claims: [],
     costSourceLayerId: null,
   };
@@ -295,6 +294,22 @@ async function verifyProvisionalRollbackAndIdempotency() {
     assert.equal(Number(ledger.rows[0].quantity), 1);
     assert.equal(Number(ledger.rows[0].total_cost), -100,
       "supplier return must write off the damaged goods' proportional cost exactly once");
+
+    const movement = await client.query(
+      `SELECT id FROM private.inventory_movements
+       WHERE shop_id=$1 AND request_id=$2 AND movement_type='adjustment_out'`,
+      [ids.shopId, requestId],
+    );
+    assert.equal(movement.rowCount, 1);
+    const genericWriteoffs = await client.query(
+      `SELECT count(*)::int AS n
+       FROM private.inventory_cost_source_valuation_events
+       WHERE shop_id=$1 AND cost_source_layer_id=$2 AND event_type='cost_writeoff'
+         AND source_table='inventory_movements' AND source_id=$3`,
+      [ids.shopId, ids.costSourceLayerId, movement.rows[0].id],
+    );
+    assert.equal(genericWriteoffs.rows[0].n, 0,
+      "generic adjustment-out costing must not write off a supplier_claim movement a second time");
   } finally {
     await client.end();
   }
