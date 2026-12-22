@@ -341,6 +341,15 @@ jobs:
         env:
           PGSSLMODE: disable
         run: psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f scripts/test_whatsapp_supplier_claim_rpc_operator_context.sql
+      # Supplier-return stock and cost write-off need their own fail-closed contract/runtime checks.
+      - name: Run supplier-return valuation status contract regression
+        env:
+          PGSSLMODE: disable
+        run: psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f scripts/test_supplier_return_valuation_contract.sql
+      - name: Run supplier-return populated runtime and concurrency tests
+        env:
+          PGSSLMODE: disable
+        run: node scripts/test_supplier_return_valuation_runtime.mjs
       # Staff read scoping is merged but not yet deployed to production.
       # Validate branch isolation and hidden monetary totals against the same disposable snapshot.
       - name: Apply WhatsApp staff read-scope migration to isolated clone
