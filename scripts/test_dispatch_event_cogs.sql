@@ -275,6 +275,7 @@ DECLARE
   v_event record;
   v_journal record;
   v_count bigint;
+  v_cost numeric(24,6);
   v_status text;
 BEGIN
   SELECT count(*) INTO v_count
@@ -293,23 +294,16 @@ BEGIN
     FROM private.order_fulfillment_item_events e
     WHERE e.shop_id=v_shop AND e.order_id=v_order AND e.event_type='dispatch'
   LOOP
-    SELECT count(*)::bigint,
-           coalesce(sum(a.quantity_allocated),0)::bigint,
-           coalesce(sum(a.total_cost),0)::numeric(24,6)
+    SELECT count(*)::bigint AS allocation_rows,
+           coalesce(sum(a.quantity_allocated),0)::bigint AS allocated_qty,
+           coalesce(sum(a.total_cost),0)::numeric(24,6) AS allocated_cost
     INTO v_journal
     FROM private.inventory_cost_source_sale_allocations a
     JOIN private.inventory_movements m ON m.id=a.inventory_movement_id
     WHERE m.fulfillment_event_id=v_event.id;
 
-    IF v_journal.count<>(
-         SELECT count(*) FROM private.inventory_movements m
-         WHERE m.fulfillment_event_id=v_event.id
-       )
-       AND v_journal.count=0 THEN
-      RAISE EXCEPTION 'Dispatch event has no FIFO allocations: %',v_event.id;
-    END IF;
-
-    IF v_journal.sum<>v_event.quantity_dispatched THEN
+    IF v_journal.allocation_rows=0
+       OR v_journal.allocated_qty<>v_event.quantity_dispatched THEN
       RAISE EXCEPTION 'Dispatch event FIFO allocation quantity mismatch for %',v_event.id;
     END IF;
 
@@ -336,7 +330,7 @@ BEGIN
 
   -- Event A: two units from the oldest 80/100 FIFO positions, then one at 200.
   SELECT coalesce(sum(l.debit),0)::numeric(24,6)
-  INTO v_journal
+  INTO v_cost
   FROM private.finance_journal_entries j
   JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id
   WHERE j.shop_id=v_shop AND j.source_type='sale_cogs'
@@ -345,13 +339,13 @@ BEGIN
       WHERE e.shop_id=v_shop AND e.order_id=v_order AND e.order_item_id=v_item_a
     );
 
-  IF v_journal<>280 THEN
-    RAISE EXCEPTION 'FIFO dispatch COGS expected 280, got %',v_journal;
+  IF v_cost<>380 THEN
+    RAISE EXCEPTION 'FIFO dispatch COGS expected 380, got %',v_cost;
   END IF;
 
   -- Item B: one unit at 50.
   SELECT coalesce(sum(l.debit),0)::numeric(24,6)
-  INTO v_journal
+  INTO v_cost
   FROM private.finance_journal_entries j
   JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id
   WHERE j.shop_id=v_shop AND j.source_type='sale_cogs'
@@ -360,8 +354,8 @@ BEGIN
       WHERE e.shop_id=v_shop AND e.order_id=v_order AND e.order_item_id=v_item_b
     );
 
-  IF v_journal<>50 THEN
-    RAISE EXCEPTION 'Second item dispatch COGS expected 50, got %',v_journal;
+  IF v_cost<>50 THEN
+    RAISE EXCEPTION 'Second item dispatch COGS expected 50, got %',v_cost;
   END IF;
 
   SELECT status INTO v_status FROM public.orders WHERE id=v_order;
@@ -389,6 +383,7 @@ DO $second_partial$
 DECLARE
   v_result jsonb;
 BEGIN
+  SET CONSTRAINTS ALL DEFERRED;
   v_result := public.seller_record_order_fulfillment_dispatch(
     current_setting('khan_ci.cogs_order')::uuid,gen_random_uuid(),
     jsonb_build_array(jsonb_build_object(
@@ -422,7 +417,7 @@ BEGIN
   WHERE e.shop_id=v_shop AND e.order_id=v_order AND e.order_item_id=v_item
     AND e.event_type='dispatch';
 
-  IF v_count<>2 OR v_cost<>480 THEN
+  IF v_count<>2 OR v_cost<>580 THEN
     RAISE EXCEPTION 'Second partial dispatch did not create its own 200 COGS journal: count %, total %',v_count,v_cost;
   END IF;
 END;
@@ -438,6 +433,7 @@ DECLARE
   v_result jsonb;
 BEGIN
   BEGIN
+    SET CONSTRAINTS ALL DEFERRED;
     v_result := public.seller_record_order_fulfillment_dispatch(
       v_order,gen_random_uuid(),
       jsonb_build_array(jsonb_build_object('order_item_id',v_item,'quantity_dispatched',2)),
@@ -485,6 +481,7 @@ DECLARE
   v_error text;
 BEGIN
   BEGIN
+    SET CONSTRAINTS ALL DEFERRED;
     PERFORM public.seller_record_order_fulfillment_dispatch(
       v_order,gen_random_uuid(),
       jsonb_build_array(jsonb_build_object('order_item_id',v_item,'quantity_dispatched',1)),
