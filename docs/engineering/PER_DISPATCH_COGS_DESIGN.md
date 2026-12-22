@@ -421,3 +421,22 @@ Read-only production catalog inspection confirms the existing append-only guards
 **Dedicated transfer concurrency test added:** `scripts/test_dispatch_transfer_concurrency.mjs` now races the actual seller sale-dispatch RPC against the WhatsApp stock-transfer dispatch RPC on the same shop/location/product FIFO stream, in both winner orders. It asserts one sale allocation and balanced event COGS, one transfer dispatch-cost event, both stock movements, and zero remaining FIFO units/value. This is an isolated integration test and must pass in CI before the concurrency review is considered closed.
 
 The live production catalog inspection was read-only. No production schema, rows, inventory, journals, or migration history were changed.
+
+### CI #1496 — sale/transfer FIFO concurrency and final isolated matrix PASS (2026-12-22)
+
+CI #1496 completed successfully on head `e7fe4be9fe315465c851156fc49f5318c66cab4b`.
+
+- HTML/JavaScript checks: 56/56 PASS.
+- Schema-only production metadata capture/restore, baseline audit, PR migration replay and migration-history verification: PASS.
+- Dispatch linkage and payload-bound idempotency: PASS.
+- Per-dispatch FIFO COGS: PASS, including multi-event partial dispatches, fractional cumulative rounding, matching-variant isolation, cross-shop boundary, location/product stream reconciliation, insufficient/mixed/unvalued FIFO fail-closed behavior, journal-failure rollback, and event-level movement/allocation/journal reconciliation.
+- Completion/cancellation after partial dispatch: PASS; undispatched reservations release without duplicate COGS.
+- Dispatch-vs-delivery-exception concurrency in both operation orders: PASS.
+- Sale-dispatch-vs-WhatsApp-transfer-dispatch FIFO concurrency in both operation orders: PASS; stock and cost positions reconcile.
+- Private trigger-function execution ACL regression and existing damaged/lost fulfillment regression: PASS.
+
+The source-level adjacent-consumer review confirms that generic adjustment-out and transfer dispatch cost use the shared FIFO stream lock, while supplier-return write-offs consume damaged positions separately. These adjacent paths were reviewed against their definitions; this run does not claim a dedicated supplier-return-vs-sale or generic-adjustment-vs-sale race test. The reporting-date mismatch remains a separate accounting decision: COGS is dated at dispatch, while fulfilled revenue currently uses order creation date.
+
+CI #1496: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/51002569476).
+
+**Release status:** PR #44 remains draft/open and unmerged. Both COGS migrations are still isolated PR artifacts; no production migration, business data, stock, journal, or migration history was changed. Production rollout requires a separate explicit approval.
