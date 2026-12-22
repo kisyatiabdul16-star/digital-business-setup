@@ -29,7 +29,7 @@ These are code-path findings, not evidence of a successful production sale lifec
 
 The row in `private.order_fulfillment_item_events` is the item-level accounting dispatch identity. A single dispatch request may contain multiple items, so each item event receives its own COGS journal.
 
-The implementation must explicitly link every sale-commit and damaged/lost adjustment-out movement to that event. Preferred design: nullable `fulfillment_event_id` on `private.inventory_movements`, populated inside the same transaction. A simple FK on event ID is not enough: add a unique key on the event tuple `(id, shop_id, order_id, order_item_id)` and a composite FK from `(fulfillment_event_id, shop_id, reference_id, order_item_id)` to that tuple. Add a check that a non-null fulfillment event link is used only by the intended `sale_commit` / `adjustment_out` movement types and matching reference types. Insert/validate the item event before linked movements, then attach the event ID to every movement generated for that item. If existing append-only/FK constraints make the composite FK unsafe, use a dedicated append-only bridge with unique `(event_id,movement_id)` plus equivalent shop/order/item consistency constraints. Do not infer linkage from timestamps, notes, or random movement request IDs.
+The implementation explicitly links each good-unit `sale_commit` movement to its item-level dispatch event. The nullable `fulfillment_event_id` on `private.inventory_movements` is populated in the same transaction. A composite FK ties `(fulfillment_event_id, shop_id, reference_id, order_item_id)` to the event tuple `(id, shop_id, order_id, order_item_id)`, and a check restricts non-null links to `sale_commit` / `order` movements with matching stock deltas. The event is inserted before its linked movements. Damaged/lost quantities remain in the separate delivery-exception workflow and are not linked to a dispatch event. Do not infer linkage from timestamps, notes, or random movement request IDs.
 
 ### One atomic processor
 
@@ -37,13 +37,13 @@ A private service-only transaction function processes one fulfillment event afte
 
 1. Lock and validate the event, order, item, shop, and linked movements.
 2. Group cost-consuming movements by shop/location/product/variant/currency; acquire advisory transaction locks in deterministic sorted order.
-3. Before consuming anything, require one expected currency, confirmed/valued good-stock positions, and sufficient valued quantity for combined sale + write-off consumption.
+3. Before allocating COGS, require one expected currency, confirmed/valued good-stock positions, and sufficient valued quantity for every linked sale-commit movement.
 4. Consume FIFO by source-layer created_at then layer UUID. Partial layer takes use proportional remaining cost rounded to six decimals; the final take consumes the exact remaining cost to prevent rounding residue.
-5. Insert sale allocations linked to exact sale movements and append-only valuation events linked to damaged/lost adjustment-out movements. Never consume the same source units twice.
+5. Insert sale allocations only for the exact linked sale movements. The separate delivery-exception workflow continues to create and value damaged/lost adjustment-out movements through its existing write-off path. The two paths must serialize on the same FIFO stream and never consume the same source units twice.
 6. Post exactly one balanced journal per item-level event: `source_type='sale_cogs'`, `source_id=fulfillment_event_id`, debit COGS / credit Inventory, with deterministic idempotency keyed to that event.
 7. Any validation, allocation, journal, or deferred balance failure rolls back inventory, fulfillment, valuation, allocation, and journal writes together.
 
-The processor is the sole writer for fulfillment-linked FIFO consumption. The generic adjustment-out trigger must explicitly skip fulfillment-linked write-offs to prevent double valuation. Unrelated adjustment-out, supplier-return, and transfer paths remain unchanged until separately regression-tested.
+The processor is the sole writer for dispatch-linked sale FIFO allocation. The existing adjustment-out FIFO valuation and journal triggers remain responsible for the separate delivery-exception write-off path; shared stream locks serialize both paths. Unrelated generic adjustment-out, supplier-return, and transfer paths remain unchanged until separately regression-tested.
 
 ### Idempotency, completion and snapshots
 
@@ -73,8 +73,8 @@ All fixtures use synthetic shops/users/orders/locations/products/variants/moveme
 | PD-09 | Insufficient valued units | Entire transaction rolls back |
 | PD-10 | Mixed currency or unvalued position | Fail closed; no silent uncosted sale |
 | PD-11 | Same SKU in other shop/location/variant | Only exact stream is consumed |
-| PD-12 | Good + damaged + lost in one event | Sale COGS + separate write-off; combined consumption equals dispatched quantity |
-| PD-13 | Fulfillment-linked write-off reaches generic trigger | Generic trigger skips; central processor values once |
+| PD-12 | Good dispatch followed by a separate damaged/lost delivery exception | Sale COGS and write-off each post once through their own event path; stock/reservation reconcile |
+| PD-13 | Delivery-exception adjustment-out reaches generic write-off trigger | Existing write-off trigger values and journals the exception exactly once |
 | PD-14 | Journal insert/deferred balance failure | Full rollback including stock and event |
 | PD-15 | Partial dispatch then completion | Prior COGS immutable; undispatched reservation released only |
 | PD-16 | Partial dispatch then cancellation | Prior COGS remains; no COGS on remainder |
@@ -85,9 +85,9 @@ All fixtures use synthetic shops/users/orders/locations/products/variants/moveme
 
 ### Required reconciliation
 
-- sale allocation quantity = linked good sale-commit quantity;
-- write-off valuation quantity = linked damaged/lost adjustment-out quantity;
-- sale + write-off quantities = event dispatched quantity;
+- dispatch sale-allocation quantity = linked good sale-commit quantity = dispatch event quantity;
+- delivery-exception write-off valuation quantity = its own linked adjustment-out quantity;
+- dispatch and delivery-exception stock movements each reconcile to their respective reserved quantities;
 - no negative FIFO units/cost and no cross-shop/location/product/variant/currency consumption;
 - exactly one posted balanced COGS journal per item-level dispatch event;
 - no journal for failed/unvalued event;
