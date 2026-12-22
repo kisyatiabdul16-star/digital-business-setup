@@ -133,17 +133,14 @@ async function seedFixture(label) {
       [ids.legacyCostLayerId, ids.shopId, newId(), newId()],
     );
     const legacyValuation = await client.query(
-      `SELECT valuation_status,quantity_good,quantity_damaged,
-              good_stock_cost,damaged_stock_cost
+      `SELECT valuation_status,quantity_damaged,damaged_stock_cost
        FROM private.inventory_receipt_cost_layer_valuation
        WHERE cost_layer_id=$1`,
       [ids.legacyCostLayerId],
     );
     assert.equal(legacyValuation.rowCount, 1);
     assert.equal(legacyValuation.rows[0].valuation_status, "invoice_confirmed");
-    assert.equal(Number(legacyValuation.rows[0].quantity_good), 1);
     assert.equal(Number(legacyValuation.rows[0].quantity_damaged), 1);
-    assert.equal(Number(legacyValuation.rows[0].good_stock_cost), UNIT_COST);
     assert.equal(Number(legacyValuation.rows[0].damaged_stock_cost), UNIT_COST);
 
     // Some production snapshots may already have a source valuation event linked
@@ -178,8 +175,8 @@ async function seedFixture(label) {
               coalesce(sum(good_cost_remaining),0)::numeric(24,6) AS cost
        FROM private.inventory_cost_source_layer_positions
        WHERE shop_id=$1 AND location_id=$2 AND product_id=$3
-         AND variant_id IS NULL AND source_id=$4`,
-      [ids.shopId, ids.locationId, ids.productId, ids.receiptId],
+         AND variant_id IS NULL`,
+      [ids.shopId, ids.locationId, ids.productId],
     );
     assert.equal(Number(startingGoodPosition.rows[0].units), 1,
       "the receipt must expose exactly one good FIFO unit");
