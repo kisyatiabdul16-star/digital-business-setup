@@ -77,13 +77,6 @@ DECLARE
   v_qty bigint;
   v_damaged bigint;
   v_lost bigint;
-  v_good bigint;
-  v_exception_qty bigint;
-  v_good_remaining bigint;
-  v_exception_remaining bigint;
-  v_location_count bigint;
-  v_sale_take bigint;
-  v_exception_take bigint;
   v_already_dispatched bigint;
   v_reserved bigint;
   v_remaining bigint;
@@ -274,6 +267,10 @@ BEGIN
       RAISE EXCEPTION 'Invalid fulfillment quantities';
     END IF;
 
+    IF v_damaged<>0 OR v_lost<>0 THEN
+      RAISE EXCEPTION 'Partial dispatch currently accepts good units only; damaged/lost stock requires a separate exception workflow';
+    END IF;
+
     SELECT oi.quantity
     INTO v_item_qty
     FROM public.order_items oi
@@ -284,30 +281,6 @@ BEGIN
 
     IF NOT FOUND THEN
       RAISE EXCEPTION 'Tracked order item not found';
-    END IF;
-
-    v_exception_qty := v_damaged+v_lost;
-    v_good := v_qty-v_exception_qty;
-
-    -- Aggregate exception quantities cannot be attributed safely across
-    -- multiple outstanding locations. Fail closed rather than guessing.
-    IF v_exception_qty>0 THEN
-      SELECT count(*) INTO v_location_count
-      FROM (
-        SELECT m.location_id,m.product_id,m.variant_id
-        FROM private.inventory_movements m
-        WHERE m.shop_id=v_shop_id
-          AND m.reference_type='order'
-          AND m.reference_id=p_order_id
-          AND m.order_item_id=v_order_item_id
-          AND m.movement_type IN ('reserve','release','sale_commit')
-        GROUP BY m.location_id,m.product_id,m.variant_id
-        HAVING sum(m.delta_reserved)>0
-      ) outstanding_locations;
-
-      IF v_location_count<>1 THEN
-        RAISE EXCEPTION 'Damaged/lost dispatch across multiple locations requires explicit per-location attribution';
-      END IF;
     END IF;
 
     SELECT coalesce(sum(e.quantity_dispatched),0)::bigint
@@ -341,13 +314,11 @@ BEGIN
       request_payload
     ) VALUES (
       v_shop_id,p_order_id,v_order_item_id,p_request_id,'dispatch',
-      v_qty,v_damaged,v_lost,nullif(btrim(p_note),''),auth.uid(),v_payload
+      v_qty,0,0,nullif(btrim(p_note),''),auth.uid(),v_payload
     )
     RETURNING id INTO v_event_id;
 
     v_remaining := v_qty;
-    v_good_remaining := v_good;
-    v_exception_remaining := v_exception_qty;
 
     FOR v_balance IN
       SELECT m.location_id,m.product_id,m.variant_id,
@@ -390,56 +361,20 @@ BEGIN
         RAISE EXCEPTION 'Inventory balance does not cover reserved dispatch quantity';
       END IF;
 
-      v_sale_take := least(v_good_remaining,v_take);
+      INSERT INTO private.inventory_movements(
+        shop_id,location_id,product_id,variant_id,movement_type,quantity,
+        delta_on_hand,delta_reserved,reference_type,reference_id,request_id,
+        note,order_item_id,fulfillment_event_id,actor_user_id
+      ) VALUES (
+        v_shop_id,v_balance.location_id,v_balance.product_id,v_balance.variant_id,
+        'sale_commit',v_take,-v_take,-v_take,'order',p_order_id,gen_random_uuid(),
+        'Good-unit partial fulfillment dispatch commit',v_order_item_id,v_event_id,auth.uid()
+      );
 
-      IF v_sale_take>0 THEN
-        INSERT INTO private.inventory_movements(
-          shop_id,location_id,product_id,variant_id,movement_type,quantity,
-          delta_on_hand,delta_reserved,reference_type,reference_id,request_id,
-          note,order_item_id,fulfillment_event_id,actor_user_id
-        ) VALUES (
-          v_shop_id,v_balance.location_id,v_balance.product_id,v_balance.variant_id,
-          'sale_commit',v_sale_take,-v_sale_take,-v_sale_take,'order',p_order_id,gen_random_uuid(),
-          'Good-unit partial fulfillment dispatch commit',v_order_item_id,v_event_id,auth.uid()
-        );
-      END IF;
-
-      v_exception_take := least(v_exception_remaining,v_take-v_sale_take);
-
-      IF v_exception_take>0 THEN
-        INSERT INTO private.inventory_movements(
-          shop_id,location_id,product_id,variant_id,movement_type,quantity,
-          delta_on_hand,delta_reserved,delta_blocked,reference_type,reference_id,
-          order_item_id,request_id,actor_user_id,note,fulfillment_event_id
-        ) VALUES (
-          v_shop_id,v_balance.location_id,v_balance.product_id,v_balance.variant_id,
-          'release',v_exception_take,0,-v_exception_take,0,'order',p_order_id,
-          v_order_item_id,gen_random_uuid(),auth.uid(),
-          left('Damaged/lost dispatch reservation release. '||coalesce(p_note,''),500),
-          v_event_id
-        );
-
-        INSERT INTO private.inventory_movements(
-          shop_id,location_id,product_id,variant_id,movement_type,quantity,
-          delta_on_hand,delta_reserved,delta_blocked,reference_type,reference_id,
-          order_item_id,request_id,actor_user_id,note,fulfillment_event_id
-        ) VALUES (
-          v_shop_id,v_balance.location_id,v_balance.product_id,v_balance.variant_id,
-          'adjustment_out',v_exception_take,-v_exception_take,0,0,
-          'order_fulfillment_exception',p_order_id,v_order_item_id,
-          gen_random_uuid(),auth.uid(),
-          left('Damaged/lost dispatch writeoff. '||coalesce(p_note,''),500),
-          v_event_id
-        );
-
-        v_exception_remaining := v_exception_remaining-v_exception_take;
-      END IF;
-
-      v_good_remaining := v_good_remaining-v_sale_take;
-      v_remaining := v_remaining-(v_sale_take+v_exception_take);
+      v_remaining := v_remaining-v_take;
     END LOOP;
 
-    IF v_remaining<>0 OR v_good_remaining<>0 OR v_exception_remaining<>0 THEN
+    IF v_remaining<>0 THEN
       RAISE EXCEPTION 'Reservation allocation is incomplete';
     END IF;
 
@@ -452,18 +387,6 @@ BEGIN
       'remaining_to_dispatch',v_item_qty-v_already_dispatched-v_qty
     ));
   END LOOP;
-
-  -- Ensure deferred writeoff journals are posted before the deferred
-  -- event-level COGS processor verifies damaged/lost dispatch movements.
-  IF EXISTS (
-    SELECT 1 FROM private.order_fulfillment_item_events e
-    WHERE e.shop_id=v_shop_id AND e.order_id=p_order_id
-      AND e.request_id=p_request_id
-      AND (e.quantity_damaged+e.quantity_lost)>0
-  ) THEN
-    SET CONSTRAINTS private.inventory_cost_events_post_adjustment_writeoff_journal IMMEDIATE;
-    SET CONSTRAINTS private.inventory_cost_events_post_adjustment_writeoff_journal DEFERRED;
-  END IF;
 
   RETURN jsonb_build_object(
     'status','applied',
