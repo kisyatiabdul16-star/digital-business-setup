@@ -525,6 +525,9 @@ BEGIN
 END;
 $function$;
 
+REVOKE ALL ON FUNCTION private.process_dispatch_event_cogs() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.post_order_item_cogs_journal() FROM PUBLIC, anon, authenticated;
+
 CREATE CONSTRAINT TRIGGER order_fulfillment_dispatch_post_cogs
   AFTER INSERT ON private.order_fulfillment_item_events
   DEFERRABLE INITIALLY DEFERRED
