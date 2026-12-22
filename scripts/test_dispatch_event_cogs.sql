@@ -1,0 +1,517 @@
+-- Per-dispatch FIFO COGS integration tests.
+-- Runs only against the disposable schema-only CI clone. All fixtures roll back.
+BEGIN;
+
+GRANT USAGE ON SCHEMA public, private TO authenticated;
+GRANT EXECUTE ON FUNCTION public.seller_record_order_fulfillment_dispatch(uuid,uuid,jsonb,text)
+  TO authenticated;
+
+CREATE FUNCTION private.ci_fail_dispatch_cogs_journal()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $function$
+BEGIN
+  IF NEW.source_type='sale_cogs' THEN
+    RAISE EXCEPTION 'CI forced dispatch COGS journal failure';
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
+CREATE FUNCTION pg_temp.seed_product(p_shop_id uuid,p_name text)
+RETURNS uuid
+LANGUAGE plpgsql
+AS $function$
+DECLARE v_id uuid;
+BEGIN
+  INSERT INTO public.products(id,shop_id,name,price,is_available)
+  VALUES(gen_random_uuid(),p_shop_id,p_name,100,true)
+  RETURNING id INTO v_id;
+  INSERT INTO private.inventory_product_settings(shop_id,product_id,tracking_enabled)
+  VALUES(p_shop_id,v_id,true);
+  RETURN v_id;
+END;
+$function$;
+
+CREATE FUNCTION pg_temp.seed_order_item(
+  p_order_id uuid,p_product_id uuid,p_quantity bigint,p_name text
+)
+RETURNS uuid
+LANGUAGE plpgsql
+AS $function$
+DECLARE v_id uuid := gen_random_uuid();
+BEGIN
+  INSERT INTO public.order_items(
+    id,order_id,product_id,product_name_snapshot,quantity,
+    unit_price_snapshot,line_total,inventory_tracking_enabled_at_creation
+  ) VALUES(
+    v_id,p_order_id,p_product_id,p_name,p_quantity,100,p_quantity*100,true
+  );
+  RETURN v_id;
+END;
+$function$;
+
+CREATE FUNCTION pg_temp.seed_cost_layer(
+  p_shop_id uuid,p_location_id uuid,p_product_id uuid,
+  p_quantity bigint,p_unit_cost numeric,p_currency text,
+  p_created_at timestamptz DEFAULT now()
+)
+RETURNS uuid
+LANGUAGE plpgsql
+AS $function$
+DECLARE
+  v_movement_id uuid;
+  v_layer_id uuid;
+BEGIN
+  INSERT INTO private.inventory_movements(
+    shop_id,location_id,product_id,movement_type,quantity,
+    delta_on_hand,delta_reserved,delta_blocked,reference_type,reference_id,
+    request_id,note
+  ) VALUES(
+    p_shop_id,p_location_id,p_product_id,'receive',p_quantity,
+    p_quantity,0,0,'ci_cogs_seed',gen_random_uuid(),gen_random_uuid(),'CI COGS cost-layer seed'
+  ) RETURNING id INTO v_movement_id;
+
+  INSERT INTO private.inventory_cost_source_layers(
+    shop_id,source_type,source_movement_id,source_id,location_id,product_id,
+    currency,quantity_total,quantity_good,quantity_damaged,created_at
+  ) VALUES(
+    p_shop_id,'opening_stock',v_movement_id,v_movement_id,p_location_id,p_product_id,
+    p_currency,p_quantity,p_quantity,0,p_created_at
+  ) RETURNING id INTO v_layer_id;
+
+  INSERT INTO private.inventory_cost_source_valuation_events(
+    shop_id,cost_source_layer_id,event_type,quantity_affected,unit_cost_delta,
+    total_cost_delta,currency,source_table,source_id,request_id,note
+  ) VALUES(
+    p_shop_id,v_layer_id,'initial_valuation',p_quantity,p_unit_cost,
+    round(p_quantity*p_unit_cost,6),p_currency,'ci_test_initial_valuation',
+    v_layer_id,gen_random_uuid(),'CI confirmed COGS valuation'
+  );
+
+  RETURN v_layer_id;
+END;
+$function$;
+
+CREATE FUNCTION pg_temp.seed_reservation(
+  p_shop_id uuid,p_order_id uuid,p_item_id uuid,p_location_id uuid,
+  p_product_id uuid,p_quantity bigint
+)
+RETURNS void
+LANGUAGE plpgsql
+AS $function$
+DECLARE v_rows integer;
+BEGIN
+  UPDATE private.inventory_balances
+  SET on_hand=on_hand+p_quantity,reserved=reserved+p_quantity,updated_at=now()
+  WHERE shop_id=p_shop_id AND location_id=p_location_id AND product_id=p_product_id;
+  GET DIAGNOSTICS v_rows=ROW_COUNT;
+
+  IF v_rows=0 THEN
+    INSERT INTO private.inventory_balances(
+      shop_id,location_id,product_id,on_hand,reserved,blocked
+    ) VALUES(p_shop_id,p_location_id,p_product_id,p_quantity,p_quantity,0);
+  END IF;
+
+  INSERT INTO private.inventory_movements(
+    shop_id,location_id,product_id,movement_type,quantity,
+    delta_on_hand,delta_reserved,delta_blocked,reference_type,reference_id,
+    order_item_id,request_id,note
+  ) VALUES(
+    p_shop_id,p_location_id,p_product_id,'reserve',p_quantity,
+    0,p_quantity,0,'order',p_order_id,p_item_id,gen_random_uuid(),'CI COGS reservation'
+  );
+END;
+$function$;
+
+DO $seed$
+DECLARE
+  v_user uuid := gen_random_uuid();
+  v_shop uuid;
+  v_loc_a uuid := gen_random_uuid();
+  v_loc_b uuid := gen_random_uuid();
+  v_order uuid := gen_random_uuid();
+  v_product_a uuid;
+  v_product_b uuid;
+  v_item_a uuid;
+  v_item_b uuid;
+  v_fail_product uuid;
+  v_fail_order uuid := gen_random_uuid();
+  v_fail_item uuid;
+  v_fail_journal_product uuid;
+  v_fail_journal_order uuid := gen_random_uuid();
+  v_fail_journal_item uuid;
+BEGIN
+  INSERT INTO auth.users(id) VALUES(v_user);
+  INSERT INTO public.shops(owner_id,shop_name,slug,phone_whatsapp,currency)
+  VALUES(v_user,'CI Dispatch COGS Shop','ci-dispatch-cogs-shop','255700000013','TZS')
+  RETURNING id INTO v_shop;
+
+  INSERT INTO private.inventory_locations(id,shop_id,name,location_type,is_active)
+  VALUES
+    (v_loc_a,v_shop,'CI COGS Location A','store',true),
+    (v_loc_b,v_shop,'CI COGS Location B','store',true);
+
+  v_product_a := pg_temp.seed_product(v_shop,'CI COGS Product A');
+  v_product_b := pg_temp.seed_product(v_shop,'CI COGS Product B');
+
+  INSERT INTO public.orders(
+    id,shop_id,order_reference,customer_name,customer_phone,total_amount,currency,status
+  ) VALUES(
+    v_order,v_shop,'CI-DISPATCH-COGS','CI COGS Customer','255700000013',600,'TZS','confirmed'
+  );
+
+  v_item_a := pg_temp.seed_order_item(v_order,v_product_a,4,'CI COGS Product A');
+  v_item_b := pg_temp.seed_order_item(v_order,v_product_b,1,'CI COGS Product B');
+
+  -- Item A spans two locations and two FIFO layers; item B has its own stream.
+  PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_a,v_product_a,1,80,'TZS',now()-interval '3 days');
+  PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_a,v_product_a,2,100,'TZS',now()-interval '2 days');
+  PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_b,v_product_a,1,200,'TZS',now()-interval '1 day');
+  PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_a,v_product_b,1,50,'TZS');
+
+  PERFORM pg_temp.seed_reservation(v_shop,v_order,v_item_a,v_loc_a,v_product_a,2);
+  PERFORM pg_temp.seed_reservation(v_shop,v_order,v_item_a,v_loc_b,v_product_a,2);
+  PERFORM pg_temp.seed_reservation(v_shop,v_order,v_item_b,v_loc_a,v_product_b,1);
+
+  -- Insufficient valuation coverage fixture.
+  v_fail_product := pg_temp.seed_product(v_shop,'CI COGS Insufficient Coverage');
+  INSERT INTO public.orders(
+    id,shop_id,order_reference,customer_name,customer_phone,total_amount,currency,status
+  ) VALUES(
+    v_fail_order,v_shop,'CI-DISPATCH-COGS-INSUFFICIENT','CI COGS Customer',
+    '255700000013',200,'TZS','confirmed'
+  );
+  v_fail_item := pg_temp.seed_order_item(v_fail_order,v_fail_product,2,'CI COGS Insufficient Coverage');
+  PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_a,v_fail_product,1,30,'TZS');
+  PERFORM pg_temp.seed_reservation(v_shop,v_fail_order,v_fail_item,v_loc_a,v_fail_product,2);
+
+  -- Journal-failure rollback fixture.
+  v_fail_journal_product := pg_temp.seed_product(v_shop,'CI COGS Journal Failure');
+  INSERT INTO public.orders(
+    id,shop_id,order_reference,customer_name,customer_phone,total_amount,currency,status
+  ) VALUES(
+    v_fail_journal_order,v_shop,'CI-DISPATCH-COGS-JOURNAL-FAIL','CI COGS Customer',
+    '255700000013',100,'TZS','confirmed'
+  );
+  v_fail_journal_item := pg_temp.seed_order_item(
+    v_fail_journal_order,v_fail_journal_product,1,'CI COGS Journal Failure'
+  );
+  PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_a,v_fail_journal_product,1,70,'TZS');
+  PERFORM pg_temp.seed_reservation(v_shop,v_fail_journal_order,v_fail_journal_item,
+    v_loc_a,v_fail_journal_product,1);
+
+  PERFORM set_config('khan_ci.cogs_user',v_user::text,true);
+  PERFORM set_config('khan_ci.cogs_shop',v_shop::text,true);
+  PERFORM set_config('khan_ci.cogs_order',v_order::text,true);
+  PERFORM set_config('khan_ci.cogs_item_a',v_item_a::text,true);
+  PERFORM set_config('khan_ci.cogs_item_b',v_item_b::text,true);
+  PERFORM set_config('khan_ci.cogs_fail_order',v_fail_order::text,true);
+  PERFORM set_config('khan_ci.cogs_fail_item',v_fail_item::text,true);
+  PERFORM set_config('khan_ci.cogs_fail_journal_order',v_fail_journal_order::text,true);
+  PERFORM set_config('khan_ci.cogs_fail_journal_item',v_fail_journal_item::text,true);
+END;
+$seed$;
+
+SELECT set_config('request.jwt.claim.sub',current_setting('khan_ci.cogs_user'),true);
+SET LOCAL ROLE authenticated;
+
+DO $dispatch$
+DECLARE
+  v_result jsonb;
+  v_order uuid := current_setting('khan_ci.cogs_order')::uuid;
+  v_item_a uuid := current_setting('khan_ci.cogs_item_a')::uuid;
+  v_item_b uuid := current_setting('khan_ci.cogs_item_b')::uuid;
+  v_request uuid := gen_random_uuid();
+  v_event_count bigint;
+BEGIN
+  v_result := public.seller_record_order_fulfillment_dispatch(
+    v_order,v_request,
+    jsonb_build_array(
+      jsonb_build_object('order_item_id',v_item_a,'quantity_dispatched',3),
+      jsonb_build_object('order_item_id',v_item_b,'quantity_dispatched',1)
+    ),
+    'CI dispatch COGS'
+  );
+
+  IF v_result->>'status'<>'applied'
+     OR (v_result->>'quantity_committed')::bigint<>4 THEN
+    RAISE EXCEPTION 'Partial dispatch with COGS did not apply: %',v_result;
+  END IF;
+
+  -- Force the deferred event processor and journal-balance constraints now.
+  SET CONSTRAINTS ALL IMMEDIATE;
+
+  SELECT count(*) INTO v_event_count
+  FROM private.order_fulfillment_item_events
+  WHERE order_id=v_order AND request_id=v_request AND event_type='dispatch';
+  IF v_event_count<>2 THEN
+    RAISE EXCEPTION 'Expected one dispatch event per item, got %',v_event_count;
+  END IF;
+
+  -- Exact replay must not create another event, allocation, or journal.
+  v_result := public.seller_record_order_fulfillment_dispatch(
+    v_order,v_request,
+    jsonb_build_array(
+      jsonb_build_object('order_item_id',v_item_b,'quantity_dispatched',1),
+      jsonb_build_object('order_item_id',v_item_a,'quantity_dispatched',3)
+    ),
+    'CI dispatch COGS'
+  );
+  IF v_result->>'status'<>'already_applied' THEN
+    RAISE EXCEPTION 'Dispatch retry was not idempotent: %',v_result;
+  END IF;
+END;
+$dispatch$;
+
+RESET ROLE;
+
+DO $assert$
+DECLARE
+  v_shop uuid := current_setting('khan_ci.cogs_shop')::uuid;
+  v_order uuid := current_setting('khan_ci.cogs_order')::uuid;
+  v_item_a uuid := current_setting('khan_ci.cogs_item_a')::uuid;
+  v_item_b uuid := current_setting('khan_ci.cogs_item_b')::uuid;
+  v_event record;
+  v_journal record;
+  v_count bigint;
+  v_status text;
+BEGIN
+  SELECT count(*) INTO v_count
+  FROM private.finance_journal_entries j
+  WHERE j.shop_id=v_shop AND j.source_type='sale_cogs'
+    AND j.source_id IN (
+      SELECT e.id FROM private.order_fulfillment_item_events e
+      WHERE e.shop_id=v_shop AND e.order_id=v_order AND e.event_type='dispatch'
+    );
+  IF v_count<>2 THEN
+    RAISE EXCEPTION 'Expected exactly one sale_cogs journal per item dispatch event, got %',v_count;
+  END IF;
+
+  FOR v_event IN
+    SELECT e.id,e.order_item_id,e.quantity_dispatched
+    FROM private.order_fulfillment_item_events e
+    WHERE e.shop_id=v_shop AND e.order_id=v_order AND e.event_type='dispatch'
+  LOOP
+    SELECT count(*)::bigint,
+           coalesce(sum(a.quantity_allocated),0)::bigint,
+           coalesce(sum(a.total_cost),0)::numeric(24,6)
+    INTO v_journal
+    FROM private.inventory_cost_source_sale_allocations a
+    JOIN private.inventory_movements m ON m.id=a.inventory_movement_id
+    WHERE m.fulfillment_event_id=v_event.id;
+
+    IF v_journal.count<>(
+         SELECT count(*) FROM private.inventory_movements m
+         WHERE m.fulfillment_event_id=v_event.id
+       )
+       AND v_journal.count=0 THEN
+      RAISE EXCEPTION 'Dispatch event has no FIFO allocations: %',v_event.id;
+    END IF;
+
+    IF v_journal.sum<>v_event.quantity_dispatched THEN
+      RAISE EXCEPTION 'Dispatch event FIFO allocation quantity mismatch for %',v_event.id;
+    END IF;
+
+    SELECT j.status,
+           coalesce(sum(l.debit),0)::numeric(24,6) debit,
+           coalesce(sum(l.credit),0)::numeric(24,6) credit
+    INTO v_journal
+    FROM private.finance_journal_entries j
+    JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id
+    WHERE j.shop_id=v_shop AND j.source_type='sale_cogs' AND j.source_id=v_event.id
+    GROUP BY j.status;
+
+    IF v_journal.status<>'posted'
+       OR round(v_journal.debit,6)<>round(v_journal.credit,6)
+       OR round(v_journal.debit,6)<>(
+         SELECT round(sum(a.total_cost),6)
+         FROM private.inventory_cost_source_sale_allocations a
+         JOIN private.inventory_movements m ON m.id=a.inventory_movement_id
+         WHERE m.fulfillment_event_id=v_event.id
+       ) THEN
+      RAISE EXCEPTION 'Dispatch COGS journal does not balance to FIFO allocations for %',v_event.id;
+    END IF;
+  END LOOP;
+
+  -- Event A: two units from the oldest 80/100 FIFO positions, then one at 200.
+  SELECT coalesce(sum(l.debit),0)::numeric(24,6)
+  INTO v_journal
+  FROM private.finance_journal_entries j
+  JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id
+  WHERE j.shop_id=v_shop AND j.source_type='sale_cogs'
+    AND j.source_id IN (
+      SELECT e.id FROM private.order_fulfillment_item_events e
+      WHERE e.shop_id=v_shop AND e.order_id=v_order AND e.order_item_id=v_item_a
+    );
+
+  IF v_journal<>280 THEN
+    RAISE EXCEPTION 'FIFO dispatch COGS expected 280, got %',v_journal;
+  END IF;
+
+  -- Item B: one unit at 50.
+  SELECT coalesce(sum(l.debit),0)::numeric(24,6)
+  INTO v_journal
+  FROM private.finance_journal_entries j
+  JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id
+  WHERE j.shop_id=v_shop AND j.source_type='sale_cogs'
+    AND j.source_id IN (
+      SELECT e.id FROM private.order_fulfillment_item_events e
+      WHERE e.shop_id=v_shop AND e.order_id=v_order AND e.order_item_id=v_item_b
+    );
+
+  IF v_journal<>50 THEN
+    RAISE EXCEPTION 'Second item dispatch COGS expected 50, got %',v_journal;
+  END IF;
+
+  SELECT status INTO v_status FROM public.orders WHERE id=v_order;
+  IF v_status<>'confirmed' THEN
+    RAISE EXCEPTION 'Partial dispatch unexpectedly changed order status to %',v_status;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.order_items oi
+    WHERE oi.id IN (v_item_a,v_item_b) AND oi.unit_cost_snapshot IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'Per-dispatch COGS unexpectedly mutated the legacy item cost snapshot';
+  END IF;
+
+  IF has_function_privilege('anon','private.process_dispatch_event_cogs()','EXECUTE')
+     OR has_function_privilege('authenticated','private.process_dispatch_event_cogs()','EXECUTE') THEN
+    RAISE EXCEPTION 'Dispatch COGS trigger function is directly executable by client roles';
+  END IF;
+END;
+$assert$;
+
+-- A second partial dispatch of the same item is a new event and a new COGS journal.
+SET LOCAL ROLE authenticated;
+DO $second_partial$
+DECLARE
+  v_result jsonb;
+BEGIN
+  v_result := public.seller_record_order_fulfillment_dispatch(
+    current_setting('khan_ci.cogs_order')::uuid,gen_random_uuid(),
+    jsonb_build_array(jsonb_build_object(
+      'order_item_id',current_setting('khan_ci.cogs_item_a')::uuid,
+      'quantity_dispatched',1
+    )),
+    'CI second partial dispatch'
+  );
+  IF v_result->>'status'<>'applied' THEN
+    RAISE EXCEPTION 'Second partial dispatch did not apply: %',v_result;
+  END IF;
+  SET CONSTRAINTS ALL IMMEDIATE;
+END;
+$second_partial$;
+RESET ROLE;
+
+DO $second_assert$
+DECLARE
+  v_shop uuid := current_setting('khan_ci.cogs_shop')::uuid;
+  v_order uuid := current_setting('khan_ci.cogs_order')::uuid;
+  v_item uuid := current_setting('khan_ci.cogs_item_a')::uuid;
+  v_count bigint;
+  v_cost numeric(24,6);
+BEGIN
+  SELECT count(*),coalesce(sum(l.debit),0)::numeric(24,6)
+  INTO v_count,v_cost
+  FROM private.order_fulfillment_item_events e
+  JOIN private.finance_journal_entries j
+    ON j.shop_id=e.shop_id AND j.source_type='sale_cogs' AND j.source_id=e.id
+  JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id AND l.debit>0
+  WHERE e.shop_id=v_shop AND e.order_id=v_order AND e.order_item_id=v_item
+    AND e.event_type='dispatch';
+
+  IF v_count<>2 OR v_cost<>480 THEN
+    RAISE EXCEPTION 'Second partial dispatch did not create its own 200 COGS journal: count %, total %',v_count,v_cost;
+  END IF;
+END;
+$second_assert$;
+
+-- Insufficient FIFO coverage must roll back stock, event, movement, allocation and journal together.
+DO $insufficient$
+DECLARE
+  v_order uuid := current_setting('khan_ci.cogs_fail_order')::uuid;
+  v_item uuid := current_setting('khan_ci.cogs_fail_item')::uuid;
+  v_rejected boolean := false;
+  v_error text;
+  v_result jsonb;
+BEGIN
+  BEGIN
+    v_result := public.seller_record_order_fulfillment_dispatch(
+      v_order,gen_random_uuid(),
+      jsonb_build_array(jsonb_build_object('order_item_id',v_item,'quantity_dispatched',2)),
+      'CI insufficient FIFO'
+    );
+    SET CONSTRAINTS ALL IMMEDIATE;
+  EXCEPTION WHEN OTHERS THEN
+    v_rejected:=true;
+    GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
+  END;
+
+  IF NOT v_rejected OR v_error NOT LIKE '%FIFO coverage is insufficient%' THEN
+    RAISE EXCEPTION 'Insufficient FIFO coverage did not fail closed: %',v_error;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM private.order_fulfillment_item_events WHERE order_id=v_order)
+     OR EXISTS (SELECT 1 FROM private.inventory_movements WHERE reference_id=v_order AND movement_type='sale_commit')
+     OR EXISTS (SELECT 1 FROM private.inventory_cost_source_sale_allocations WHERE order_id=v_order)
+     OR EXISTS (SELECT 1 FROM private.finance_journal_entries WHERE source_type='sale_cogs' AND source_id IN (
+       SELECT id FROM private.order_fulfillment_item_events WHERE order_id=v_order
+     )) THEN
+    RAISE EXCEPTION 'Insufficient FIFO rollback left event/movement/allocation/journal records';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM private.inventory_balances b
+    JOIN public.order_items oi ON oi.product_id=b.product_id
+    WHERE oi.id=v_item AND b.reserved=2 AND b.on_hand=2
+  ) THEN
+    RAISE EXCEPTION 'Insufficient FIFO rollback did not restore stock and reservation';
+  END IF;
+END;
+$insufficient$;
+
+-- A journal insert failure must roll back the complete dispatch transaction.
+CREATE TRIGGER ci_fail_dispatch_cogs_journal
+  BEFORE INSERT ON private.finance_journal_entries
+  FOR EACH ROW EXECUTE FUNCTION private.ci_fail_dispatch_cogs_journal();
+
+DO $journal_failure$
+DECLARE
+  v_order uuid := current_setting('khan_ci.cogs_fail_journal_order')::uuid;
+  v_item uuid := current_setting('khan_ci.cogs_fail_journal_item')::uuid;
+  v_rejected boolean := false;
+  v_error text;
+BEGIN
+  BEGIN
+    PERFORM public.seller_record_order_fulfillment_dispatch(
+      v_order,gen_random_uuid(),
+      jsonb_build_array(jsonb_build_object('order_item_id',v_item,'quantity_dispatched',1)),
+      'CI journal rollback'
+    );
+    SET CONSTRAINTS ALL IMMEDIATE;
+  EXCEPTION WHEN OTHERS THEN
+    v_rejected:=true;
+    GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
+  END;
+
+  IF NOT v_rejected OR v_error NOT LIKE '%CI forced dispatch COGS journal failure%' THEN
+    RAISE EXCEPTION 'Forced COGS journal failure did not abort dispatch: %',v_error;
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM private.order_fulfillment_item_events WHERE order_id=v_order)
+     OR EXISTS (SELECT 1 FROM private.inventory_movements WHERE reference_id=v_order AND movement_type='sale_commit')
+     OR EXISTS (SELECT 1 FROM private.inventory_cost_source_sale_allocations WHERE order_id=v_order)
+     OR EXISTS (SELECT 1 FROM private.finance_journal_entries WHERE source_type='sale_cogs' AND source_id IN (
+       SELECT id FROM private.order_fulfillment_item_events WHERE order_id=v_order
+     )) THEN
+    RAISE EXCEPTION 'Journal failure rollback left partial dispatch COGS records';
+  END IF;
+END;
+$journal_failure$;
+
+DROP TRIGGER ci_fail_dispatch_cogs_journal ON private.finance_journal_entries;
+DROP FUNCTION private.ci_fail_dispatch_cogs_journal();
+
+ROLLBACK;
