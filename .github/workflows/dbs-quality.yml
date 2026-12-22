@@ -398,6 +398,11 @@ jobs:
         env:
           PGSSLMODE: disable
         run: node scripts/test_dispatch_adjustment_concurrency.mjs
+      - name: Run sale-dispatch vs supplier-return FIFO concurrency test
+        if: env.PR_MIGRATION_FILES != ''
+        env:
+          PGSSLMODE: disable
+        run: node scripts/test_dispatch_supplier_return_concurrency.mjs
       - name: Verify local migration history and applied PR migrations
         if: env.PR_MIGRATION_FILES != '' || inputs.full_reconciliation == true
         env:
