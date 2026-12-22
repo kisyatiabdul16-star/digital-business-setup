@@ -302,7 +302,20 @@ CI #1441: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-bu
 
 The earlier fractional test failures were test-fixture/expectation issues: first, an invalid seven-decimal valuation violated the ledger's exact-total constraint; then, an order-dependent assertion expected a particular event to receive the rounding residual. Both were corrected without weakening the database constraints or changing the six-decimal FIFO allocation policy.
 
-**Still open:** direct dispatch-vs-delivery-exception concurrency in both operation orders, cross-shop/location/product/variant isolation, complete event-level reconciliation, and the broader transfer/supplier-return/generic-adjustment/reporting/completion/cancellation review. Production deployment remains unapproved.
+**Still open:** cross-shop/location/product/variant isolation, complete event-level reconciliation, and the broader transfer/supplier-return/generic-adjustment/reporting/completion/cancellation review. Production deployment remains unapproved.
+
+### Dispatch-vs-exception concurrency in both operation orders (2026-12-22, CI #1465)
+
+Added `scripts/test_dispatch_exception_concurrency.mjs` and wired it into the isolated database CI. The test uses two authenticated database sessions and verifies each contender is actually blocked on the same order lock before releasing the winner.
+
+- **Dispatch wins:** the dispatch transaction consumes the single reservation and commits one linked sale movement plus one event-level COGS journal. The waiting damaged/lost preparation then fails against the now-fulfilled quantity. No exception event, release, adjustment-out, or write-off journal is created.
+- **Exception wins:** the damaged/lost exception transaction releases the reservation, posts one adjustment-out movement and one write-off journal. The waiting dispatch then fails its remaining-order/reservation guard. No dispatch event, sale movement, or COGS journal is created.
+- Both cases reconcile to exactly one stock consumption: on-hand and reserved end at zero, with no double consumption or negative stock.
+
+CI #1465: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/50992682156) passed both HTML/JavaScript and schema-only database jobs. Dispatch event linkage/idempotency, per-dispatch FIFO COGS, and the new dispatch-vs-exception concurrency matrix all passed. The existing damaged/lost exception integration and concurrency suites also passed.
+
+Scope correction: the dispatch RPC remains **good-units-only**. Damaged/lost quantities are rejected from the normal dispatch RPC and must use the separate delivery-exception workflow. The CI migration and assertion now enforce this boundary; no mixed dispatch accounting path is included in Option A.
+
 
 ### Fractional FIFO journal precision — CI #1442 PASS (2026-12-22)
 
