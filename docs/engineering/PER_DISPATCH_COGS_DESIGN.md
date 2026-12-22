@@ -212,3 +212,19 @@ This inspection was read-only. No production schema, data, stock, journal, or mi
 Read-only inspection of the current production definition of `public.seller_record_order_fulfillment_dispatch(uuid,uuid,jsonb,text)` confirmed the explicit guard:
 `IF v_damaged<>0 OR v_lost<>0 THEN RAISE EXCEPTION 'Partial dispatch currently accepts good units only; damaged/lost stock requires a separate exception workflow'; END IF;`
 It also confirmed that each `sale_commit` movement is currently inserted before its corresponding `dispatch` event. The COGS forward migration must therefore change event ordering (insert event first, then link all movements) without changing the good-units-only public contract. The separate `delivery_exception` RPC remains responsible for damaged/lost stock.
+
+### Isolated implementation checkpoint (2026-12-22, CI #1422)
+
+Forward migration `20261222120000_link_dispatch_events_and_bind_idempotency.sql` is present on the draft PR branch and passed the schema-only production-clone migration replay.
+
+Implemented and verified by `scripts/test_dispatch_event_linkage_and_idempotency.sql`:
+- Nullable `inventory_movements.fulfillment_event_id` with a composite FK to the exact event/shop/order/item tuple and a sale-commit shape check.
+- New dispatch events are inserted before their location-level sale-commit movements; every new movement carries the exact event ID.
+- The existing deferred full-order sale allocator is scoped to unlinked legacy movements, so it does not race the future event-level processor.
+- Canonical request payload is stored on each item event. Same payload replay (including reordered item arrays) returns the original result; changed quantity or note rejects with a stable unique-violation conflict.
+- Legacy events with no stored payload can be replay-checked by reconstructing the canonical request from their immutable item-event rows.
+- Normal dispatch continues to reject damaged/lost quantities.
+
+CI #1422: schema-only restore, migration replay/history verification, dispatch linkage/idempotency integration test, existing damaged/lost exception regression and concurrency tests, and HTML/JavaScript checks all passed.
+
+**Not yet implemented or tested:** FIFO allocation for dispatch events, one COGS journal per fulfillment event, strict fail-closed valuation checks, event-level COGS reconciliation, concurrency between dispatch COGS and delivery-exception write-off, and rollback tests for COGS journal failure. No production migration was run.
