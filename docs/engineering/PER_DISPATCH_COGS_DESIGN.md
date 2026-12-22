@@ -374,3 +374,17 @@ A read-only trigger-graph review found the legacy `order_items_post_cogs_journal
 The isolated COGS migration now replaces that trigger function with a narrow guard: if the order item has any event-linked `sale_commit` movement, the legacy snapshot function returns without posting. Historical/unlinked items retain the legacy behavior. The SQL suite now completes a fully dispatched order, writes aggregate item snapshots, and asserts that no order-item-source duplicate journal appears while all event-source journals remain unchanged. This test is awaiting the next CI replay.
 
 No production function or trigger was changed; the production catalog was inspected read-only.
+### CI #1484 — legacy snapshot suppression and event audit PASS (2026-12-22)
+
+CI #1484 passed both jobs after adding the legacy snapshot-journal guard and authenticated-role execution for the fail-closed integration cases.
+
+- Both PR migrations replayed on the disposable schema-only clone; baseline audit and migration-history verification: PASS.
+- Dispatch linkage/idempotency and per-dispatch FIFO COGS integration: PASS.
+- Legacy completion/snapshot regression: PASS; event-linked items did not receive a duplicate order-item-source COGS journal.
+- Variant FIFO isolation, cross-shop tenant boundary, location/product stream checks, fractional rounding, and event-level reconciliation audit: PASS.
+- Dispatch-vs-delivery-exception concurrency in both operation orders: PASS.
+- HTML/JavaScript checks: PASS.
+
+CI #1484: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/50995493767). The unrelated WhatsApp staff read-scope steps were skipped because their migration is outside this PR.
+
+**Remaining review:** cancellation/remainder release semantics, supplier-return and transfer cost interactions, generic adjustment and reporting interactions, and final ACL/append-only review. The PR remains draft; no production migration or data changes.
