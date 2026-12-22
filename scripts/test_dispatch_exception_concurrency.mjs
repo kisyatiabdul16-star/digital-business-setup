@@ -266,6 +266,7 @@ async function exceptionWins() {
   await exception.end();
   const dispatchResult = await dispatchPromise;
   assert.equal(dispatchResult.ok, false, "dispatch must fail after exception consumes the reservation");
+  // The RPC may reject at the ordered-quantity guard before checking reservations.
   assert.match(dispatchResult.error, /exceeds outstanding reservation|exceeds ordered quantity/i);
   await verifyOutcome(ids, {
     dispatchEvents: 0, exceptionEvents: 1, saleMovements: 0,
