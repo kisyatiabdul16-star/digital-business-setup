@@ -141,6 +141,13 @@ DECLARE
   v_fail_journal_product uuid;
   v_fail_journal_order uuid := gen_random_uuid();
   v_fail_journal_item uuid;
+  v_mixed_product uuid;
+  v_mixed_order uuid := gen_random_uuid();
+  v_mixed_item uuid;
+  v_unvalued_product uuid;
+  v_unvalued_order uuid := gen_random_uuid();
+  v_unvalued_item uuid;
+  v_unvalued_movement uuid;
 BEGIN
   INSERT INTO auth.users(id) VALUES(v_user);
   INSERT INTO public.shops(owner_id,shop_name,slug,phone_whatsapp,currency)
@@ -186,6 +193,45 @@ BEGIN
   PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_a,v_fail_product,1,30,'TZS');
   PERFORM pg_temp.seed_reservation(v_shop,v_fail_order,v_fail_item,v_loc_a,v_fail_product,2);
 
+  -- Mixed-currency FIFO coverage must fail closed.
+  v_mixed_product := pg_temp.seed_product(v_shop,'CI COGS Mixed Currency');
+  INSERT INTO public.orders(
+    id,shop_id,order_reference,customer_name,customer_phone,total_amount,currency,status
+  ) VALUES(
+    v_mixed_order,v_shop,'CI-DISPATCH-COGS-MIXED','CI COGS Customer',
+    '255700000013',200,'TZS','confirmed'
+  );
+  v_mixed_item := pg_temp.seed_order_item(v_mixed_order,v_mixed_product,2,'CI COGS Mixed Currency');
+  PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_a,v_mixed_product,1,40,'TZS');
+  PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_a,v_mixed_product,1,50,'USD');
+  PERFORM pg_temp.seed_reservation(v_shop,v_mixed_order,v_mixed_item,v_loc_a,v_mixed_product,2);
+
+  -- An unvalued position must fail closed even if its quantity is sufficient.
+  v_unvalued_product := pg_temp.seed_product(v_shop,'CI COGS Unvalued Layer');
+  INSERT INTO public.orders(
+    id,shop_id,order_reference,customer_name,customer_phone,total_amount,currency,status
+  ) VALUES(
+    v_unvalued_order,v_shop,'CI-DISPATCH-COGS-UNVALUED','CI COGS Customer',
+    '255700000013',100,'TZS','confirmed'
+  );
+  v_unvalued_item := pg_temp.seed_order_item(v_unvalued_order,v_unvalued_product,1,'CI COGS Unvalued Layer');
+  INSERT INTO private.inventory_movements(
+    shop_id,location_id,product_id,movement_type,quantity,
+    delta_on_hand,delta_reserved,delta_blocked,reference_type,reference_id,
+    request_id,note
+  ) VALUES(
+    v_shop,v_loc_a,v_unvalued_product,'receive',1,1,0,0,
+    'ci_cogs_unvalued_seed',gen_random_uuid(),gen_random_uuid(),'CI unvalued COGS seed'
+  ) RETURNING id INTO v_unvalued_movement;
+  INSERT INTO private.inventory_cost_source_layers(
+    shop_id,source_type,source_movement_id,source_id,location_id,product_id,
+    currency,quantity_total,quantity_good,quantity_damaged
+  ) VALUES(
+    v_shop,'opening_stock',v_unvalued_movement,v_unvalued_movement,
+    v_loc_a,v_unvalued_product,'TZS',1,1,0
+  );
+  PERFORM pg_temp.seed_reservation(v_shop,v_unvalued_order,v_unvalued_item,v_loc_a,v_unvalued_product,1);
+
   -- Journal-failure rollback fixture.
   v_fail_journal_product := pg_temp.seed_product(v_shop,'CI COGS Journal Failure');
   INSERT INTO public.orders(
@@ -208,6 +254,10 @@ BEGIN
   PERFORM set_config('khan_ci.cogs_item_b',v_item_b::text,true);
   PERFORM set_config('khan_ci.cogs_fail_order',v_fail_order::text,true);
   PERFORM set_config('khan_ci.cogs_fail_item',v_fail_item::text,true);
+  PERFORM set_config('khan_ci.cogs_mixed_order',v_mixed_order::text,true);
+  PERFORM set_config('khan_ci.cogs_mixed_item',v_mixed_item::text,true);
+  PERFORM set_config('khan_ci.cogs_unvalued_order',v_unvalued_order::text,true);
+  PERFORM set_config('khan_ci.cogs_unvalued_item',v_unvalued_item::text,true);
   PERFORM set_config('khan_ci.cogs_fail_journal_order',v_fail_journal_order::text,true);
   PERFORM set_config('khan_ci.cogs_fail_journal_item',v_fail_journal_item::text,true);
 END;
@@ -459,6 +509,76 @@ BEGIN
   END IF;
 END;
 $insufficient$;
+
+-- Mixed-currency FIFO must reject the dispatch before any partial commit.
+DO $mixed_currency$
+DECLARE
+  v_order uuid := current_setting('khan_ci.cogs_mixed_order')::uuid;
+  v_item uuid := current_setting('khan_ci.cogs_mixed_item')::uuid;
+  v_rejected boolean := false;
+  v_error text;
+BEGIN
+  BEGIN
+    SET CONSTRAINTS ALL DEFERRED;
+    PERFORM public.seller_record_order_fulfillment_dispatch(
+      v_order,gen_random_uuid(),
+      jsonb_build_array(jsonb_build_object('order_item_id',v_item,'quantity_dispatched',2)),
+      'CI mixed currency'
+    );
+    SET CONSTRAINTS ALL IMMEDIATE;
+  EXCEPTION WHEN OTHERS THEN
+    v_rejected:=true;
+    GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
+  END;
+  IF NOT v_rejected OR v_error NOT LIKE '%FIFO coverage is insufficient, unvalued, or mixed-currency%' THEN
+    RAISE EXCEPTION 'Mixed-currency FIFO did not fail closed: %',v_error;
+  END IF;
+  IF EXISTS (SELECT 1 FROM private.order_fulfillment_item_events WHERE order_id=v_order)
+     OR EXISTS (SELECT 1 FROM private.inventory_movements WHERE reference_id=v_order AND movement_type='sale_commit')
+     OR NOT EXISTS (
+       SELECT 1 FROM private.inventory_balances b
+       JOIN public.order_items oi ON oi.product_id=b.product_id
+       WHERE oi.id=v_item AND b.on_hand=2 AND b.reserved=2
+     ) THEN
+    RAISE EXCEPTION 'Mixed-currency failure left partial dispatch state';
+  END IF;
+END;
+$mixed_currency$;
+
+-- Unvalued FIFO positions must also reject and roll back the whole dispatch.
+DO $unvalued$
+DECLARE
+  v_order uuid := current_setting('khan_ci.cogs_unvalued_order')::uuid;
+  v_item uuid := current_setting('khan_ci.cogs_unvalued_item')::uuid;
+  v_rejected boolean := false;
+  v_error text;
+BEGIN
+  BEGIN
+    SET CONSTRAINTS ALL DEFERRED;
+    PERFORM public.seller_record_order_fulfillment_dispatch(
+      v_order,gen_random_uuid(),
+      jsonb_build_array(jsonb_build_object('order_item_id',v_item,'quantity_dispatched',1)),
+      'CI unvalued FIFO'
+    );
+    SET CONSTRAINTS ALL IMMEDIATE;
+  EXCEPTION WHEN OTHERS THEN
+    v_rejected:=true;
+    GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
+  END;
+  IF NOT v_rejected OR v_error NOT LIKE '%FIFO coverage is insufficient, unvalued, or mixed-currency%' THEN
+    RAISE EXCEPTION 'Unvalued FIFO did not fail closed: %',v_error;
+  END IF;
+  IF EXISTS (SELECT 1 FROM private.order_fulfillment_item_events WHERE order_id=v_order)
+     OR EXISTS (SELECT 1 FROM private.inventory_movements WHERE reference_id=v_order AND movement_type='sale_commit')
+     OR NOT EXISTS (
+       SELECT 1 FROM private.inventory_balances b
+       JOIN public.order_items oi ON oi.product_id=b.product_id
+       WHERE oi.id=v_item AND b.on_hand=1 AND b.reserved=1
+     ) THEN
+    RAISE EXCEPTION 'Unvalued FIFO failure left partial dispatch state';
+  END IF;
+END;
+$unvalued$;
 
 -- A journal insert failure must roll back the complete dispatch transaction.
 CREATE TRIGGER ci_fail_dispatch_cogs_journal
