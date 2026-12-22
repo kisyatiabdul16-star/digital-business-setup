@@ -388,3 +388,14 @@ CI #1484 passed both jobs after adding the legacy snapshot-journal guard and aut
 CI #1484: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/50995493767). The unrelated WhatsApp staff read-scope steps were skipped because their migration is outside this PR.
 
 **Remaining review:** cancellation/remainder release semantics, supplier-return and transfer cost interactions, generic adjustment and reporting interactions, and final ACL/append-only review. The PR remains draft; no production migration or data changes.
+### Completion/cancellation and adjacent FIFO consumers review (2026-12-22)
+
+Read-only inspection of `private.finalize_order_inventory_reservation()` confirms that on completion/cancellation, outstanding reservation rows are reconciled by location/product/variant/item. Cancellation releases the remaining reservation. Completion also releases the remaining reservation when any fulfillment event exists; only a completion with no fulfillment event commits the full remaining reservation. Therefore a partially dispatched order keeps COGS for already-dispatched good units and releases the undispatched remainder without creating another sale COGS event. An isolated integration case now covers both completion and cancellation after a one-unit partial dispatch; it is awaiting CI.
+
+Adjacent FIFO consumers were reviewed:
+- Generic adjustment-out write-offs and transfer dispatch-cost capture use the same advisory-lock key `(shop_id, location_id, product_id, variant_id)` as the dispatch COGS processor, so their source-position consumption serializes.
+- Supplier-return write-offs use a source-layer lock and subtract damaged-unit positions in the FIFO position view; they do not consume good-unit positions used by sale COGS.
+- Transfer dispatch cost is represented in `inventory_transfer_cost_events` and deducted from source good positions by `inventory_cost_source_layer_positions`; transfer receipt valuation creates destination source layers. The dispatch-cost capture shares the source-stream lock.
+- The finance report sums posted `sale_cogs` journals by account and journal date, so event-source COGS journals are included. However, its `fulfilled_sales_value` currently dates completed-order revenue by `orders.created_at`; an order dispatched in a later accounting period can therefore show COGS in the dispatch period and revenue in the order-created period. This PR does not change revenue recognition/report date semantics. That needs a separate explicit accounting decision and possibly a completion/fulfillment timestamp model.
+
+These are source-level compatibility findings, not claims that every adjacent transfer/supplier-return/reporting scenario has a dedicated integration test. The remaining test gap is transfer-dispatch concurrency against a sale dispatch on the same FIFO stream, plus broader cancellation/reporting scenarios.
