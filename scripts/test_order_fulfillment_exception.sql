@@ -703,15 +703,23 @@ DECLARE
     'public.seller_prepare_order_fulfillment_exception(uuid,uuid,jsonb,text,text)','EXECUTE');
   v_seller_confirm_service_role boolean := has_function_privilege('service_role',
     'public.seller_confirm_order_fulfillment_exception(uuid,text)','EXECUTE');
+  v_anon_inherits_authenticated boolean := pg_has_role('anon','authenticated','MEMBER');
+  v_service_inherits_authenticated boolean := pg_has_role('service_role','authenticated','MEMBER');
+  v_prepare_acl text := (SELECT coalesce(proacl::text,'<default>') FROM pg_proc
+    WHERE oid='public.seller_prepare_order_fulfillment_exception(uuid,uuid,jsonb,text,text)'::regprocedure);
+  v_confirm_acl text := (SELECT coalesce(proacl::text,'<default>') FROM pg_proc
+    WHERE oid='public.seller_confirm_order_fulfillment_exception(uuid,text)'::regprocedure);
 BEGIN
   IF NOT v_seller_prepare_authenticated
      OR NOT v_seller_confirm_authenticated
      OR v_seller_prepare_anon
      OR v_seller_confirm_service_role THEN
     RAISE EXCEPTION
-      'Seller exception RPC grants mismatch: authenticated_prepare=%, authenticated_confirm=%, anon_prepare=%, service_role_confirm=%',
+      'Seller exception RPC grants mismatch: authenticated_prepare=%, authenticated_confirm=%, anon_prepare=%, service_role_confirm=%, anon_inherits_authenticated=%, service_role_inherits_authenticated=%, prepare_acl=%, confirm_acl=%',
       v_seller_prepare_authenticated,v_seller_confirm_authenticated,
-      v_seller_prepare_anon,v_seller_confirm_service_role;
+      v_seller_prepare_anon,v_seller_confirm_service_role,
+      v_anon_inherits_authenticated,v_service_inherits_authenticated,
+      v_prepare_acl,v_confirm_acl;
   END IF;
 
   IF NOT has_function_privilege('service_role',
