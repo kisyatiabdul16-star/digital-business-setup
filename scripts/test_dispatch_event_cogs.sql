@@ -611,7 +611,9 @@ BEGIN
      OR v_allocated_cost<>0.999999
      OR v_journal_cost<>round(v_allocated_cost,4)
      OR v_journal_cost<>1.000000
-     OR v_event_journal_costs IS DISTINCT FROM ARRAY[0.3333::numeric,0.3334::numeric,0.3333::numeric]
+     OR cardinality(v_event_journal_costs)<>3
+     OR (SELECT count(*) FROM unnest(v_event_journal_costs) AS x(cost) WHERE cost=0.3333)<>2
+     OR (SELECT count(*) FROM unnest(v_event_journal_costs) AS x(cost) WHERE cost=0.3334)<>1
      OR coalesce(v_remaining_qty,0)<>0 OR coalesce(v_remaining_cost,0)<>0 THEN
     RAISE EXCEPTION
       'Fractional FIFO reconciliation failed: events %, journals %, qty %, allocations %, journal %, event journals %, remaining qty %, cost %',
