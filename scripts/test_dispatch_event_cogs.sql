@@ -34,7 +34,8 @@ END;
 $function$;
 
 CREATE FUNCTION pg_temp.seed_order_item(
-  p_order_id uuid,p_product_id uuid,p_quantity bigint,p_name text
+  p_order_id uuid,p_product_id uuid,p_quantity bigint,p_name text,
+  p_variant_id uuid DEFAULT NULL
 )
 RETURNS uuid
 LANGUAGE plpgsql
@@ -42,10 +43,13 @@ AS $function$
 DECLARE v_id uuid := gen_random_uuid();
 BEGIN
   INSERT INTO public.order_items(
-    id,order_id,product_id,product_name_snapshot,quantity,
-    unit_price_snapshot,line_total,inventory_tracking_enabled_at_creation
+    id,order_id,product_id,variant_id,product_name_snapshot,variant_name_snapshot,
+    variant_attributes_snapshot,quantity,unit_price_snapshot,line_total,
+    inventory_tracking_enabled_at_creation
   ) VALUES(
-    v_id,p_order_id,p_product_id,p_name,p_quantity,100,p_quantity*100,true
+    v_id,p_order_id,p_product_id,p_variant_id,p_name,
+    (SELECT pv.name FROM private.product_variants pv WHERE pv.id=p_variant_id),
+    '{}'::jsonb,p_quantity,100,p_quantity*100,true
   );
   RETURN v_id;
 END;
@@ -54,7 +58,8 @@ $function$;
 CREATE FUNCTION pg_temp.seed_cost_layer(
   p_shop_id uuid,p_location_id uuid,p_product_id uuid,
   p_quantity bigint,p_unit_cost numeric,p_currency text,
-  p_created_at timestamptz DEFAULT now()
+  p_created_at timestamptz DEFAULT now(),
+  p_variant_id uuid DEFAULT NULL
 )
 RETURNS uuid
 LANGUAGE plpgsql
@@ -64,19 +69,19 @@ DECLARE
   v_layer_id uuid;
 BEGIN
   INSERT INTO private.inventory_movements(
-    shop_id,location_id,product_id,movement_type,quantity,
+    shop_id,location_id,product_id,variant_id,movement_type,quantity,
     delta_on_hand,delta_reserved,delta_blocked,reference_type,reference_id,
     request_id,note
   ) VALUES(
-    p_shop_id,p_location_id,p_product_id,'receive',p_quantity,
+    p_shop_id,p_location_id,p_product_id,p_variant_id,'receive',p_quantity,
     p_quantity,0,0,'ci_cogs_seed',gen_random_uuid(),gen_random_uuid(),'CI COGS cost-layer seed'
   ) RETURNING id INTO v_movement_id;
 
   INSERT INTO private.inventory_cost_source_layers(
-    shop_id,source_type,source_movement_id,source_id,location_id,product_id,
+    shop_id,source_type,source_movement_id,source_id,location_id,product_id,variant_id,
     currency,quantity_total,quantity_good,quantity_damaged,created_at
   ) VALUES(
-    p_shop_id,'opening_stock',v_movement_id,v_movement_id,p_location_id,p_product_id,
+    p_shop_id,'opening_stock',v_movement_id,v_movement_id,p_location_id,p_product_id,p_variant_id,
     p_currency,p_quantity,p_quantity,0,p_created_at
   ) RETURNING id INTO v_layer_id;
 
@@ -95,30 +100,42 @@ $function$;
 
 CREATE FUNCTION pg_temp.seed_reservation(
   p_shop_id uuid,p_order_id uuid,p_item_id uuid,p_location_id uuid,
-  p_product_id uuid,p_quantity bigint
+  p_product_id uuid,p_quantity bigint,p_variant_id uuid DEFAULT NULL
 )
 RETURNS void
 LANGUAGE plpgsql
 AS $function$
 DECLARE v_rows integer;
 BEGIN
-  UPDATE private.inventory_balances
-  SET on_hand=on_hand+p_quantity,reserved=reserved+p_quantity,updated_at=now()
-  WHERE shop_id=p_shop_id AND location_id=p_location_id AND product_id=p_product_id;
-  GET DIAGNOSTICS v_rows=ROW_COUNT;
-
-  IF v_rows=0 THEN
-    INSERT INTO private.inventory_balances(
-      shop_id,location_id,product_id,on_hand,reserved,blocked
-    ) VALUES(p_shop_id,p_location_id,p_product_id,p_quantity,p_quantity,0);
+  IF p_variant_id IS NOT NULL THEN
+    UPDATE private.inventory_variant_balances
+    SET on_hand=on_hand+p_quantity,reserved=reserved+p_quantity,updated_at=now()
+    WHERE shop_id=p_shop_id AND location_id=p_location_id
+      AND product_id=p_product_id AND variant_id=p_variant_id;
+    GET DIAGNOSTICS v_rows=ROW_COUNT;
+    IF v_rows=0 THEN
+      INSERT INTO private.inventory_variant_balances(
+        shop_id,location_id,product_id,variant_id,on_hand,reserved,blocked
+      ) VALUES(p_shop_id,p_location_id,p_product_id,p_variant_id,p_quantity,p_quantity,0);
+    END IF;
+  ELSE
+    UPDATE private.inventory_balances
+    SET on_hand=on_hand+p_quantity,reserved=reserved+p_quantity,updated_at=now()
+    WHERE shop_id=p_shop_id AND location_id=p_location_id AND product_id=p_product_id;
+    GET DIAGNOSTICS v_rows=ROW_COUNT;
+    IF v_rows=0 THEN
+      INSERT INTO private.inventory_balances(
+        shop_id,location_id,product_id,on_hand,reserved,blocked
+      ) VALUES(p_shop_id,p_location_id,p_product_id,p_quantity,p_quantity,0);
+    END IF;
   END IF;
 
   INSERT INTO private.inventory_movements(
-    shop_id,location_id,product_id,movement_type,quantity,
+    shop_id,location_id,product_id,variant_id,movement_type,quantity,
     delta_on_hand,delta_reserved,delta_blocked,reference_type,reference_id,
     order_item_id,request_id,note
   ) VALUES(
-    p_shop_id,p_location_id,p_product_id,'reserve',p_quantity,
+    p_shop_id,p_location_id,p_product_id,p_variant_id,'reserve',p_quantity,
     0,p_quantity,0,'order',p_order_id,p_item_id,gen_random_uuid(),'CI COGS reservation'
   );
 END;
