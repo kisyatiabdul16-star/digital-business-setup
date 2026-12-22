@@ -440,3 +440,44 @@ The source-level adjacent-consumer review confirms that generic adjustment-out a
 CI #1496: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/51002569476).
 
 **Release status:** PR #44 remains draft/open and unmerged. Both COGS migrations are still isolated PR artifacts; no production migration, business data, stock, journal, or migration history was changed. Production rollout requires a separate explicit approval.
+
+
+### P&L revenue/COGS period-basis audit — current live definitions (2026-12-22)
+
+This audit resolves the source-code facts but deliberately does **not** select an unapproved revenue-recognition policy.
+
+#### Verified live reporting behavior
+
+Read-only inspection of `private.finance_report_snapshot_impl(uuid,date,date)` confirms:
+
+- `fulfilled_sales_value` sums the **full `orders.total_amount`** for `status='completed'` where `orders.created_at::date` is in the requested period.
+- `cost_of_goods_sold` sums posted `sale_cogs` journal debit lines where `finance_journal_entries.entry_date` is in the requested period.
+- The PR #44 event-COGS migration dates each item-level COGS journal using `v_event.created_at::date`.
+- The report's `gross_profit` subtracts period COGS from period fulfilled sales; therefore it can compare different underlying order/dispatch cohorts when an order is created in one period and dispatched in another.
+- `public.whatsapp_finance_report` delegates to this same implementation. The seven-day WhatsApp manager report is an operational order-activity summary and is not the P&L calculation.
+
+#### Verified workflow/data-model facts
+
+- `public.orders` has `created_at` and `paid_at`, but no `completed_at`, `delivered_at`, or customer-acceptance timestamp.
+- `private.order_fulfillment_item_events` has immutable `created_at` and the `dispatch` event type, but no delivery-confirmation timestamp/event.
+- `public.seller_record_order_fulfillment_dispatch` only accepts orders in `confirmed` state, commits stock, and inserts a `dispatch` event. The order remains confirmed.
+- A separate owner/manager status transition changes `confirmed` to `completed`; the current implementation only updates `orders.status` and does not capture when delivery/control transferred.
+- Read-only production counts on 2026-12-22: 2 orders, 1 completed order, 0 dispatch events, 0 delivery-exception events, 0 order sale-commit movements, 0 posted `sale_cogs` journals, 0 supplier returns and 0 supplier-return cost write-offs. There is therefore no representative production transaction to validate this timing with.
+
+#### Accounting guardrail and decision gate
+
+IFRS 15 recognises revenue when a performance obligation is satisfied by transferring control of the promised good/service to the customer. IAS 2 says the carrying amount of inventory sold is recognised as an expense in the period the related revenue is recognised. See the IFRS Foundation summaries:
+
+- IFRS 15: https://www.ifrs.org/issued-standards/list-of-standards/ifrs-15-revenue-from-contracts-with-customers/
+- IAS 2: https://www.ifrs.org/issued-standards/list-of-standards/ias-2-inventories/
+
+Accordingly, using the dispatch timestamp for revenue is correct **only when the seller's dispatch event is also the agreed point at which control transfers** (for example, where the sale terms transfer control at carrier hand-off). If dispatch is merely hand-off to a courier while the seller retains control until customer delivery/acceptance, dispatch is not enough evidence to recognise revenue.
+
+Two viable designs remain:
+
+1. **Control transfers at dispatch:** explicitly define and enforce that business/shipping term, then recognise the allocated good-unit transaction price against each dispatch event date. Revenue, event COGS, quantities, discounts and refunds must reconcile by item/event.
+2. **Control transfers at delivery/acceptance:** introduce an immutable item-level delivery-confirmation event with its own timestamp. Keep dispatched cost in an inventory-in-transit asset until the matching delivery event recognises revenue and reclassifies the cost to COGS; damaged/lost quantities remain in their separate write-off path.
+
+Do not substitute `orders.created_at`, `paid_at`, or a newly added `completed_at` for proof of transfer of control. An order-level completion timestamp would still be insufficient for orders with multiple item-level deliveries unless the workflow guarantees the whole order transfers together.
+
+**Decision status:** open accounting-policy gate; no report query, journal dates, migration, or user-visible profit calculation is changed in PR #44 or PR #46. The current P&L's mixed date basis remains a known limitation, not a passed accounting-control test.
