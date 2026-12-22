@@ -614,9 +614,9 @@ BEGIN
      OR v_event_journal_costs IS DISTINCT FROM ARRAY[0.3333::numeric,0.3334::numeric,0.3333::numeric]
      OR coalesce(v_remaining_qty,0)<>0 OR coalesce(v_remaining_cost,0)<>0 THEN
     RAISE EXCEPTION
-      'Fractional FIFO reconciliation failed: events %, journals %, qty %, allocations %, journal %, remaining qty %, cost %',
+      'Fractional FIFO reconciliation failed: events %, journals %, qty %, allocations %, journal %, event journals %, remaining qty %, cost %',
       v_events,v_journals,v_allocated_qty,v_allocated_cost,v_journal_cost,
-      v_remaining_qty,v_remaining_cost;
+      v_event_journal_costs,v_remaining_qty,v_remaining_cost;
   END IF;
 END;
 $fractional_assert$;
