@@ -155,3 +155,18 @@ The current live sale-allocation trigger and the adjustment-out write-off trigge
 The existing sale-allocation constraint trigger is deferred and fires from each `sale_commit` movement. Once an event is linked and the new processor has posted its allocations, that legacy trigger must explicitly skip event-linked movements; otherwise it can allocate again at COMMIT or depend on full-order completion. The existing order-item snapshot COGS trigger must also be prevented from creating a second item-level journal. Preserve it only as a reporting snapshot updater if that behavior is separately safe and tested; it must no longer be the accounting posting authority for newly linked dispatches.
 
 The exception write-off trigger remains the only write-off allocator for legacy unlinked adjustment-outs. For fulfillment-linked exception movements, exactly one processor must own valuation. Because the current exception RPC immediately verifies the write-off journal, a future integrated design must not silently bypass that verification; it must either retain the existing exception processor for the write-off side under the shared stream lock or deliberately refactor both paths together with equivalent atomic verification tests.
+
+
+### Dispatch request idempotency gap found during source inspection (2026-12-22)
+
+The current `public.seller_record_order_fulfillment_dispatch(...)` implementation checks whether any event already exists for `(shop_id, order_id, request_id)`. If one exists, it immediately returns the stored event rows. It does not compare the incoming item set, quantities, damaged/lost values, or note with the original request. Consequently, reusing the same request ID with a changed payload is currently treated as an ordinary replay rather than rejected. The existing per-item unique constraint prevents duplicate event rows, but it does not prove request-payload identity.
+
+This is a pre-existing dispatch idempotency defect, not a COGS implementation result. Before adding event-level accounting, the isolated forward design must:
+
+1. Persist or deterministically reconstruct a canonical request fingerprint covering the order, sorted unique item IDs, dispatched quantities, damaged/lost quantities, and normalized note.
+2. On a repeated request ID, compare the complete canonical payload before returning the original result. Exact match returns the original result; any mismatch raises a stable idempotency conflict and performs no writes.
+3. Reject duplicate item IDs in one request rather than allowing ambiguous per-item aggregation.
+4. Test same request/same payload, changed quantity, changed item set, changed exception quantities, changed note, and concurrent identical submissions.
+5. Keep request idempotency separate from event-journal idempotency: one request may contain multiple item events, and each item event still receives exactly one COGS journal.
+
+Do not claim PD-07 or the dispatch idempotency gate passes until these behaviors are implemented and executed against the disposable PostgreSQL clone.
