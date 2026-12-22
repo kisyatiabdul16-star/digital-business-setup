@@ -412,3 +412,10 @@ CI #1489 passed on head `24cf0b4417e0f549a0439d193dbee8681d03423b`.
 - Two WhatsApp staff-read-scope steps were skipped because that separate migration is not part of this PR; they are not COGS checks.
 
 CI #1489: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/50997272580).
+### Append-only trigger audit and remaining compatibility blocker (2026-12-22)
+
+Read-only production catalog inspection confirms the existing append-only guards are present: inventory movements reject UPDATE/DELETE/TRUNCATE; cost source layers reject UPDATE/DELETE/TRUNCATE; sale allocations reject UPDATE/DELETE/TRUNCATE; valuation events reject UPDATE/DELETE/TRUNCATE; fulfillment item events reject UPDATE/DELETE. Journal lines reject UPDATE/DELETE after posting, while the existing deferred balance triggers validate journal header/line balance.
+
+**Important compatibility blocker — damaged/lost dispatch input:** the live production `seller_record_order_fulfillment_dispatch` accepts nonzero `quantity_damaged` / `quantity_lost` fields on a dispatch event, whereas the isolated PR migration currently rejects those values and its COGS processor requires good-unit-only dispatch events. The old production path records the full dispatched quantity as `sale_commit`; it does not provide explicit per-location damaged/lost attribution. Therefore this PR's current rejection is a behavior change, not merely an internal COGS implementation detail. It must not be merged as-is until the product contract is resolved and the dispatch/write-off movements are modeled without guessing location attribution. The current good-only processor is internally consistent for events with zero damaged/lost quantities, but backward compatibility for those existing payloads remains unresolved.
+
+Production inspection was read-only. This finding is a merge blocker and is intentionally not hidden by the passing isolated tests.
