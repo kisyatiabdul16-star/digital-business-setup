@@ -213,7 +213,14 @@ async function verifyProvisionalRollbackAndIdempotency() {
     await assert.rejects(
       () => returnGoods(ids, claim, requestId),
       (error) => {
-        assert.equal(error.code, "23514");
+        console.error(
+          `Supplier-return provisional rejection diagnostic: SQLSTATE=${error.code}; message=${error.message}`,
+        );
+        assert.equal(
+          error.code,
+          "23514",
+          `Unexpected supplier-return rejection SQLSTATE/message: ${error.code}; ${error.message}`,
+        );
         assert.match(error.message, /receipt valuation is not invoice-confirmed/i);
         return true;
       },
