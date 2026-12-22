@@ -354,3 +354,16 @@ After restoring the live good-units-only dispatch contract and correcting the ra
 CI #1467: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/50992813828).
 
 **Remaining before any production consideration:** cross-shop/location/product/variant isolation expansion, event-level reconciliation audit, transfer/supplier-return/generic-adjustment/reporting interactions, order completion/cancellation semantics, and final security/ACL review. The PR remains draft; production migration and data are untouched.
+
+### Variant FIFO stream isolation (2026-12-22, CI #1470)
+
+Extended the isolated COGS integration test with a real `private.product_variants` row, variant-specific cost layer, valuation event, reservation movement, and `inventory_variant_balances` row. The dispatch event now proves:
+- the sale movement retains the exact `variant_id`;
+- the FIFO sale allocation consumes only the matching variant layer;
+- the variant balance (not the product-level balance) is decremented;
+- the event's COGS journal is exactly TSh 75.0000;
+- the matching variant cost position reaches zero quantity and zero remaining cost.
+
+CI #1470: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/50993593372) passed the complete schema-only database job and HTML/JavaScript checks. Dispatch linkage/idempotency, base FIFO COGS, fractional cumulative rounding, variant FIFO isolation, and dispatch-vs-exception concurrency all passed.
+
+**Still open:** explicit cross-shop isolation test, full event-level reconciliation across all dispatch/write-off sources, and the broader transfer/supplier-return/generic-adjustment/reporting/completion/cancellation review. Production deployment remains unapproved.
