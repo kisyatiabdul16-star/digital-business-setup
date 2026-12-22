@@ -173,6 +173,35 @@ async function insertInvoiceConfirmation(client, ids, quantity) {
 async function returnGoods(ids, claim, requestId) {
   const client = await connect();
   try {
+    const [context, matchingClaim] = await Promise.all([
+      client.query(
+        `SELECT shop_id,user_id,operator_role
+         FROM public.whatsapp_manager_context($1)`,
+        [ids.senderHash],
+      ),
+      client.query(
+        `SELECT id,shop_id,claim_reference,status
+         FROM private.whatsapp_supplier_claims
+         WHERE shop_id=$1 AND claim_reference=upper(btrim($2))`,
+        [ids.shopId, claim.reference],
+      ),
+    ]);
+    assert.equal(
+      context.rowCount,
+      1,
+      `CI owner sender context missing: sender_hash=${ids.senderHash}`,
+    );
+    assert.equal(
+      context.rows[0].shop_id,
+      ids.shopId,
+      `CI owner sender context resolved the wrong shop: expected=${ids.shopId}; actual=${context.rows[0].shop_id}`,
+    );
+    assert.equal(
+      matchingClaim.rowCount,
+      1,
+      `CI supplier claim fixture missing before RPC: shop=${ids.shopId}; reference=${claim.reference}`,
+    );
+
     const result = await client.query(
       `SELECT public.whatsapp_return_supplier_claim_goods_authorized(
          $1,$2,$3,$4,$5
