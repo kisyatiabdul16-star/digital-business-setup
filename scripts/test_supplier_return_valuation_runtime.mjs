@@ -30,7 +30,7 @@ async function seedFixture({ label, damagedQuantity, claimQuantities, invoiceCon
     purchaseOrderItemId: newId(),
     receiptId: newId(),
     receiptRequestId: newId(),
-    legacyCostLayerId: newId(),
+    legacyCostLayerId: null,
     senderHash: randomBytes(32).toString("hex"),
     claims: [],
     costSourceLayerId: null,
@@ -81,17 +81,15 @@ async function seedFixture({ label, damagedQuantity, claimQuantities, invoiceCon
       [ids.receiptId, ids.shopId, ids.purchaseOrderId, ids.purchaseOrderItemId,
        ids.locationId, damagedQuantity, ids.receiptRequestId],
     );
-    await client.query(
-      `INSERT INTO private.inventory_receipt_cost_layers(
-         id,shop_id,receipt_id,purchase_order_id,purchase_order_item_id,
-         location_id,product_id,variant_id,currency,quantity_received,
-         quantity_damaged,po_unit_cost,provisional_extended_cost,
-         cost_status,source_type
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,NULL,'TZS',$8::bigint,$8::bigint,$9::numeric,($8::numeric*$9::numeric),
-                 'provisional','purchase_order_estimate')`,
-      [ids.legacyCostLayerId, ids.shopId, ids.receiptId, ids.purchaseOrderId,
-       ids.purchaseOrderItemId, ids.locationId, ids.productId, damagedQuantity, UNIT_COST],
+    // The receipt insert owns creation of its legacy cost layer. Reuse that
+    // row instead of inserting a duplicate against the unique receipt_id key.
+    const legacyLayer = await client.query(
+      `SELECT id FROM private.inventory_receipt_cost_layers WHERE receipt_id=$1`,
+      [ids.receiptId],
     );
+    assert.equal(legacyLayer.rowCount, 1,
+      "purchase receipt must create exactly one legacy receipt cost layer");
+    ids.legacyCostLayerId = legacyLayer.rows[0].id;
 
     // This receive movement exercises the live source-layer capture trigger.
     await client.query(
