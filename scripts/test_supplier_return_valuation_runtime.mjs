@@ -307,7 +307,8 @@ async function verifyProvisionalRollbackAndIdempotency() {
 
     const successful = await returnGoods(ids, claim, requestId);
     assert.equal(successful?.success, true, "invoice-confirmed supplier return must succeed");
-    assert.equal(successful?.duplicate, false);
+    // The live RPC omits "duplicate" on a first success and sets it only on replay.
+    assert.equal(successful?.duplicate ?? false, false);
 
     const replay = await returnGoods(ids, claim, requestId);
     assert.equal(replay?.success, true);
