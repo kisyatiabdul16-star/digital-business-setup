@@ -674,6 +674,54 @@ BEGIN
 END;
 $second_assert$;
 
+-- Completing an order and filling aggregate item snapshots must not let the
+-- legacy order-item trigger post a second COGS journal for event-linked sales.
+DO $legacy_snapshot_suppression$
+DECLARE
+  v_shop uuid := current_setting('khan_ci.cogs_shop')::uuid;
+  v_order uuid := current_setting('khan_ci.cogs_order')::uuid;
+  v_item uuid;
+  v_item_a uuid := current_setting('khan_ci.cogs_item_a')::uuid;
+  v_item_b uuid := current_setting('khan_ci.cogs_item_b')::uuid;
+  v_total_cost numeric(24,6);
+  v_event_journals bigint;
+BEGIN
+  UPDATE public.orders SET status='completed' WHERE id=v_order;
+
+  FOREACH v_item IN ARRAY ARRAY[v_item_a,v_item_b] LOOP
+    SELECT coalesce(sum(a.total_cost),0)::numeric(24,6)
+    INTO v_total_cost
+    FROM private.inventory_cost_source_sale_allocations a
+    WHERE a.shop_id=v_shop AND a.order_id=v_order AND a.order_item_id=v_item;
+
+    UPDATE public.order_items oi
+    SET unit_cost_snapshot=v_total_cost/oi.quantity,
+        total_cost_snapshot=v_total_cost,
+        cost_currency_snapshot='TZS',
+        cost_valuation_status='valued'
+    WHERE oi.id=v_item;
+  END LOOP;
+
+  IF EXISTS (
+    SELECT 1 FROM private.finance_journal_entries j
+    WHERE j.shop_id=v_shop AND j.source_type='sale_cogs'
+      AND j.source_id IN (v_item_a,v_item_b)
+  ) THEN
+    RAISE EXCEPTION 'Legacy order-item snapshot trigger posted duplicate COGS for event-linked dispatch';
+  END IF;
+
+  SELECT count(*) INTO v_event_journals
+  FROM private.finance_journal_entries j
+  JOIN private.order_fulfillment_item_events e
+    ON e.shop_id=j.shop_id AND j.source_type='sale_cogs' AND j.source_id=e.id
+  WHERE e.shop_id=v_shop AND e.order_id=v_order AND e.event_type='dispatch';
+
+  IF v_event_journals<>3 THEN
+    RAISE EXCEPTION 'Completing the order changed per-dispatch journal count: %',v_event_journals;
+  END IF;
+END;
+$legacy_snapshot_suppression$;
+
 -- Three partial events must consume fractional FIFO cost without rounding residue.
 SET LOCAL ROLE authenticated;
 DO $fractional_dispatch$
