@@ -154,6 +154,12 @@ DECLARE
   v_fraction_order uuid := gen_random_uuid();
   v_fraction_item uuid;
   v_fraction_layer uuid;
+  v_variant_product uuid;
+  v_variant_id uuid := gen_random_uuid();
+  v_variant_order uuid := gen_random_uuid();
+  v_variant_item uuid := gen_random_uuid();
+  v_variant_layer uuid := gen_random_uuid();
+  v_variant_receive_movement uuid := gen_random_uuid();
 BEGIN
   INSERT INTO auth.users(id) VALUES(v_user);
   INSERT INTO public.shops(owner_id,shop_name,slug,phone_whatsapp,currency)
@@ -302,6 +308,69 @@ BEGIN
   PERFORM set_config('khan_ci.cogs_fraction_order',v_fraction_order::text,true);
   PERFORM set_config('khan_ci.cogs_fraction_item',v_fraction_item::text,true);
   PERFORM set_config('khan_ci.cogs_fraction_layer',v_fraction_layer::text,true);
+
+  -- Variant stream fixture: use the exact variant FIFO layer and variant balance.
+  v_variant_product := pg_temp.seed_product(v_shop,'CI COGS Variant Product');
+  INSERT INTO private.product_variants(
+    id,shop_id,product_id,name,attributes,is_active
+  ) VALUES(
+    v_variant_id,v_shop,v_variant_product,'Blue / M','{"color":"blue","size":"M"}'::jsonb,true
+  );
+  INSERT INTO public.orders(
+    id,shop_id,order_reference,customer_name,customer_phone,total_amount,currency,status
+  ) VALUES(
+    v_variant_order,v_shop,'CI-DISPATCH-COGS-VARIANT','CI COGS Customer',
+    '255700000013',100,'TZS','confirmed'
+  );
+  INSERT INTO public.order_items(
+    id,order_id,product_id,variant_id,product_name_snapshot,variant_name_snapshot,
+    quantity,unit_price_snapshot,line_total,inventory_tracking_enabled_at_creation
+  ) VALUES(
+    v_variant_item,v_variant_order,v_variant_product,v_variant_id,
+    'CI COGS Variant Product','Blue / M',1,100,100,true
+  );
+
+  INSERT INTO private.inventory_movements(
+    id,shop_id,location_id,product_id,variant_id,movement_type,quantity,
+    delta_on_hand,delta_reserved,delta_blocked,reference_type,reference_id,request_id,note
+  ) VALUES(
+    v_variant_receive_movement,v_shop,v_loc_a,v_variant_product,v_variant_id,
+    'receive',1,1,0,0,'ci_cogs_variant_seed',gen_random_uuid(),gen_random_uuid(),
+    'CI variant cost seed'
+  );
+  INSERT INTO private.inventory_cost_source_layers(
+    id,shop_id,source_type,source_movement_id,source_id,location_id,product_id,variant_id,
+    currency,quantity_total,quantity_good,quantity_damaged
+  ) VALUES(
+    v_variant_layer,v_shop,'opening_stock',v_variant_receive_movement,
+    v_variant_receive_movement,v_loc_a,v_variant_product,v_variant_id,
+    'TZS',1,1,0
+  );
+  INSERT INTO private.inventory_cost_source_valuation_events(
+    shop_id,cost_source_layer_id,event_type,quantity_affected,unit_cost_delta,
+    total_cost_delta,currency,source_table,source_id,request_id,note
+  ) VALUES(
+    v_shop,v_variant_layer,'initial_valuation',1,75,75,'TZS',
+    'ci_test_variant_valuation',v_variant_layer,gen_random_uuid(),'CI variant valuation'
+  );
+  INSERT INTO private.inventory_variant_balances(
+    id,shop_id,location_id,product_id,variant_id,on_hand,reserved,blocked
+  ) VALUES(
+    gen_random_uuid(),v_shop,v_loc_a,v_variant_product,v_variant_id,1,1,0
+  );
+  INSERT INTO private.inventory_movements(
+    shop_id,location_id,product_id,variant_id,movement_type,quantity,
+    delta_on_hand,delta_reserved,delta_blocked,reference_type,reference_id,
+    order_item_id,request_id,note
+  ) VALUES(
+    v_shop,v_loc_a,v_variant_product,v_variant_id,'reserve',1,0,1,0,
+    'order',v_variant_order,v_variant_item,gen_random_uuid(),'CI variant reservation'
+  );
+
+  PERFORM set_config('khan_ci.cogs_variant_order',v_variant_order::text,true);
+  PERFORM set_config('khan_ci.cogs_variant_item',v_variant_item::text,true);
+  PERFORM set_config('khan_ci.cogs_variant_id',v_variant_id::text,true);
+  PERFORM set_config('khan_ci.cogs_variant_layer',v_variant_layer::text,true);
   PERFORM set_config('khan_ci.cogs_user',v_user::text,true);
   PERFORM set_config('khan_ci.cogs_shop',v_shop::text,true);
   PERFORM set_config('khan_ci.cogs_order',v_order::text,true);
@@ -623,6 +692,90 @@ BEGIN
 END;
 $fractional_assert$;
 
+
+-- Variant dispatch must allocate only from the matching variant FIFO stream.
+SET LOCAL ROLE authenticated;
+DO $variant_dispatch$
+DECLARE
+  v_result jsonb;
+BEGIN
+  SET CONSTRAINTS ALL DEFERRED;
+  v_result := public.seller_record_order_fulfillment_dispatch(
+    current_setting('khan_ci.cogs_variant_order')::uuid,gen_random_uuid(),
+    jsonb_build_array(jsonb_build_object(
+      'order_item_id',current_setting('khan_ci.cogs_variant_item')::uuid,
+      'quantity_dispatched',1
+    )),
+    'CI variant dispatch'
+  );
+  IF v_result->>'status'<>'applied' THEN
+    RAISE EXCEPTION 'Variant dispatch did not apply: %',v_result;
+  END IF;
+  SET CONSTRAINTS ALL IMMEDIATE;
+END;
+$variant_dispatch$;
+RESET ROLE;
+
+DO $variant_assert$
+DECLARE
+  v_shop uuid := current_setting('khan_ci.cogs_shop')::uuid;
+  v_order uuid := current_setting('khan_ci.cogs_variant_order')::uuid;
+  v_item uuid := current_setting('khan_ci.cogs_variant_item')::uuid;
+  v_variant uuid := current_setting('khan_ci.cogs_variant_id')::uuid;
+  v_layer uuid := current_setting('khan_ci.cogs_variant_layer')::uuid;
+  v_event uuid;
+  v_allocated_qty bigint;
+  v_allocated_cost numeric(24,6);
+  v_journal_cost numeric(24,4);
+  v_remaining_qty bigint;
+  v_remaining_cost numeric(24,6);
+  v_on_hand bigint;
+  v_reserved bigint;
+BEGIN
+  SELECT id INTO v_event
+  FROM private.order_fulfillment_item_events
+  WHERE shop_id=v_shop AND order_id=v_order AND order_item_id=v_item
+    AND event_type='dispatch';
+
+  SELECT coalesce(sum(a.quantity_allocated),0)::bigint,
+         coalesce(sum(a.total_cost),0)::numeric(24,6)
+  INTO v_allocated_qty,v_allocated_cost
+  FROM private.inventory_movements m
+  JOIN private.inventory_cost_source_sale_allocations a ON a.inventory_movement_id=m.id
+  WHERE m.fulfillment_event_id=v_event AND m.variant_id=v_variant;
+
+  SELECT coalesce(sum(l.debit),0)::numeric(24,4)
+  INTO v_journal_cost
+  FROM private.finance_journal_entries j
+  JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id AND l.debit>0
+  WHERE j.shop_id=v_shop AND j.source_type='sale_cogs' AND j.source_id=v_event;
+
+  SELECT p.good_units_remaining,p.good_cost_remaining
+  INTO v_remaining_qty,v_remaining_cost
+  FROM private.inventory_cost_source_layer_positions p
+  WHERE p.cost_source_layer_id=v_layer;
+
+  SELECT on_hand,reserved INTO v_on_hand,v_reserved
+  FROM private.inventory_variant_balances
+  WHERE shop_id=v_shop
+    AND location_id=(SELECT location_id FROM private.inventory_cost_source_layers WHERE id=v_layer)
+    AND product_id=(SELECT product_id FROM private.inventory_cost_source_layers WHERE id=v_layer)
+    AND variant_id=v_variant;
+
+  IF v_event IS NULL OR v_allocated_qty<>1 OR v_allocated_cost<>75
+     OR v_journal_cost<>75 OR coalesce(v_remaining_qty,0)<>0
+     OR coalesce(v_remaining_cost,0)<>0 OR v_on_hand<>0 OR v_reserved<>0
+     OR EXISTS (
+       SELECT 1 FROM private.inventory_cost_source_sale_allocations a
+       WHERE a.order_id=v_order AND a.variant_id IS DISTINCT FROM v_variant
+     ) THEN
+    RAISE EXCEPTION
+      'Variant FIFO isolation failed: event %, qty %, cost %, journal %, remaining qty %, remaining cost %, on_hand %, reserved %',
+      v_event,v_allocated_qty,v_allocated_cost,v_journal_cost,
+      v_remaining_qty,v_remaining_cost,v_on_hand,v_reserved;
+  END IF;
+END;
+$variant_assert$;
 
 DO $insufficient$
 DECLARE
