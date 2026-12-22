@@ -694,16 +694,24 @@ $whatsapp_wrapper$;
 RESET ROLE;
 
 DO $acl$
+DECLARE
+  v_seller_prepare_authenticated boolean := has_function_privilege('authenticated',
+    'public.seller_prepare_order_fulfillment_exception(uuid,uuid,jsonb,text,text)','EXECUTE');
+  v_seller_confirm_authenticated boolean := has_function_privilege('authenticated',
+    'public.seller_confirm_order_fulfillment_exception(uuid,text)','EXECUTE');
+  v_seller_prepare_anon boolean := has_function_privilege('anon',
+    'public.seller_prepare_order_fulfillment_exception(uuid,uuid,jsonb,text,text)','EXECUTE');
+  v_seller_confirm_service_role boolean := has_function_privilege('service_role',
+    'public.seller_confirm_order_fulfillment_exception(uuid,text)','EXECUTE');
 BEGIN
-  IF NOT has_function_privilege('authenticated',
-       'public.seller_prepare_order_fulfillment_exception(uuid,uuid,jsonb,text,text)','EXECUTE')
-     OR NOT has_function_privilege('authenticated',
-       'public.seller_confirm_order_fulfillment_exception(uuid,text)','EXECUTE')
-     OR has_function_privilege('anon',
-       'public.seller_prepare_order_fulfillment_exception(uuid,uuid,jsonb,text,text)','EXECUTE')
-     OR has_function_privilege('service_role',
-       'public.seller_confirm_order_fulfillment_exception(uuid,text)','EXECUTE') THEN
-    RAISE EXCEPTION 'Seller exception RPC grants are too broad or missing';
+  IF NOT v_seller_prepare_authenticated
+     OR NOT v_seller_confirm_authenticated
+     OR v_seller_prepare_anon
+     OR v_seller_confirm_service_role THEN
+    RAISE EXCEPTION
+      'Seller exception RPC grants mismatch: authenticated_prepare=%, authenticated_confirm=%, anon_prepare=%, service_role_confirm=%',
+      v_seller_prepare_authenticated,v_seller_confirm_authenticated,
+      v_seller_prepare_anon,v_seller_confirm_service_role;
   END IF;
 
   IF NOT has_function_privilege('service_role',
