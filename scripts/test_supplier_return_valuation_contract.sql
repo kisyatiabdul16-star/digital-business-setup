@@ -46,8 +46,8 @@ BEGIN
 
   v_return_count := (length(v_function)-length(replace(v_function,'RETURN NEW;','')))/length('RETURN NEW;');
   v_raise_count := (length(upper(v_function))-length(replace(upper(v_function),'RAISE EXCEPTION','')))/length('RAISE EXCEPTION');
-  IF v_return_count<>1 OR v_raise_count<8 THEN
-    RAISE EXCEPTION 'Supplier-return trigger is not fail-closed: RETURN NEW %, RAISE EXCEPTION %',v_return_count,v_raise_count;
+  IF v_return_count<>2 OR v_raise_count<8 THEN
+    RAISE EXCEPTION 'Supplier-return trigger must have only unrelated-movement and successful-writeoff returns; RETURN NEW %, RAISE EXCEPTION %',v_return_count,v_raise_count;
   END IF;
 
   SELECT count(*) INTO v_trigger_count
