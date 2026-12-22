@@ -145,7 +145,7 @@ async function saleWins() {
 }
 async function adjustmentWins() {
   const ids=await seed("ADJUSTMENT-WINS"), observer=new Client({connectionString,ssl:false}); await observer.connect();
-  const t=await session("ci_transfer_wins_holder"); await transfer(t,ids);
+  const t=await session("ci_adjustment_wins_holder"); await adjustment(t,ids);
   const app="ci_adjustment_wins_sale_waiter";
   const pending=(async()=>{const c=await session(app,ids.owner);try{await sale(c,ids);await c.query("COMMIT");return {ok:true};}catch(e){await c.query("ROLLBACK").catch(()=>{});return {ok:false,error:e.message};}finally{await c.end();}})();
   await waitBlocked(app,observer); await t.query("COMMIT"); await t.end();
