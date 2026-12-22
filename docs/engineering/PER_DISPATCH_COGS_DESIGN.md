@@ -339,3 +339,18 @@ A fresh read-only inspection of the live production RPC reconfirmed its public c
 CI #1464 applied both PR migrations to the disposable schema-only clone. Dispatch event linkage/idempotency, per-dispatch FIFO COGS integration, the existing damaged/lost exception integration, and its concurrency regression all passed. The final dispatch-vs-delivery-exception race test failed only on an overly narrow expected error message: when the exception wins, the dispatch RPC correctly stops earlier at `Dispatch exceeds ordered quantity`, before its outstanding-reservation check. The test now accepts either valid guard message while still asserting that the losing operation commits no stock movement or journal.
 
 CI #1464: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/50991965128) — failed only at the race-test message assertion. A full rerun is required after the assertion correction. No production schema, data, inventory, finance records, or migration history was changed.
+### CI #1467 — good-only contract and concurrency regression PASS (2026-12-22)
+
+After restoring the live good-units-only dispatch contract and correcting the race-test assertion to accept the earlier ordered-quantity guard, CI #1467 completed successfully.
+
+- HTML and JavaScript checks: PASS.
+- Production schema/history dump was read-only; isolated schema-only restore and baseline audit: PASS.
+- Both PR migrations applied to the disposable clone and migration history verified: PASS.
+- Dispatch event linkage and canonical idempotency integration: PASS.
+- Per-dispatch FIFO COGS integration, fractional cumulative rounding, fail-closed valuation and journal rollback: PASS.
+- Existing damaged/lost delivery-exception integration and concurrency regression: PASS.
+- Dispatch-vs-delivery-exception concurrency in both operation orders: PASS.
+
+CI #1467: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/50992813828).
+
+**Remaining before any production consideration:** cross-shop/location/product/variant isolation expansion, event-level reconciliation audit, transfer/supplier-return/generic-adjustment/reporting interactions, order completion/cancellation semantics, and final security/ACL review. The PR remains draft; production migration and data are untouched.
