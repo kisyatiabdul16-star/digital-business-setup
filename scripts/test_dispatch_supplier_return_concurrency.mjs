@@ -295,8 +295,8 @@ async function assertGoodPosition(client, ids, units, cost) {
             coalesce(sum(good_cost_remaining),0)::numeric(24,6) AS cost
      FROM private.inventory_cost_source_layer_positions
      WHERE shop_id=$1 AND location_id=$2 AND product_id=$3
-       AND variant_id IS NULL AND source_id=$4`,
-    [ids.shopId, ids.locationId, ids.productId, ids.receiptId],
+       AND variant_id IS NULL`,
+    [ids.shopId, ids.locationId, ids.productId],
   );
   assert.equal(Number(position.rows[0].units), units,
     `unexpected good FIFO units: ${JSON.stringify(position.rows[0])}`);
