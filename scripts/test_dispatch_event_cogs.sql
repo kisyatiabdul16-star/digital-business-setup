@@ -1023,6 +1023,7 @@ DECLARE
   v_error text;
   v_result jsonb;
 BEGIN
+  SET LOCAL ROLE authenticated;
   BEGIN
     SET CONSTRAINTS ALL DEFERRED;
     v_result := public.seller_record_order_fulfillment_dispatch(
@@ -1068,6 +1069,7 @@ DECLARE
   v_rejected boolean := false;
   v_error text;
 BEGIN
+  SET LOCAL ROLE authenticated;
   BEGIN
     SET CONSTRAINTS ALL DEFERRED;
     PERFORM public.seller_record_order_fulfillment_dispatch(
@@ -1104,6 +1106,7 @@ DECLARE
   v_rejected boolean := false;
   v_error text;
 BEGIN
+  SET LOCAL ROLE authenticated;
   BEGIN
     SET CONSTRAINTS ALL DEFERRED;
     PERFORM public.seller_record_order_fulfillment_dispatch(
@@ -1144,6 +1147,7 @@ DECLARE
   v_rejected boolean := false;
   v_error text;
 BEGIN
+  SET LOCAL ROLE authenticated;
   BEGIN
     SET CONSTRAINTS ALL DEFERRED;
     PERFORM public.seller_record_order_fulfillment_dispatch(
