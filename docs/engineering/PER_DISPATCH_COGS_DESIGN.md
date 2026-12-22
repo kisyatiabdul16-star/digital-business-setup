@@ -170,3 +170,35 @@ This is a pre-existing dispatch idempotency defect, not a COGS implementation re
 5. Keep request idempotency separate from event-journal idempotency: one request may contain multiple item events, and each item event still receives exactly one COGS journal.
 
 Do not claim PD-07 or the dispatch idempotency gate passes until these behaviors are implemented and executed against the disposable PostgreSQL clone.
+
+## Verification checkpoint (2026-12-22, CI #1413)
+
+The schema-only production clone restore now completes successfully after the workflow stopped attempting to grant membership in the reserved `supabase_admin` role. The CI run is:
+
+- Run: [DBS Quality Checks #1413](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/50978810786)
+- HTML and JavaScript checks: passed.
+- Schema-only baseline restore: passed.
+- Baseline owners/grants/RLS/extensions/triggers audit: passed.
+- Private trigger-function EXECUTE ACL regression: passed.
+- Supplier-claim operator-context authorization matrix: passed.
+- WhatsApp staff read-scope role matrix: passed.
+- WhatsApp cancel-action runtime authorization: passed.
+- Atomic damaged/lost fulfillment exception integration/regression: passed.
+- Atomic fulfillment exception concurrency: passed.
+- Pending migration replay and final migration-history verification were skipped because this design branch does not yet introduce a COGS migration. No COGS implementation tests have run yet.
+
+The successful run validates the clone bootstrap and the listed existing regression suites. It does not validate the proposed COGS processor.
+
+### Read-only production catalog confirmation
+
+A read-only catalog inspection of project `mrtfagryspzupulbutra` confirmed the following current trigger contracts:
+
+- `inventory_movements_capture_sale_cost_allocations` is an `AFTER INSERT`, initially deferred constraint trigger on `private.inventory_movements`.
+- `private.capture_inventory_sale_cost_allocations()` exits unless the order is already `completed`; it also exits when any allocation already exists for the order item, when movement quantity is not the full item quantity, or when cost positions are mixed/unvalued/insufficient. This is why it cannot serve as the partial-dispatch processor and why the new event processor must not depend on its silent-return behavior.
+- `inventory_movements_capture_adjustment_out_cost_writeoff` is an immediate `AFTER INSERT` trigger. Its function uses the canonical advisory key `shop_id:location_id:product_id:variant_id`, FIFO order `source_layer.created_at, source_layer.id`, and currently returns without a valuation event for mixed currencies, unvalued positions, or insufficient valued quantity.
+- `inventory_cost_events_post_adjustment_writeoff_journal` is an initially deferred constraint trigger on `private.inventory_cost_source_valuation_events`; its journal function ignores movements whose `reference_type='order'`, `supplier_claim`, or `stock_transfer`.
+- `order_items_post_cogs_journal` fires after `unit_cost_snapshot` is updated. It requires a completed order and full item-level allocation/movement reconciliation, then posts a journal with `source_type='sale_cogs'` and `source_id=order_item_id`.
+- The existing unique partial index `finance_journal_sale_cogs_source_uidx` enforces one sale-COGS source key per shop/source type/source ID. Event-level journals can use the fulfillment event ID as source ID without rewriting historical item-level source keys.
+- Existing sale-allocation uniqueness is by `(inventory_movement_id,cost_source_layer_id)`; valuation source uniqueness is by `(cost_source_layer_id,source_table,source_id,event_type)`. These are useful backstops but do not replace an explicit event-to-movement identity.
+
+This inspection was read-only. No production schema, data, stock, journal, or migration history was changed.
