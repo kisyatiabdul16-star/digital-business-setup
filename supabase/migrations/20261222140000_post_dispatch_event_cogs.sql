@@ -42,6 +42,7 @@ DECLARE
   v_entry_ref text;
   v_movement_count bigint;
   v_movement_qty bigint;
+  v_good_qty bigint;
 BEGIN
   IF NEW.event_type <> 'dispatch' THEN
     RETURN NEW;
