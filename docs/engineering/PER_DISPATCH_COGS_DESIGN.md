@@ -270,3 +270,15 @@ CI #1432: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-bu
 The test fixture change does not alter the FIFO policy: reservation consumption remains in stable sorted location order; FIFO layer selection remains per exact shop/location/product/variant stream, ordered by layer creation time and ID.
 
 **Still open:** direct dispatch-vs-delivery-exception concurrency in both operation orders, cross-shop/location/product/variant isolation and fractional rounding coverage, complete event-level reconciliation, and the broader transfer/supplier-return/generic-adjustment/reporting/completion/cancellation review. Production deployment remains unapproved.
+
+### Journal-precision fractional rounding follow-up (2026-12-22, CI #1440)
+
+CI #1440 replayed both PR migrations successfully in the disposable schema-only clone. Dispatch linkage/idempotency and the existing damaged/lost fulfillment and concurrency suites passed. The new fractional-cost case reached all three dispatches and produced:
+- FIFO allocations: 3 units, total TSh 0.999999.
+- Three event journals: TSh 0.3333, TSh 0.3333, and TSh 0.3334.
+- Combined journal debit/credit: TSh 1.0000, balanced.
+- Remaining FIFO quantity and value: zero.
+
+The run still failed its fractional assertion. The observed event journal amounts are the expected cumulative-rounding distribution; the next CI replay will validate the assertion against the distribution as a multiset (two 0.3333 entries and one 0.3334), not assume a particular event receives the residual cent fraction. This is a test assertion correction only; the cumulative rounding implementation remains unchanged until the next run confirms it.
+
+CI #1440: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/50988316825) — failed at the fractional FIFO assertion; earlier migration replay, dispatch idempotency, and fulfillment exception checks passed. No production database writes or migrations were performed.
