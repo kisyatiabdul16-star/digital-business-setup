@@ -185,6 +185,12 @@ DECLARE
   v_other_item uuid;
   v_other_layer uuid := gen_random_uuid();
   v_other_receive_movement uuid := gen_random_uuid();
+  v_complete_product uuid;
+  v_complete_order uuid := gen_random_uuid();
+  v_complete_item uuid;
+  v_cancel_product uuid;
+  v_cancel_order uuid := gen_random_uuid();
+  v_cancel_item uuid;
 BEGIN
   INSERT INTO auth.users(id) VALUES(v_user);
   INSERT INTO public.shops(owner_id,shop_name,slug,phone_whatsapp,currency)
@@ -456,6 +462,45 @@ BEGIN
   PERFORM set_config('khan_ci.cogs_other_item',v_other_item::text,true);
   PERFORM set_config('khan_ci.cogs_other_layer',v_other_layer::text,true);
   PERFORM set_config('khan_ci.cogs_other_location',v_other_location::text,true);
+
+  -- Completion and cancellation after partial dispatch release only the
+  -- remaining reservation; the dispatched unit retains its event COGS.
+  v_complete_product := pg_temp.seed_product(v_shop,'CI COGS Partial Complete');
+  INSERT INTO public.orders(
+    id,shop_id,order_reference,customer_name,customer_phone,total_amount,currency,status
+  ) VALUES(
+    v_complete_order,v_shop,'CI-DISPATCH-COGS-COMPLETE','CI COGS Customer',
+    '255700000015',300,'TZS','confirmed'
+  );
+  v_complete_item := pg_temp.seed_order_item(
+    v_complete_order,v_complete_product,3,'CI COGS Partial Complete'
+  );
+  PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_a,v_complete_product,3,20,'TZS');
+  PERFORM pg_temp.seed_reservation(
+    v_shop,v_complete_order,v_complete_item,v_loc_a,v_complete_product,3
+  );
+
+  v_cancel_product := pg_temp.seed_product(v_shop,'CI COGS Partial Cancel');
+  INSERT INTO public.orders(
+    id,shop_id,order_reference,customer_name,customer_phone,total_amount,currency,status
+  ) VALUES(
+    v_cancel_order,v_shop,'CI-DISPATCH-COGS-CANCEL','CI COGS Customer',
+    '255700000016',300,'TZS','confirmed'
+  );
+  v_cancel_item := pg_temp.seed_order_item(
+    v_cancel_order,v_cancel_product,3,'CI COGS Partial Cancel'
+  );
+  PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_a,v_cancel_product,3,30,'TZS');
+  PERFORM pg_temp.seed_reservation(
+    v_shop,v_cancel_order,v_cancel_item,v_loc_a,v_cancel_product,3
+  );
+
+  PERFORM set_config('khan_ci.cogs_complete_order',v_complete_order::text,true);
+  PERFORM set_config('khan_ci.cogs_complete_item',v_complete_item::text,true);
+  PERFORM set_config('khan_ci.cogs_complete_product',v_complete_product::text,true);
+  PERFORM set_config('khan_ci.cogs_cancel_order',v_cancel_order::text,true);
+  PERFORM set_config('khan_ci.cogs_cancel_item',v_cancel_item::text,true);
+  PERFORM set_config('khan_ci.cogs_cancel_product',v_cancel_product::text,true);
   PERFORM set_config('khan_ci.cogs_user',v_user::text,true);
   PERFORM set_config('khan_ci.cogs_shop',v_shop::text,true);
   PERFORM set_config('khan_ci.cogs_order',v_order::text,true);
@@ -721,6 +766,126 @@ BEGIN
   END IF;
 END;
 $legacy_snapshot_suppression$;
+
+-- Complete/cancel partially dispatched orders. The finalizer must release
+-- only the outstanding reservation, while dispatched COGS remains exactly once.
+SET LOCAL ROLE authenticated;
+DO $partial_completion_and_cancellation$
+DECLARE
+  v_complete_order uuid := current_setting('khan_ci.cogs_complete_order')::uuid;
+  v_complete_item uuid := current_setting('khan_ci.cogs_complete_item')::uuid;
+  v_cancel_order uuid := current_setting('khan_ci.cogs_cancel_order')::uuid;
+  v_cancel_item uuid := current_setting('khan_ci.cogs_cancel_item')::uuid;
+  v_result jsonb;
+BEGIN
+  SET CONSTRAINTS ALL DEFERRED;
+  v_result := public.seller_record_order_fulfillment_dispatch(
+    v_complete_order,gen_random_uuid(),
+    jsonb_build_array(jsonb_build_object('order_item_id',v_complete_item,'quantity_dispatched',1)),
+    'CI partial dispatch before completion'
+  );
+  IF v_result->>'status'<>'applied' THEN
+    RAISE EXCEPTION 'Partial completion fixture dispatch failed: %',v_result;
+  END IF;
+  SET CONSTRAINTS ALL IMMEDIATE;
+
+  SET CONSTRAINTS ALL DEFERRED;
+  v_result := public.seller_record_order_fulfillment_dispatch(
+    v_cancel_order,gen_random_uuid(),
+    jsonb_build_array(jsonb_build_object('order_item_id',v_cancel_item,'quantity_dispatched',1)),
+    'CI partial dispatch before cancellation'
+  );
+  IF v_result->>'status'<>'applied' THEN
+    RAISE EXCEPTION 'Partial cancellation fixture dispatch failed: %',v_result;
+  END IF;
+  SET CONSTRAINTS ALL IMMEDIATE;
+END;
+$partial_completion_and_cancellation$;
+RESET ROLE;
+
+UPDATE public.orders
+SET status='completed'
+WHERE id=current_setting('khan_ci.cogs_complete_order')::uuid;
+UPDATE public.orders
+SET status='cancelled'
+WHERE id=current_setting('khan_ci.cogs_cancel_order')::uuid;
+
+DO $partial_completion_and_cancellation_assert$
+DECLARE
+  v_shop uuid := current_setting('khan_ci.cogs_shop')::uuid;
+  v_complete_order uuid := current_setting('khan_ci.cogs_complete_order')::uuid;
+  v_complete_item uuid := current_setting('khan_ci.cogs_complete_item')::uuid;
+  v_complete_product uuid := current_setting('khan_ci.cogs_complete_product')::uuid;
+  v_cancel_order uuid := current_setting('khan_ci.cogs_cancel_order')::uuid;
+  v_cancel_item uuid := current_setting('khan_ci.cogs_cancel_item')::uuid;
+  v_cancel_product uuid := current_setting('khan_ci.cogs_cancel_product')::uuid;
+  v_product uuid;
+  v_order uuid;
+  v_expected_cost numeric(24,6);
+  v_on_hand bigint;
+  v_reserved bigint;
+  v_sale_qty bigint;
+  v_release_qty bigint;
+  v_journal_count bigint;
+  v_journal_cost numeric(24,6);
+BEGIN
+  IF (SELECT status FROM public.orders WHERE id=v_complete_order)<>'completed'
+     OR (SELECT status FROM public.orders WHERE id=v_cancel_order)<>'cancelled' THEN
+    RAISE EXCEPTION 'Order lifecycle statuses did not transition';
+  END IF;
+
+  FOREACH v_product IN ARRAY ARRAY[v_complete_product,v_cancel_product] LOOP
+    SELECT b.on_hand,b.reserved INTO v_on_hand,v_reserved
+    FROM private.inventory_balances b
+    WHERE b.shop_id=v_shop AND b.product_id=v_product;
+    IF v_on_hand<>2 OR v_reserved<>0 THEN
+      RAISE EXCEPTION 'Lifecycle remainder was not released for product %: on_hand %, reserved %',
+        v_product,v_on_hand,v_reserved;
+    END IF;
+  END LOOP;
+
+  FOREACH v_order IN ARRAY ARRAY[v_complete_order,v_cancel_order] LOOP
+    v_expected_cost:=CASE WHEN v_order=v_complete_order THEN 20 ELSE 30 END;
+    SELECT coalesce(sum(m.quantity) FILTER (WHERE m.movement_type='sale_commit'),0)::bigint,
+           coalesce(sum(m.quantity) FILTER (WHERE m.movement_type='release'),0)::bigint
+    INTO v_sale_qty,v_release_qty
+    FROM private.inventory_movements m
+    WHERE m.shop_id=v_shop AND m.reference_type='order' AND m.reference_id=v_order;
+    IF v_sale_qty<>1 OR v_release_qty<>2 THEN
+      RAISE EXCEPTION 'Lifecycle movement reconciliation failed for order %: sale %, release %',
+        v_order,v_sale_qty,v_release_qty;
+    END IF;
+
+    IF EXISTS (
+      SELECT 1 FROM private.inventory_movements m
+      WHERE m.shop_id=v_shop AND m.reference_type='order' AND m.reference_id=v_order
+        AND m.movement_type='release' AND m.fulfillment_event_id IS NOT NULL
+    ) THEN
+      RAISE EXCEPTION 'Reservation release must not be linked as a sale dispatch movement';
+    END IF;
+
+    SELECT count(DISTINCT j.id),coalesce(sum(l.debit),0)::numeric(24,6)
+    INTO v_journal_count,v_journal_cost
+    FROM private.order_fulfillment_item_events e
+    JOIN private.finance_journal_entries j
+      ON j.shop_id=e.shop_id AND j.source_type='sale_cogs' AND j.source_id=e.id
+    JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id AND l.debit>0
+    WHERE e.shop_id=v_shop AND e.order_id=v_order AND e.event_type='dispatch';
+    IF v_journal_count<>1 OR v_journal_cost<>v_expected_cost THEN
+      RAISE EXCEPTION 'Lifecycle COGS changed for order %: journal count %, cost %',
+        v_order,v_journal_count,v_journal_cost;
+    END IF;
+  END LOOP;
+
+  IF EXISTS (
+    SELECT 1 FROM private.finance_journal_entries j
+    WHERE j.shop_id=v_shop AND j.source_type='sale_cogs'
+      AND j.source_id IN (v_complete_item,v_cancel_item)
+  ) THEN
+    RAISE EXCEPTION 'Lifecycle created a duplicate order-item COGS journal';
+  END IF;
+END;
+$partial_completion_and_cancellation_assert$;
 
 -- Three partial events must consume fractional FIFO cost without rounding residue.
 SET LOCAL ROLE authenticated;
