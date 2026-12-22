@@ -127,7 +127,7 @@ async function seedFixture({ label, damagedQuantity, claimQuantities, invoiceCon
     for (let i = 0; i < claimQuantities.length; i += 1) {
       const claim = {
         id: newId(),
-        reference: `SC-CI-${ids.shopId.slice(0, 6)}-${i + 1}`,
+        reference: `SC-CI-${ids.shopId.slice(0, 6).toUpperCase()}-${i + 1}`,
         requestId: newId(),
         quantity: claimQuantities[i],
       };
