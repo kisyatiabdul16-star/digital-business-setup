@@ -252,3 +252,21 @@ CI #1429: both HTML/JavaScript checks and schema-only database job passed, inclu
 - Add a full event-level reconciliation query/test covering movements, allocations, FIFO valuation positions, journal lines, and duplicate/replay conditions.
 - Review transfers, supplier returns, generic adjustments, reporting/read models, and order completion/cancellation for any legacy assumptions that conflict with multiple event-level journals per order item.
 - Only after those gates pass, prepare a production-ready forward migration for review. Production deployment remains separately gated and is not authorized by this PR work.
+
+### Deterministic multi-location FIFO fixture and strict valuation gates (2026-12-22, CI #1432)
+
+The first run with the new mixed-currency and unvalued-layer assertions (CI #1431) exposed a **test-fixture nondeterminism**, not a production processor defect: Location A and Location B were assigned random UUIDs, while the dispatch RPC intentionally consumes reservations in sorted location UUID order. The test assumed A would sort before B, so a valid B-first reservation walk produced TSh 480 instead of the fixture's assumed TSh 380.
+
+The fixture now uses stable ordered UUIDs for A and B, preserving the explicitly tested reservation ordering. No FIFO production code was changed for this correction.
+
+CI #1432: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/50984357479) passed both jobs:
+- HTML and JavaScript checks: passed.
+- Schema-only production clone restore and baseline audit: passed.
+- Both forward migrations replayed in the disposable clone and migration history verified: passed.
+- Dispatch event linkage and canonical idempotency integration: passed.
+- Per-dispatch FIFO COGS integration: passed, including multi-location/layer FIFO, separate partial-event journals, insufficient coverage rollback, mixed-currency fail-closed, unvalued-layer fail-closed, journal-failure rollback, and legacy snapshot/payment/order-status invariants.
+- Existing damaged/lost fulfillment integration and concurrency regression: passed.
+
+The test fixture change does not alter the FIFO policy: reservation consumption remains in stable sorted location order; FIFO layer selection remains per exact shop/location/product/variant stream, ordered by layer creation time and ID.
+
+**Still open:** direct dispatch-vs-delivery-exception concurrency in both operation orders, cross-shop/location/product/variant isolation and fractional rounding coverage, complete event-level reconciliation, and the broader transfer/supplier-return/generic-adjustment/reporting/completion/cancellation review. Production deployment remains unapproved.
