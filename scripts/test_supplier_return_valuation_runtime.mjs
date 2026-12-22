@@ -87,7 +87,7 @@ async function seedFixture({ label, damagedQuantity, claimQuantities, invoiceCon
          location_id,product_id,variant_id,currency,quantity_received,
          quantity_damaged,quantity_good,po_unit_cost,provisional_extended_cost,
          cost_status,source_type
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,NULL,'TZS',$8,$8,0,$9,$8*$9,
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,NULL,'TZS',$8::bigint,$8::bigint,0,$9::numeric,($8::numeric*$9::numeric),
                  'provisional','purchase_order_estimate')`,
       [ids.legacyCostLayerId, ids.shopId, ids.receiptId, ids.purchaseOrderId,
        ids.purchaseOrderItemId, ids.locationId, ids.productId, damagedQuantity, UNIT_COST],
