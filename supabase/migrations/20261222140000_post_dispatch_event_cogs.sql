@@ -43,6 +43,21 @@ DECLARE
   v_movement_count bigint;
   v_movement_qty bigint;
   v_good_qty bigint;
+  v_exception_qty bigint;
+  v_exception_count bigint;
+  v_release_count bigint;
+  v_exception_movement_qty bigint;
+  v_release_qty bigint;
+  v_valued_qty bigint;
+  v_writeoff_cost numeric(24,6);
+  v_writeoff_currency text;
+  v_writeoff_currency_count integer;
+  v_writeoff_journal_id uuid;
+  v_writeoff_journal_status text;
+  v_writeoff_journal_currency text;
+  v_writeoff_line_count bigint;
+  v_writeoff_debits numeric(24,6);
+  v_writeoff_credits numeric(24,6);
 BEGIN
   IF NEW.event_type <> 'dispatch' THEN
     RETURN NEW;
