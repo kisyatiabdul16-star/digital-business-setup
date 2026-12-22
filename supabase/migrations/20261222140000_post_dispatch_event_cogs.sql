@@ -43,21 +43,6 @@ DECLARE
   v_movement_count bigint;
   v_movement_qty bigint;
   v_good_qty bigint;
-  v_exception_qty bigint;
-  v_exception_count bigint;
-  v_release_count bigint;
-  v_exception_movement_qty bigint;
-  v_release_qty bigint;
-  v_valued_qty bigint;
-  v_writeoff_cost numeric(24,6);
-  v_writeoff_currency text;
-  v_writeoff_currency_count integer;
-  v_writeoff_journal_id uuid;
-  v_writeoff_journal_status text;
-  v_writeoff_journal_currency text;
-  v_writeoff_line_count bigint;
-  v_writeoff_debits numeric(24,6);
-  v_writeoff_credits numeric(24,6);
 BEGIN
   IF NEW.event_type <> 'dispatch' THEN
     RETURN NEW;
@@ -73,11 +58,10 @@ BEGIN
     RAISE EXCEPTION 'Dispatch fulfillment event disappeared before COGS processing';
   END IF;
 
-  v_exception_qty := v_event.quantity_damaged+v_event.quantity_lost;
-  v_good_qty := v_event.quantity_dispatched-v_exception_qty;
-  IF v_good_qty<0 OR v_exception_qty<0 THEN
-    RAISE EXCEPTION 'Dispatch event quantities are internally inconsistent';
+  IF v_event.quantity_damaged<>0 OR v_event.quantity_lost<>0 THEN
+    RAISE EXCEPTION 'Dispatch COGS only processes good-unit dispatch events; damaged/lost stock uses the separate exception workflow';
   END IF;
+  v_good_qty := v_event.quantity_dispatched;
 
   SELECT *
   INTO v_order
@@ -100,30 +84,21 @@ BEGIN
     RAISE EXCEPTION 'Dispatch COGS requires a tracked order item';
   END IF;
 
-  SELECT
-    count(*) FILTER (WHERE m.movement_type='sale_commit'),
-    coalesce(sum(m.quantity) FILTER (WHERE m.movement_type='sale_commit'),0)::bigint,
-    count(*) FILTER (WHERE m.movement_type='adjustment_out'),
-    coalesce(sum(m.quantity) FILTER (WHERE m.movement_type='adjustment_out'),0)::bigint,
-    count(*) FILTER (WHERE m.movement_type='release'),
-    coalesce(sum(m.quantity) FILTER (WHERE m.movement_type='release'),0)::bigint
-  INTO v_movement_count,v_movement_qty,v_exception_count,
-       v_exception_movement_qty,v_release_count,v_release_qty
+  SELECT count(*),coalesce(sum(m.quantity),0)::bigint
+  INTO v_movement_count,v_movement_qty
   FROM private.inventory_movements m
   WHERE m.fulfillment_event_id=v_event.id
     AND m.shop_id=v_event.shop_id
+    AND m.reference_type='order'
     AND m.reference_id=v_event.order_id
-    AND m.order_item_id=v_event.order_item_id;
+    AND m.order_item_id=v_event.order_item_id
+    AND m.movement_type='sale_commit'
+    AND m.delta_on_hand=-m.quantity
+    AND m.delta_reserved=-m.quantity;
 
-  IF v_movement_qty<>v_good_qty
-     OR v_exception_movement_qty<>v_exception_qty
-     OR v_release_qty<>v_exception_qty
-     OR (v_good_qty>0 AND v_movement_count=0)
-     OR (v_exception_qty>0 AND (v_exception_count=0 OR v_release_count=0))
-     OR (v_exception_qty=0 AND (v_exception_count<>0 OR v_release_count<>0)) THEN
-    RAISE EXCEPTION
-      'Dispatch event movement reconciliation failed: good %, sale %, exception %, writeoff %, release %',
-      v_good_qty,v_movement_qty,v_exception_qty,v_exception_movement_qty,v_release_qty;
+  IF v_movement_count=0 OR v_movement_qty<>v_event.quantity_dispatched THEN
+    RAISE EXCEPTION 'Dispatch event movement reconciliation failed: expected %, linked %',
+      v_event.quantity_dispatched,v_movement_qty;
   END IF;
 
   IF EXISTS (
@@ -132,94 +107,15 @@ BEGIN
     WHERE m.fulfillment_event_id=v_event.id
       AND (
         m.shop_id IS DISTINCT FROM v_event.shop_id
+        OR m.reference_type IS DISTINCT FROM 'order'
         OR m.reference_id IS DISTINCT FROM v_event.order_id
         OR m.order_item_id IS DISTINCT FROM v_event.order_item_id
+        OR m.movement_type IS DISTINCT FROM 'sale_commit'
         OR m.product_id IS DISTINCT FROM v_item.product_id
         OR m.variant_id IS DISTINCT FROM v_item.variant_id
-        OR NOT (
-          (m.movement_type='sale_commit' AND m.reference_type='order'
-            AND m.delta_on_hand=-m.quantity AND m.delta_reserved=-m.quantity)
-          OR (m.movement_type='release' AND m.reference_type='order'
-            AND m.delta_on_hand=0 AND m.delta_reserved=-m.quantity)
-          OR (m.movement_type='adjustment_out'
-            AND m.reference_type='order_fulfillment_exception'
-            AND m.delta_on_hand=-m.quantity AND m.delta_reserved=0)
-        )
       )
   ) THEN
     RAISE EXCEPTION 'Dispatch event contains a movement outside its order-item scope';
-  END IF;
-
-  -- The existing adjustment-out FIFO trigger handles damaged/lost valuation.
-  -- Verify its complete coverage and posted balanced writeoff journal before
-  -- allowing this dispatch transaction to commit.
-  IF v_exception_qty>0 THEN
-    FOR v_movement IN
-      SELECT m.id,m.quantity
-      FROM private.inventory_movements m
-      WHERE m.fulfillment_event_id=v_event.id
-        AND m.movement_type='adjustment_out'
-      ORDER BY m.id
-    LOOP
-      SELECT coalesce(sum(e.quantity_affected),0)::bigint,
-             coalesce(sum(-e.total_cost_delta),0)::numeric(24,6),
-             count(DISTINCT e.currency),min(e.currency)
-      INTO v_valued_qty,v_writeoff_cost,v_writeoff_currency_count,v_writeoff_currency
-      FROM private.inventory_cost_source_valuation_events e
-      WHERE e.shop_id=v_event.shop_id
-        AND e.event_type='cost_writeoff'
-        AND e.source_table='inventory_movements'
-        AND e.source_id=v_movement.id;
-
-      IF v_valued_qty<>v_movement.quantity
-         OR v_writeoff_currency_count<>1
-         OR v_writeoff_currency IS DISTINCT FROM v_order.currency
-         OR v_writeoff_cost<=0 THEN
-        RAISE EXCEPTION 'Damaged/lost dispatch writeoff valuation is incomplete or mismatched';
-      END IF;
-
-      SELECT j.id,j.status,j.currency
-      INTO v_writeoff_journal_id,v_writeoff_journal_status,v_writeoff_journal_currency
-      FROM private.finance_journal_entries j
-      WHERE j.shop_id=v_event.shop_id
-        AND j.source_type='inventory_writeoff'
-        AND j.source_id=v_movement.id;
-
-      IF NOT FOUND OR v_writeoff_journal_status<>'posted'
-         OR v_writeoff_journal_currency IS DISTINCT FROM v_order.currency THEN
-        RAISE EXCEPTION 'Damaged/lost dispatch has no posted writeoff journal';
-      END IF;
-
-      SELECT count(*)::bigint,
-             coalesce(sum(l.debit),0)::numeric(24,6),
-             coalesce(sum(l.credit),0)::numeric(24,6)
-      INTO v_writeoff_line_count,v_writeoff_debits,v_writeoff_credits
-      FROM private.finance_journal_lines l
-      WHERE l.journal_entry_id=v_writeoff_journal_id;
-
-      IF v_writeoff_line_count<>2
-         OR round(v_writeoff_debits,4)<>round(v_writeoff_credits,4)
-         OR round(v_writeoff_debits,4)<>round(v_writeoff_cost,4) THEN
-        RAISE EXCEPTION 'Damaged/lost dispatch writeoff journal is unbalanced';
-      END IF;
-    END LOOP;
-  END IF;
-
-  IF v_good_qty=0 THEN
-    IF EXISTS (
-      SELECT 1 FROM private.finance_journal_entries j
-      WHERE j.shop_id=v_event.shop_id
-        AND j.source_type='sale_cogs'
-        AND j.source_id=v_event.id
-    ) OR EXISTS (
-      SELECT 1
-      FROM private.inventory_cost_source_sale_allocations a
-      JOIN private.inventory_movements m ON m.id=a.inventory_movement_id
-      WHERE m.fulfillment_event_id=v_event.id
-    ) THEN
-      RAISE EXCEPTION 'All-damaged/lost dispatch must not create sale COGS';
-    END IF;
-    RETURN NEW;
   END IF;
 
   SELECT id,status
