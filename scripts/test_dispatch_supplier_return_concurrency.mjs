@@ -291,6 +291,9 @@ async function waitUntilBlocked(appName, observer) {
 }
 
 async function assertGoodPosition(client, ids, units, cost) {
+  // Test-only inspection needs the privileged CI session; do not grant the
+  // production authenticated role access to this private valuation view.
+  await client.query("RESET ROLE");
   const position = await client.query(
     `SELECT coalesce(sum(good_units_remaining),0)::bigint AS units,
             coalesce(sum(good_cost_remaining),0)::numeric(24,6) AS cost
