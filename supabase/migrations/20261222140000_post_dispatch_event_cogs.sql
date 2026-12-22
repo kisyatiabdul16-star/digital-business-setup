@@ -139,8 +139,7 @@ BEGIN
     WHERE e.shop_id=v_event.shop_id
       AND e.order_id=v_event.order_id
       AND e.order_item_id=v_event.order_item_id
-      AND e.event_type='dispatch'
-      AND (e.created_at,e.id) <= (v_event.created_at,v_event.id);
+      AND e.event_type='dispatch';
 
     SELECT coalesce(sum(l.debit),0)::numeric(24,4),
            coalesce(sum(l.credit),0)::numeric(24,4)
@@ -156,7 +155,6 @@ BEGIN
           AND e.order_id=v_event.order_id
           AND e.order_item_id=v_event.order_item_id
           AND e.event_type='dispatch'
-          AND (e.created_at,e.id) <= (v_event.created_at,v_event.id)
       );
 
     IF v_existing_status <> 'posted'
@@ -301,7 +299,7 @@ BEGIN
     AND e.order_id=v_event.order_id
     AND e.order_item_id=v_event.order_item_id
     AND e.event_type='dispatch'
-    AND (e.created_at,e.id) < (v_event.created_at,v_event.id);
+    AND e.id<>v_event.id;
 
   SELECT coalesce(sum(l.debit),0)::numeric(24,4),
          coalesce(sum(l.credit),0)::numeric(24,4)
@@ -317,7 +315,7 @@ BEGIN
         AND e.order_id=v_event.order_id
         AND e.order_item_id=v_event.order_item_id
         AND e.event_type='dispatch'
-        AND (e.created_at,e.id) < (v_event.created_at,v_event.id)
+        AND e.id<>v_event.id
     );
 
   IF round(v_prior_allocated_cost,4) <> v_prior_journal_debit
