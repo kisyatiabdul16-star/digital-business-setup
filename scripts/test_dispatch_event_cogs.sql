@@ -544,8 +544,10 @@ BEGIN
   FROM private.order_fulfillment_item_events e
   JOIN private.finance_journal_entries j
     ON j.shop_id=e.shop_id AND j.source_type='sale_cogs' AND j.source_id=e.id
+  JOIN private.inventory_movements m
+    ON m.fulfillment_event_id=e.id
   JOIN private.inventory_cost_source_sale_allocations a
-    ON a.order_id=e.order_id AND a.order_item_id=e.order_item_id
+    ON a.inventory_movement_id=m.id
   WHERE e.shop_id=v_shop AND e.order_id=v_order AND e.order_item_id=v_item
     AND e.event_type='dispatch';
 
