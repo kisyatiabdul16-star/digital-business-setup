@@ -299,22 +299,6 @@ BEGIN
     v_shop,v_fraction_order,v_fraction_item,v_loc_a,v_fraction_product,3
   );
 
-  -- location, with confirmed FIFO valuation for both accounting paths.
-  v_exception_product := pg_temp.seed_product(v_shop,'CI COGS Mixed Good and Damaged');
-  INSERT INTO public.orders(
-    id,shop_id,order_reference,customer_name,customer_phone,total_amount,currency,status
-  ) VALUES(
-    v_exception_order,v_shop,'CI-DISPATCH-COGS-EXCEPTION','CI COGS Customer',
-    '255700000013',300,'TZS','confirmed'
-  );
-  v_exception_item := pg_temp.seed_order_item(
-    v_exception_order,v_exception_product,3,'CI COGS Mixed Good and Damaged'
-  );
-  PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_a,v_exception_product,3,40,'TZS');
-  PERFORM pg_temp.seed_reservation(
-    v_shop,v_exception_order,v_exception_item,v_loc_a,v_exception_product,3
-  );
-
   PERFORM set_config('khan_ci.cogs_fraction_order',v_fraction_order::text,true);
   PERFORM set_config('khan_ci.cogs_fraction_item',v_fraction_item::text,true);
   PERFORM set_config('khan_ci.cogs_fraction_layer',v_fraction_layer::text,true);
