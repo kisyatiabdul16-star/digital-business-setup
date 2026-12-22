@@ -140,7 +140,7 @@ BEGIN
   END IF;
 
   v_unit_cost:=round(v_writeoff_cost/v_return.quantity_returned,12);
-  -- Do not use ON CONFLICT DO NOTHING: event conflicts must abort stock too.
+  -- The insert has no conflict-suppression clause; any ledger conflict aborts stock too.
   INSERT INTO private.inventory_cost_source_valuation_events(
     shop_id,cost_source_layer_id,event_type,quantity_affected,
     unit_cost_delta,total_cost_delta,currency,source_table,source_id,request_id,note
