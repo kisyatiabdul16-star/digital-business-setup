@@ -732,7 +732,16 @@ BEGIN
        'public.whatsapp_manager_confirm_delivery_exception(text,text)','EXECUTE')
      OR has_function_privilege('authenticated',
        'private.apply_order_fulfillment_exception(uuid,uuid,uuid,jsonb,text,uuid,text,text)','EXECUTE') THEN
-    RAISE EXCEPTION 'WhatsApp/core exception RPC grants are too broad or missing';
+    RAISE EXCEPTION
+      'WhatsApp/core RPC ACL mismatch: service_prepare=%, service_confirm=%, anon_prepare=%, authenticated_confirm=%, authenticated_core=%, prepare_acl=%, confirm_acl=%, core_acl=%',
+      has_function_privilege('service_role','public.whatsapp_manager_prepare_delivery_exception(text,text,jsonb,text,text)','EXECUTE'),
+      has_function_privilege('service_role','public.whatsapp_manager_confirm_delivery_exception(text,text)','EXECUTE'),
+      has_function_privilege('anon','public.whatsapp_manager_prepare_delivery_exception(text,text,jsonb,text,text)','EXECUTE'),
+      has_function_privilege('authenticated','public.whatsapp_manager_confirm_delivery_exception(text,text)','EXECUTE'),
+      has_function_privilege('authenticated','private.apply_order_fulfillment_exception(uuid,uuid,uuid,jsonb,text,uuid,text,text)','EXECUTE'),
+      (SELECT coalesce(proacl::text,'<default>') FROM pg_proc WHERE oid='public.whatsapp_manager_prepare_delivery_exception(text,text,jsonb,text,text)'::regprocedure),
+      (SELECT coalesce(proacl::text,'<default>') FROM pg_proc WHERE oid='public.whatsapp_manager_confirm_delivery_exception(text,text)'::regprocedure),
+      (SELECT coalesce(proacl::text,'<default>') FROM pg_proc WHERE oid='private.apply_order_fulfillment_exception(uuid,uuid,uuid,jsonb,text,uuid,text,text)'::regprocedure);
   END IF;
 
   IF has_table_privilege('authenticated','private.order_fulfillment_reconciliation','SELECT')
