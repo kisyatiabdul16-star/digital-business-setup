@@ -198,9 +198,10 @@ async function seedFixture(label) {
     );
     await client.query(
       `INSERT INTO public.order_items(
-         id,order_id,product_id,variant_id,product_name_snapshot,quantity,
+         id,order_id,product_id,variant_id,product_name_snapshot,
+         variant_name_snapshot,variant_attributes_snapshot,quantity,
          unit_price_snapshot,line_total,inventory_tracking_enabled_at_creation
-       ) VALUES ($1,$2,$3,NULL,$4,1,100,100,true)`,
+       ) VALUES ($1,$2,$3,NULL,$4,NULL,'{}'::jsonb,1,100,100,true)`,
       [ids.orderItemId, ids.orderId, ids.productId, `CI Dispatch Supplier Return Product ${label}`],
     );
     await client.query(
