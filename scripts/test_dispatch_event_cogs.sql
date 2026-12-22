@@ -309,14 +309,14 @@ BEGIN
     id,shop_id,order_reference,customer_name,customer_phone,total_amount,currency,status
   ) VALUES(
     v_exception_order,v_shop,'CI-DISPATCH-COGS-EXCEPTION','CI COGS Customer',
-    '255700000013',200,'TZS','confirmed'
+    '255700000013',300,'TZS','confirmed'
   );
   v_exception_item := pg_temp.seed_order_item(
-    v_exception_order,v_exception_product,2,'CI COGS Mixed Good and Damaged'
+    v_exception_order,v_exception_product,3,'CI COGS Mixed Good and Damaged'
   );
-  PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_a,v_exception_product,2,40,'TZS');
+  PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_a,v_exception_product,3,40,'TZS');
   PERFORM pg_temp.seed_reservation(
-    v_shop,v_exception_order,v_exception_item,v_loc_a,v_exception_product,2
+    v_shop,v_exception_order,v_exception_item,v_loc_a,v_exception_product,3
   );
 
   PERFORM set_config('khan_ci.cogs_exception_order',v_exception_order::text,true);
@@ -671,6 +671,24 @@ BEGIN
     RAISE EXCEPTION 'Dispatch result did not return actual damaged quantity: %',v_result;
   END IF;
   SET CONSTRAINTS ALL IMMEDIATE;
+
+  -- A second all-lost event must create only a writeoff, never sale COGS.
+  SET CONSTRAINTS ALL DEFERRED;
+  v_result := public.seller_record_order_fulfillment_dispatch(
+    v_order,gen_random_uuid(),
+    jsonb_build_array(jsonb_build_object(
+      'order_item_id',v_item,
+      'quantity_dispatched',1,
+      'quantity_damaged',0,
+      'quantity_lost',1
+    )),
+    'CI all-lost dispatch'
+  );
+  IF v_result->>'status'<>'applied'
+     OR (v_result->'items'->0->>'quantity_lost')::bigint<>1 THEN
+    RAISE EXCEPTION 'All-lost dispatch did not apply or return lost quantity: %',v_result;
+  END IF;
+  SET CONSTRAINTS ALL IMMEDIATE;
 END;
 $mixed_good_damaged_dispatch$;
 RESET ROLE;
@@ -681,23 +699,27 @@ DECLARE
   v_order uuid := current_setting('khan_ci.cogs_exception_order')::uuid;
   v_item uuid := current_setting('khan_ci.cogs_exception_item')::uuid;
   v_event record;
+  v_event_count bigint;
   v_sale_qty bigint;
   v_release_qty bigint;
   v_writeoff_qty bigint;
+  v_sale_journal_count bigint;
+  v_writeoff_journal_count bigint;
   v_sale_journal_cost numeric(24,6);
   v_writeoff_journal_cost numeric(24,6);
   v_on_hand bigint;
   v_reserved bigint;
 BEGIN
-  SELECT e.id,e.quantity_dispatched,e.quantity_damaged,e.quantity_lost
-  INTO v_event
+  SELECT count(*) INTO v_event_count
   FROM private.order_fulfillment_item_events e
   WHERE e.shop_id=v_shop AND e.order_id=v_order
-    AND e.order_item_id=v_item AND e.event_type='dispatch';
-
-  IF NOT FOUND OR v_event.quantity_dispatched<>2
-     OR v_event.quantity_damaged<>1 OR v_event.quantity_lost<>0 THEN
-    RAISE EXCEPTION 'Mixed dispatch event quantities are incorrect';
+    AND e.order_item_id=v_item AND e.event_type='dispatch'
+    AND (
+      (e.quantity_dispatched=2 AND e.quantity_damaged=1 AND e.quantity_lost=0)
+      OR (e.quantity_dispatched=1 AND e.quantity_damaged=0 AND e.quantity_lost=1)
+    );
+  IF v_event_count<>2 THEN
+    RAISE EXCEPTION 'Mixed damaged/lost dispatch event quantities are incorrect';
   END IF;
 
   SELECT coalesce(sum(m.quantity) FILTER (WHERE m.movement_type='sale_commit'),0)::bigint,
@@ -705,31 +727,37 @@ BEGIN
          coalesce(sum(m.quantity) FILTER (WHERE m.movement_type='adjustment_out'),0)::bigint
   INTO v_sale_qty,v_release_qty,v_writeoff_qty
   FROM private.inventory_movements m
-  WHERE m.fulfillment_event_id=v_event.id;
+  JOIN private.order_fulfillment_item_events e ON e.id=m.fulfillment_event_id
+  WHERE e.shop_id=v_shop AND e.order_id=v_order AND e.order_item_id=v_item;
 
-  IF v_sale_qty<>1 OR v_release_qty<>1 OR v_writeoff_qty<>1 THEN
+  IF v_sale_qty<>1 OR v_release_qty<>2 OR v_writeoff_qty<>2 THEN
     RAISE EXCEPTION 'Mixed dispatch movement split mismatch: sale %, release %, writeoff %',
       v_sale_qty,v_release_qty,v_writeoff_qty;
   END IF;
 
-  SELECT coalesce(sum(l.debit),0)::numeric(24,6)
-  INTO v_sale_journal_cost
-  FROM private.finance_journal_entries j
+  SELECT count(*),coalesce(sum(l.debit),0)::numeric(24,6)
+  INTO v_sale_journal_count,v_sale_journal_cost
+  FROM private.order_fulfillment_item_events e
+  JOIN private.finance_journal_entries j
+    ON j.shop_id=e.shop_id AND j.source_type='sale_cogs' AND j.source_id=e.id
   JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id AND l.debit>0
-  WHERE j.shop_id=v_shop AND j.source_type='sale_cogs' AND j.source_id=v_event.id;
+  WHERE e.shop_id=v_shop AND e.order_id=v_order AND e.order_item_id=v_item;
 
-  SELECT coalesce(sum(l.debit),0)::numeric(24,6)
-  INTO v_writeoff_journal_cost
+  SELECT count(DISTINCT j.id),coalesce(sum(l.debit),0)::numeric(24,6)
+  INTO v_writeoff_journal_count,v_writeoff_journal_cost
   FROM private.inventory_movements m
   JOIN private.finance_journal_entries j
     ON j.shop_id=m.shop_id AND j.source_type='inventory_writeoff' AND j.source_id=m.id
   JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id AND l.debit>0
-  WHERE m.fulfillment_event_id=v_event.id AND m.movement_type='adjustment_out';
+  WHERE m.shop_id=v_shop AND m.reference_id=v_order AND m.order_item_id=v_item
+    AND m.movement_type='adjustment_out';
 
-  IF v_sale_journal_cost<>40 OR v_writeoff_journal_cost<>40 THEN
-    RAISE EXCEPTION 'Mixed dispatch accounting mismatch: COGS %, writeoff %',
-      v_sale_journal_cost,v_writeoff_journal_cost;
+  IF v_sale_journal_count<>1 OR v_sale_journal_cost<>40
+     OR v_writeoff_journal_count<>2 OR v_writeoff_journal_cost<>80 THEN
+    RAISE EXCEPTION 'Mixed damaged/lost accounting mismatch: COGS count/cost %/%, writeoff count/cost %/%',
+      v_sale_journal_count,v_sale_journal_cost,v_writeoff_journal_count,v_writeoff_journal_cost;
   END IF;
+
 
   SELECT b.on_hand,b.reserved INTO v_on_hand,v_reserved
   FROM private.inventory_balances b
