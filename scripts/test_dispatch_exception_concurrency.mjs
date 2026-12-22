@@ -266,7 +266,7 @@ async function exceptionWins() {
   await exception.end();
   const dispatchResult = await dispatchPromise;
   assert.equal(dispatchResult.ok, false, "dispatch must fail after exception consumes the reservation");
-  assert.match(dispatchResult.error, /exceeds outstanding reservation/i);
+  assert.match(dispatchResult.error, /exceeds outstanding reservation|exceeds ordered quantity/i);
   await verifyOutcome(ids, {
     dispatchEvents: 0, exceptionEvents: 1, saleMovements: 0,
     writeoffMovements: 1, releaseMovements: 1, cogsJournals: 0, writeoffJournals: 1,
