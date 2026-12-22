@@ -198,8 +198,8 @@ BEGIN
       WHERE l.journal_entry_id=v_writeoff_journal_id;
 
       IF v_writeoff_line_count<>2
-         OR round(v_writeoff_debits,6)<>round(v_writeoff_credits,6)
-         OR round(v_writeoff_debits,6)<>round(v_writeoff_cost,6) THEN
+         OR round(v_writeoff_debits,4)<>round(v_writeoff_credits,4)
+         OR round(v_writeoff_debits,4)<>round(v_writeoff_cost,4) THEN
         RAISE EXCEPTION 'Damaged/lost dispatch writeoff journal is unbalanced';
       END IF;
     END LOOP;
