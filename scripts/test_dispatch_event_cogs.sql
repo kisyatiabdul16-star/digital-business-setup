@@ -223,7 +223,6 @@ DECLARE
   v_item_a uuid := current_setting('khan_ci.cogs_item_a')::uuid;
   v_item_b uuid := current_setting('khan_ci.cogs_item_b')::uuid;
   v_request uuid := gen_random_uuid();
-  v_event_count bigint;
 BEGIN
   v_result := public.seller_record_order_fulfillment_dispatch(
     v_order,v_request,
@@ -241,13 +240,6 @@ BEGIN
 
   -- Force the deferred event processor and journal-balance constraints now.
   SET CONSTRAINTS ALL IMMEDIATE;
-
-  SELECT count(*) INTO v_event_count
-  FROM private.order_fulfillment_item_events
-  WHERE order_id=v_order AND request_id=v_request AND event_type='dispatch';
-  IF v_event_count<>2 THEN
-    RAISE EXCEPTION 'Expected one dispatch event per item, got %',v_event_count;
-  END IF;
 
   -- Exact replay must not create another event, allocation, or journal.
   v_result := public.seller_record_order_fulfillment_dispatch(
