@@ -399,3 +399,16 @@ Adjacent FIFO consumers were reviewed:
 - The finance report sums posted `sale_cogs` journals by account and journal date, so event-source COGS journals are included. However, its `fulfilled_sales_value` currently dates completed-order revenue by `orders.created_at`; an order dispatched in a later accounting period can therefore show COGS in the dispatch period and revenue in the order-created period. This PR does not change revenue recognition/report date semantics. That needs a separate explicit accounting decision and possibly a completion/fulfillment timestamp model.
 
 These are source-level compatibility findings, not claims that every adjacent transfer/supplier-return/reporting scenario has a dedicated integration test. The remaining test gap is transfer-dispatch concurrency against a sale dispatch on the same FIFO stream, plus broader cancellation/reporting scenarios.
+### CI #1489 — trigger ACL and lifecycle integration PASS (2026-12-22)
+
+CI #1489 passed on head `24cf0b4417e0f549a0439d193dbee8681d03423b`.
+
+- Schema-only production metadata capture and restore: PASS; no business rows were copied into the clone.
+- Both PR migrations replayed; baseline owners/grants/RLS/extensions/triggers audit: PASS.
+- New private trigger-function EXECUTE ACL regression: PASS. `anon` and `authenticated` cannot directly execute the dispatch COGS processor or legacy snapshot journal trigger function; the authenticated dispatch RPC remains executable; the COGS constraint trigger is deferred.
+- Atomic damaged/lost fulfillment exception integration and concurrency regression: PASS.
+- Dispatch event linkage/idempotency, per-dispatch FIFO COGS, dispatch-vs-delivery-exception concurrency, and migration-history verification: PASS.
+- Existing HTML/JavaScript checks, including WhatsApp inter-branch transfer and partial transfer-receiving source checks: PASS.
+- Two WhatsApp staff-read-scope steps were skipped because that separate migration is not part of this PR; they are not COGS checks.
+
+CI #1489: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/50997272580).
