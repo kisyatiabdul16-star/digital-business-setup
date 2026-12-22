@@ -1012,6 +1012,9 @@ BEGIN
 END;
 $other_tenant_assert$;
 
+-- Restore the primary fixture owner for the remaining fail-closed tests.
+SELECT set_config('request.jwt.claim.sub',current_setting('khan_ci.cogs_user'),true);
+
 DO $insufficient$
 DECLARE
   v_order uuid := current_setting('khan_ci.cogs_fail_order')::uuid;
