@@ -83,6 +83,7 @@ DECLARE
   v_exception_remaining bigint;
   v_location_count bigint;
   v_sale_take bigint;
+  v_exception_take bigint;
   v_already_dispatched bigint;
   v_reserved bigint;
   v_remaining bigint;
@@ -404,40 +405,38 @@ BEGIN
         );
       END IF;
 
-      IF v_exception_remaining>0 THEN
-        v_take := least(v_exception_remaining,v_take-v_sale_take);
+      v_exception_take := least(v_exception_remaining,v_take-v_sale_take);
 
-        IF v_take>0 THEN
-          INSERT INTO private.inventory_movements(
-            shop_id,location_id,product_id,variant_id,movement_type,quantity,
-            delta_on_hand,delta_reserved,delta_blocked,reference_type,reference_id,
-            order_item_id,request_id,actor_user_id,note,fulfillment_event_id
-          ) VALUES (
-            v_shop_id,v_balance.location_id,v_balance.product_id,v_balance.variant_id,
-            'release',v_take,0,-v_take,0,'order',p_order_id,v_order_item_id,
-            gen_random_uuid(),auth.uid(),
-            left('Damaged/lost dispatch reservation release. '||coalesce(p_note,''),500),
-            v_event_id
-          );
+      IF v_exception_take>0 THEN
+        INSERT INTO private.inventory_movements(
+          shop_id,location_id,product_id,variant_id,movement_type,quantity,
+          delta_on_hand,delta_reserved,delta_blocked,reference_type,reference_id,
+          order_item_id,request_id,actor_user_id,note,fulfillment_event_id
+        ) VALUES (
+          v_shop_id,v_balance.location_id,v_balance.product_id,v_balance.variant_id,
+          'release',v_exception_take,0,-v_exception_take,0,'order',p_order_id,v_order_item_id,
+          gen_random_uuid(),auth.uid(),
+          left('Damaged/lost dispatch reservation release. '||coalesce(p_note,''),500),
+          v_event_id
+        );
 
-          INSERT INTO private.inventory_movements(
-            shop_id,location_id,product_id,variant_id,movement_type,quantity,
-            delta_on_hand,delta_reserved,delta_blocked,reference_type,reference_id,
-            order_item_id,request_id,actor_user_id,note,fulfillment_event_id
-          ) VALUES (
-            v_shop_id,v_balance.location_id,v_balance.product_id,v_balance.variant_id,
-            'adjustment_out',v_take,-v_take,0,0,'order_fulfillment_exception',p_order_id,
-            v_order_item_id,gen_random_uuid(),auth.uid(),
-            left('Damaged/lost dispatch writeoff. '||coalesce(p_note,''),500),
-            v_event_id
-          );
+        INSERT INTO private.inventory_movements(
+          shop_id,location_id,product_id,variant_id,movement_type,quantity,
+          delta_on_hand,delta_reserved,delta_blocked,reference_type,reference_id,
+          order_item_id,request_id,actor_user_id,note,fulfillment_event_id
+        ) VALUES (
+          v_shop_id,v_balance.location_id,v_balance.product_id,v_balance.variant_id,
+          'adjustment_out',v_exception_take,-v_exception_take,0,0,'order_fulfillment_exception',p_order_id,
+          v_order_item_id,gen_random_uuid(),auth.uid(),
+          left('Damaged/lost dispatch writeoff. '||coalesce(p_note,''),500),
+          v_event_id
+        );
 
-          v_exception_remaining := v_exception_remaining-v_take;
-        END IF;
+        v_exception_remaining := v_exception_remaining-v_exception_take;
       END IF;
 
       v_good_remaining := v_good_remaining-v_sale_take;
-      v_remaining := v_remaining-(v_sale_take+least(v_exception_remaining+v_take,v_take-v_sale_take));
+      v_remaining := v_remaining-(v_sale_take+v_exception_take);
     END LOOP;
 
     IF v_remaining<>0 OR v_good_remaining<>0 OR v_exception_remaining<>0 THEN
