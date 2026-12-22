@@ -113,28 +113,14 @@ async function seedFixture(label) {
     );
 
     const sourceLayer = await client.query(
-      `SELECT id,quantity_total,quantity_good,quantity_damaged
+      `SELECT id
        FROM private.inventory_cost_source_layers
        WHERE shop_id=$1 AND source_type='purchase_receipt'
          AND source_id=$2 AND location_id=$3 AND product_id=$4 AND variant_id IS NULL`,
       [ids.shopId, ids.receiptId, ids.locationId, ids.productId],
     );
     assert.equal(sourceLayer.rowCount, 1, "purchase receipt must create exactly one source cost layer");
-    assert.equal(Number(sourceLayer.rows[0].quantity_total), 2);
-    assert.equal(Number(sourceLayer.rows[0].quantity_good), 1);
-    assert.equal(Number(sourceLayer.rows[0].quantity_damaged), 1);
     ids.costSourceLayerId = sourceLayer.rows[0].id;
-
-    // Seed the isolated FIFO cost position at TZS 100 per physical unit.
-    await client.query(
-      `INSERT INTO private.inventory_cost_source_valuation_events(
-         shop_id,cost_source_layer_id,event_type,quantity_affected,unit_cost_delta,
-         total_cost_delta,currency,source_table,source_id,request_id,note
-       ) VALUES ($1,$2,'initial_valuation',2,$3,200,'TZS',
-                 'ci_dispatch_supplier_return_valuation',$2,$4,
-                 'CI mixed good/damaged source-layer valuation')`,
-      [ids.shopId, ids.costSourceLayerId, UNIT_COST, newId()],
-    );
 
     // The legacy receipt valuation is invoice-confirmed so the supplier-return
     // path exercises its production valuation gate as well.
@@ -159,6 +145,46 @@ async function seedFixture(label) {
     assert.equal(Number(legacyValuation.rows[0].quantity_damaged), 1);
     assert.equal(Number(legacyValuation.rows[0].good_stock_cost), UNIT_COST);
     assert.equal(Number(legacyValuation.rows[0].damaged_stock_cost), UNIT_COST);
+
+    // Some production snapshots may already have a source valuation event linked
+    // to the receipt; seed only when the isolated fixture has no valued event.
+    const sourceValuation = await client.query(
+      `SELECT count(*)::int AS events,
+              coalesce(sum(quantity_affected),0)::bigint AS quantity,
+              coalesce(sum(total_cost_delta),0)::numeric(24,6) AS cost
+       FROM private.inventory_cost_source_valuation_events
+       WHERE shop_id=$1 AND cost_source_layer_id=$2`,
+      [ids.shopId, ids.costSourceLayerId],
+    );
+    if (sourceValuation.rows[0].events === 0) {
+      await client.query(
+        `INSERT INTO private.inventory_cost_source_valuation_events(
+           shop_id,cost_source_layer_id,event_type,quantity_affected,unit_cost_delta,
+           total_cost_delta,currency,source_table,source_id,request_id,note
+         ) VALUES ($1,$2,'initial_valuation',2,$3,200,'TZS',
+                   'ci_dispatch_supplier_return_valuation',$2,$4,
+                   'CI mixed good/damaged source-layer valuation')`,
+        [ids.shopId, ids.costSourceLayerId, UNIT_COST, newId()],
+      );
+    } else {
+      assert.equal(Number(sourceValuation.rows[0].quantity), 2,
+        "existing receipt valuation must cover both physical units");
+      assert.equal(Number(sourceValuation.rows[0].cost), UNIT_COST * 2,
+        "existing receipt valuation must equal TZS 200");
+    }
+
+    const startingGoodPosition = await client.query(
+      `SELECT coalesce(sum(good_units_remaining),0)::bigint AS units,
+              coalesce(sum(good_cost_remaining),0)::numeric(24,6) AS cost
+       FROM private.inventory_cost_source_layer_positions
+       WHERE shop_id=$1 AND location_id=$2 AND product_id=$3
+         AND variant_id IS NULL AND source_id=$4`,
+      [ids.shopId, ids.locationId, ids.productId, ids.receiptId],
+    );
+    assert.equal(Number(startingGoodPosition.rows[0].units), 1,
+      "the receipt must expose exactly one good FIFO unit");
+    assert.equal(Number(startingGoodPosition.rows[0].cost), UNIT_COST,
+      "the receipt must expose exactly TZS 100 of good FIFO value");
 
     // One good unit is reserved for a confirmed sale; the damaged unit remains blocked.
     await client.query(
