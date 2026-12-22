@@ -264,9 +264,37 @@ BEGIN
   v_fraction_item := pg_temp.seed_order_item(
     v_fraction_order,v_fraction_product,3,'CI COGS Fractional Rounding'
   );
-  v_fraction_layer := pg_temp.seed_cost_layer(
-    v_shop,v_loc_a,v_fraction_product,3,0.3333333,'TZS'
-  );
+  INSERT INTO private.inventory_movements(
+    shop_id,location_id,product_id,movement_type,quantity,
+    delta_on_hand,delta_reserved,delta_blocked,reference_type,reference_id,
+    request_id,note
+  ) VALUES(
+    v_shop,v_loc_a,v_fraction_product,'receive',3,3,0,0,
+    'ci_cogs_fractional_seed',gen_random_uuid(),gen_random_uuid(),
+    'CI fractional FIFO seed'
+  ) RETURNING id INTO v_fraction_layer;
+
+  INSERT INTO private.inventory_cost_source_layers(
+    shop_id,source_type,source_movement_id,source_id,location_id,product_id,
+    currency,quantity_total,quantity_good,quantity_damaged
+  ) VALUES(
+    v_shop,'opening_stock',v_fraction_layer,v_fraction_layer,
+    v_loc_a,v_fraction_product,'TZS',3,3,0
+  ) RETURNING id INTO v_fraction_layer;
+
+  -- Two valid six-decimal valuation entries produce 3 units / TSh 1 total,
+  -- whose effective average (1/3) is repeating and exercises proportional rounding.
+  INSERT INTO private.inventory_cost_source_valuation_events(
+    shop_id,cost_source_layer_id,event_type,quantity_affected,unit_cost_delta,
+    total_cost_delta,currency,source_table,source_id,request_id,note
+  ) VALUES
+    (v_shop,v_fraction_layer,'initial_valuation',1,0.500000,0.500000,
+     'TZS','ci_test_fractional_valuation_a',v_fraction_layer,gen_random_uuid(),
+     'CI fractional valuation part A'),
+    (v_shop,v_fraction_layer,'initial_valuation',2,0.250000,0.500000,
+     'TZS','ci_test_fractional_valuation_b',v_fraction_layer,gen_random_uuid(),
+     'CI fractional valuation part B');
+
   PERFORM pg_temp.seed_reservation(
     v_shop,v_fraction_order,v_fraction_item,v_loc_a,v_fraction_product,3
   );
