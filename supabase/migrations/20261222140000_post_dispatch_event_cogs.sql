@@ -391,6 +391,140 @@ $function$;
 REVOKE ALL PRIVILEGES ON FUNCTION private.process_dispatch_event_cogs()
   FROM PUBLIC, anon, authenticated;
 
+-- Event-linked dispatch movements are costed by the per-dispatch processor.
+-- Prevent the legacy order-item snapshot trigger from posting a second full-order
+-- COGS journal when a completed order later receives aggregate cost snapshots.
+CREATE OR REPLACE FUNCTION private.post_order_item_cogs_journal()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  v_order public.orders%ROWTYPE;
+  v_allocated_qty bigint;
+  v_allocated_cost numeric(24,6);
+  v_movement_qty bigint;
+  v_cogs_account uuid;
+  v_inventory_account uuid;
+  v_entry_id uuid;
+  v_existing_id uuid;
+  v_entry_ref text;
+BEGIN
+  IF NEW.unit_cost_snapshot IS NULL
+     OR OLD.unit_cost_snapshot IS NOT NULL
+     OR NEW.total_cost_snapshot IS NULL
+     OR NEW.cost_currency_snapshot IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM private.inventory_movements m
+    WHERE m.order_item_id=NEW.id
+      AND m.fulfillment_event_id IS NOT NULL
+      AND m.movement_type='sale_commit'
+  ) THEN
+    RETURN NEW;
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtextextended(
+    NEW.order_id::text||':sale-cogs:'||NEW.id::text,0
+  ));
+
+  SELECT * INTO v_order FROM public.orders WHERE id=NEW.order_id FOR UPDATE;
+  IF NOT FOUND OR v_order.status<>'completed'
+     OR v_order.currency IS DISTINCT FROM NEW.cost_currency_snapshot THEN
+    RETURN NEW;
+  END IF;
+
+  SELECT coalesce(sum(a.quantity_allocated),0)::bigint,
+         coalesce(sum(a.total_cost),0)::numeric(24,6)
+  INTO v_allocated_qty,v_allocated_cost
+  FROM private.inventory_cost_source_sale_allocations a
+  WHERE a.shop_id=v_order.shop_id AND a.order_id=v_order.id
+    AND a.order_item_id=NEW.id;
+
+  SELECT coalesce(sum(m.quantity),0)::bigint INTO v_movement_qty
+  FROM private.inventory_movements m
+  WHERE m.shop_id=v_order.shop_id AND m.reference_type='order'
+    AND m.reference_id=v_order.id AND m.order_item_id=NEW.id
+    AND m.movement_type='sale_commit';
+
+  IF v_allocated_qty<>NEW.quantity
+     OR v_movement_qty<>NEW.quantity
+     OR round(v_allocated_cost,6)<>round(NEW.total_cost_snapshot,6)
+     OR EXISTS (
+       SELECT 1
+       FROM private.inventory_movements m
+       WHERE m.shop_id=v_order.shop_id AND m.reference_type='order'
+         AND m.reference_id=v_order.id AND m.order_item_id=NEW.id
+         AND m.movement_type='sale_commit'
+         AND coalesce((
+           SELECT sum(a.quantity_allocated)
+           FROM private.inventory_cost_source_sale_allocations a
+           WHERE a.inventory_movement_id=m.id
+         ),0)<>m.quantity
+     ) THEN
+    RETURN NEW;
+  END IF;
+
+  SELECT id INTO v_existing_id
+  FROM private.finance_journal_entries
+  WHERE shop_id=v_order.shop_id AND source_type='sale_cogs' AND source_id=NEW.id;
+  IF v_existing_id IS NOT NULL THEN RETURN NEW; END IF;
+
+  IF NEW.total_cost_snapshot<=0 THEN RETURN NEW; END IF;
+
+  INSERT INTO private.finance_accounts(
+    shop_id,account_code,account_name,account_type,currency,is_system
+  ) VALUES (
+    v_order.shop_id,'COGS-'||v_order.currency,'Cost of goods sold','expense',v_order.currency,true
+  )
+  ON CONFLICT(shop_id,account_code) DO UPDATE SET is_active=true
+  RETURNING id INTO v_cogs_account;
+
+  INSERT INTO private.finance_accounts(
+    shop_id,account_code,account_name,account_type,currency,is_system
+  ) VALUES (
+    v_order.shop_id,'INVENTORY-'||v_order.currency,'Inventory asset','asset',v_order.currency,true
+  )
+  ON CONFLICT(shop_id,account_code) DO UPDATE SET is_active=true
+  RETURNING id INTO v_inventory_account;
+
+  v_entry_ref:='COGS-'||v_order.order_reference||'-'||left(replace(NEW.id::text,'-',''),12);
+
+  INSERT INTO private.finance_journal_entries(
+    shop_id,entry_reference,entry_date,currency,description,source_type,source_id,
+    request_id,status,actor_user_id
+  ) VALUES (
+    v_order.shop_id,v_entry_ref,v_order.created_at::date,
+    v_order.currency,'COGS for order '||v_order.order_reference||' item '||NEW.id,
+    'sale_cogs',NEW.id,gen_random_uuid(),'draft',NULL
+  ) RETURNING id INTO v_entry_id;
+
+  INSERT INTO private.finance_journal_lines(
+    journal_entry_id,shop_id,account_id,line_description,debit
+  ) VALUES (
+    v_entry_id,v_order.shop_id,v_cogs_account,
+    'Cost of goods sold - '||v_order.order_reference,NEW.total_cost_snapshot
+  );
+
+  INSERT INTO private.finance_journal_lines(
+    journal_entry_id,shop_id,account_id,line_description,credit
+  ) VALUES (
+    v_entry_id,v_order.shop_id,v_inventory_account,
+    'Inventory asset released - '||v_order.order_reference,NEW.total_cost_snapshot
+  );
+
+  UPDATE private.finance_journal_entries
+  SET status='posted',posted_at=now()
+  WHERE id=v_entry_id AND status='draft';
+
+  RETURN NEW;
+END;
+$function$;
+
 CREATE CONSTRAINT TRIGGER order_fulfillment_dispatch_post_cogs
   AFTER INSERT ON private.order_fulfillment_item_events
   DEFERRABLE INITIALLY DEFERRED
