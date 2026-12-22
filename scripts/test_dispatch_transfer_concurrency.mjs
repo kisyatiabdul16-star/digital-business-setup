@@ -115,8 +115,12 @@ async function verify(ids) {
       "SELECT e.id,sum(a.quantity_allocated)::bigint qty,sum(a.total_cost)::numeric(24,6) cost,count(DISTINCT j.id)::int journals,sum(l.debit)::numeric(24,4) debit,sum(l.credit)::numeric(24,4) credit FROM private.order_fulfillment_item_events e JOIN private.inventory_movements m ON m.fulfillment_event_id=e.id JOIN private.inventory_cost_source_sale_allocations a ON a.inventory_movement_id=m.id LEFT JOIN private.finance_journal_entries j ON j.shop_id=e.shop_id AND j.source_type='sale_cogs' AND j.source_id=e.id AND j.status='posted' LEFT JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id WHERE e.shop_id=$1 AND e.order_id=$2 AND e.order_item_id=$3 AND e.event_type='dispatch' GROUP BY e.id",
       [ids.shop,ids.order,ids.item],
     );
-    assert.equal(s.rows.length,1); assert.equal(Number(s.rows[0].qty),1); assert.equal(Number(s.rows[0].cost),100);
-    assert.equal(Number(s.rows[0].journals),1); assert.equal(Number(s.rows[0].debit),100); assert.equal(Number(s.rows[0].credit),100);
+    assert.equal(s.rows.length,1,`expected one dispatch event allocation group; got ${JSON.stringify(s.rows)}`);
+    assert.equal(Number(s.rows[0].qty),1,`expected one allocated unit; got ${JSON.stringify(s.rows)}`);
+    assert.equal(Number(s.rows[0].cost),100,`expected TZS 100 allocated cost; got ${JSON.stringify(s.rows)}`);
+    assert.equal(Number(s.rows[0].journals),1,`expected one posted COGS journal; got ${JSON.stringify(s.rows)}`);
+    assert.equal(Number(s.rows[0].debit),100,`expected debit TZS 100; got ${JSON.stringify(s.rows)}`);
+    assert.equal(Number(s.rows[0].credit),100,`expected credit TZS 100; got ${JSON.stringify(s.rows)}`);
     const p=await c.query("SELECT sum(good_units_remaining)::bigint units,sum(good_cost_remaining)::numeric(24,6) cost FROM private.inventory_cost_source_layer_positions WHERE shop_id=$1 AND location_id=$2 AND product_id=$3 AND variant_id IS NULL",[ids.shop,ids.source,ids.product]);
     assert.equal(Number(p.rows[0].units),0); assert.equal(Number(p.rows[0].cost),0);
     const m=await c.query("SELECT movement_type,count(*)::int n FROM private.inventory_movements WHERE shop_id=$1 AND location_id=$2 AND product_id=$3 AND movement_type IN ('sale_commit','transfer_out') GROUP BY movement_type",[ids.shop,ids.source,ids.product]);
