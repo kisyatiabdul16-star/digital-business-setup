@@ -518,6 +518,38 @@ END;
 $seed$;
 
 SELECT set_config('request.jwt.claim.sub',current_setting('khan_ci.cogs_user'),true);
+
+DO $dispatch_cogs_trigger_acl$
+DECLARE
+  v_trigger record;
+BEGIN
+  IF has_function_privilege('anon','private.process_dispatch_event_cogs()','EXECUTE')
+     OR has_function_privilege('authenticated','private.process_dispatch_event_cogs()','EXECUTE')
+     OR has_function_privilege('anon','private.post_order_item_cogs_journal()','EXECUTE')
+     OR has_function_privilege('authenticated','private.post_order_item_cogs_journal()','EXECUTE') THEN
+    RAISE EXCEPTION 'COGS trigger functions must not be directly executable by anon/authenticated';
+  END IF;
+
+  IF NOT has_function_privilege(
+    'authenticated',
+    'public.seller_record_order_fulfillment_dispatch(uuid,uuid,jsonb,text)',
+    'EXECUTE'
+  ) THEN
+    RAISE EXCEPTION 'Authenticated seller lost dispatch RPC execute permission';
+  END IF;
+
+  SELECT tgdeferrable,tginitdeferred INTO v_trigger
+  FROM pg_trigger
+  WHERE tgname='order_fulfillment_dispatch_post_cogs'
+    AND tgrelid='private.order_fulfillment_item_events'::regclass
+    AND NOT tgisinternal;
+
+  IF NOT FOUND OR NOT v_trigger.tgdeferrable OR NOT v_trigger.tginitdeferred THEN
+    RAISE EXCEPTION 'Dispatch COGS trigger must be deferred until linked movements exist';
+  END IF;
+END;
+$dispatch_cogs_trigger_acl$;
+
 SET LOCAL ROLE authenticated;
 
 DO $dispatch$
