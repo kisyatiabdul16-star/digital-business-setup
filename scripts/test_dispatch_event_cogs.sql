@@ -167,7 +167,7 @@ BEGIN
   -- Item A spans two locations and two FIFO layers; item B has its own stream.
   PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_a,v_product_a,1,80,'TZS',now()-interval '3 days');
   PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_a,v_product_a,2,100,'TZS',now()-interval '2 days');
-  PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_b,v_product_a,1,200,'TZS',now()-interval '1 day');
+  PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_b,v_product_a,2,200,'TZS',now()-interval '1 day');
   PERFORM pg_temp.seed_cost_layer(v_shop,v_loc_a,v_product_b,1,50,'TZS');
 
   PERFORM pg_temp.seed_reservation(v_shop,v_order,v_item_a,v_loc_a,v_product_a,2);
