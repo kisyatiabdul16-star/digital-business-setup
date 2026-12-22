@@ -96,7 +96,7 @@ BEGIN
   END IF;
 
   IF (SELECT count(*) FROM jsonb_array_elements(p_items))
-     <> (SELECT count(DISTINCT value->>'order_item_id') FROM jsonb_array_elements(p_items)) THEN
+     <> (SELECT count(DISTINCT (value->>'order_item_id')::uuid) FROM jsonb_array_elements(p_items)) THEN
     RAISE EXCEPTION 'Duplicate or missing order_item_id in one dispatch request';
   END IF;
 
