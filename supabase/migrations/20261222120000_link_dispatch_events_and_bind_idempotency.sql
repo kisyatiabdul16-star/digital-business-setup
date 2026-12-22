@@ -25,22 +25,10 @@ ALTER TABLE private.inventory_movements
     OR (
       reference_id IS NOT NULL
       AND order_item_id IS NOT NULL
-      AND (
-        (movement_type = 'sale_commit'
-          AND reference_type = 'order'
-          AND delta_on_hand = -quantity
-          AND delta_reserved = -quantity)
-        OR
-        (movement_type = 'release'
-          AND reference_type = 'order'
-          AND delta_on_hand = 0
-          AND delta_reserved = -quantity)
-        OR
-        (movement_type = 'adjustment_out'
-          AND reference_type = 'order_fulfillment_exception'
-          AND delta_on_hand = -quantity
-          AND delta_reserved = 0)
-      )
+      AND movement_type = 'sale_commit'
+      AND reference_type = 'order'
+      AND delta_on_hand = -quantity
+      AND delta_reserved = -quantity
     )
   );
 
