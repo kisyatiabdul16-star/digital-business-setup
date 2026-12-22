@@ -150,6 +150,10 @@ DECLARE
   v_unvalued_order uuid := gen_random_uuid();
   v_unvalued_item uuid;
   v_unvalued_movement uuid;
+  v_fraction_product uuid;
+  v_fraction_order uuid := gen_random_uuid();
+  v_fraction_item uuid;
+  v_fraction_layer uuid;
 BEGIN
   INSERT INTO auth.users(id) VALUES(v_user);
   INSERT INTO public.shops(owner_id,shop_name,slug,phone_whatsapp,currency)
@@ -249,6 +253,27 @@ BEGIN
   PERFORM pg_temp.seed_reservation(v_shop,v_fail_journal_order,v_fail_journal_item,
     v_loc_a,v_fail_journal_product,1);
 
+  -- Fractional per-unit valuation: 3 units at 0.3333333 rounds to 1.000000 total.
+  v_fraction_product := pg_temp.seed_product(v_shop,'CI COGS Fractional Rounding');
+  INSERT INTO public.orders(
+    id,shop_id,order_reference,customer_name,customer_phone,total_amount,currency,status
+  ) VALUES(
+    v_fraction_order,v_shop,'CI-DISPATCH-COGS-FRACTIONAL','CI COGS Customer',
+    '255700000013',300,'TZS','confirmed'
+  );
+  v_fraction_item := pg_temp.seed_order_item(
+    v_fraction_order,v_fraction_product,3,'CI COGS Fractional Rounding'
+  );
+  v_fraction_layer := pg_temp.seed_cost_layer(
+    v_shop,v_loc_a,v_fraction_product,3,0.3333333,'TZS'
+  );
+  PERFORM pg_temp.seed_reservation(
+    v_shop,v_fraction_order,v_fraction_item,v_loc_a,v_fraction_product,3
+  );
+
+  PERFORM set_config('khan_ci.cogs_fraction_order',v_fraction_order::text,true);
+  PERFORM set_config('khan_ci.cogs_fraction_item',v_fraction_item::text,true);
+  PERFORM set_config('khan_ci.cogs_fraction_layer',v_fraction_layer::text,true);
   PERFORM set_config('khan_ci.cogs_user',v_user::text,true);
   PERFORM set_config('khan_ci.cogs_shop',v_shop::text,true);
   PERFORM set_config('khan_ci.cogs_order',v_order::text,true);
@@ -466,6 +491,88 @@ BEGIN
   END IF;
 END;
 $second_assert$;
+
+-- Three partial events must consume fractional FIFO cost without rounding residue.
+SET LOCAL ROLE authenticated;
+DO $fractional_dispatch$
+DECLARE
+  v_order uuid := current_setting('khan_ci.cogs_fraction_order')::uuid;
+  v_item uuid := current_setting('khan_ci.cogs_fraction_item')::uuid;
+  v_result jsonb;
+  i integer;
+BEGIN
+  FOR i IN 1..3 LOOP
+    SET CONSTRAINTS ALL DEFERRED;
+    v_result := public.seller_record_order_fulfillment_dispatch(
+      v_order,gen_random_uuid(),
+      jsonb_build_array(jsonb_build_object(
+        'order_item_id',v_item,'quantity_dispatched',1
+      )),
+      'CI fractional partial dispatch '||i
+    );
+    IF v_result->>'status'<>'applied' THEN
+      RAISE EXCEPTION 'Fractional partial dispatch % failed: %',i,v_result;
+    END IF;
+    SET CONSTRAINTS ALL IMMEDIATE;
+  END LOOP;
+END;
+$fractional_dispatch$;
+RESET ROLE;
+
+DO $fractional_assert$
+DECLARE
+  v_shop uuid := current_setting('khan_ci.cogs_shop')::uuid;
+  v_order uuid := current_setting('khan_ci.cogs_fraction_order')::uuid;
+  v_item uuid := current_setting('khan_ci.cogs_fraction_item')::uuid;
+  v_layer uuid := current_setting('khan_ci.cogs_fraction_layer')::uuid;
+  v_events bigint;
+  v_journals bigint;
+  v_allocated_qty bigint;
+  v_allocated_cost numeric(24,6);
+  v_journal_cost numeric(24,6);
+  v_remaining_qty bigint;
+  v_remaining_cost numeric(24,6);
+BEGIN
+  SELECT count(*) INTO v_events
+  FROM private.order_fulfillment_item_events
+  WHERE shop_id=v_shop AND order_id=v_order AND order_item_id=v_item
+    AND event_type='dispatch';
+
+  SELECT count(*),coalesce(sum(a.quantity_allocated),0)::bigint,
+         coalesce(sum(a.total_cost),0)::numeric(24,6)
+  INTO v_journals,v_allocated_qty,v_allocated_cost
+  FROM private.order_fulfillment_item_events e
+  JOIN private.finance_journal_entries j
+    ON j.shop_id=e.shop_id AND j.source_type='sale_cogs' AND j.source_id=e.id
+  JOIN private.inventory_cost_source_sale_allocations a
+    ON a.order_id=e.order_id AND a.order_item_id=e.order_item_id
+  WHERE e.shop_id=v_shop AND e.order_id=v_order AND e.order_item_id=v_item
+    AND e.event_type='dispatch';
+
+  SELECT coalesce(sum(l.debit),0)::numeric(24,6)
+  INTO v_journal_cost
+  FROM private.order_fulfillment_item_events e
+  JOIN private.finance_journal_entries j
+    ON j.shop_id=e.shop_id AND j.source_type='sale_cogs' AND j.source_id=e.id
+  JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id AND l.debit>0
+  WHERE e.shop_id=v_shop AND e.order_id=v_order AND e.order_item_id=v_item
+    AND e.event_type='dispatch';
+
+  SELECT p.good_units_remaining,p.good_cost_remaining
+  INTO v_remaining_qty,v_remaining_cost
+  FROM private.inventory_cost_source_layer_positions p
+  WHERE p.cost_source_layer_id=v_layer;
+
+  IF v_events<>3 OR v_journals<>3 OR v_allocated_qty<>3
+     OR v_allocated_cost<>1.000000 OR v_journal_cost<>1.000000
+     OR coalesce(v_remaining_qty,0)<>0 OR coalesce(v_remaining_cost,0)<>0 THEN
+    RAISE EXCEPTION
+      'Fractional FIFO reconciliation failed: events %, journals %, qty %, allocations %, journal %, remaining qty %, cost %',
+      v_events,v_journals,v_allocated_qty,v_allocated_cost,v_journal_cost,
+      v_remaining_qty,v_remaining_cost;
+  END IF;
+END;
+$fractional_assert$;
 
 -- Insufficient FIFO coverage must roll back stock, event, movement, allocation and journal together.
 DO $insufficient$
