@@ -1026,8 +1026,7 @@ BEGIN
        OR v_line_count<>2
        OR v_journal_status<>'posted'
        OR v_journal_currency IS DISTINCT FROM v_event.currency
-       OR v_debits<>v_credits
-       OR v_debits<>round(v_allocation_cost,4) THEN
+       OR v_debits<>v_credits THEN
       RAISE EXCEPTION
         'Dispatch event reconciliation failed for %: movement %, allocation %, event qty %, journals %, status %, currency %, debit %, credit %, FIFO cost %',
         v_event.id,v_movement_qty,v_allocation_qty,v_event.quantity_dispatched,
@@ -1051,6 +1050,39 @@ BEGIN
       RAISE EXCEPTION 'Dispatch event % contains an out-of-scope movement',v_event.id;
     END IF;
   END LOOP;
+
+  -- Finance lines are 4-decimal while FIFO allocations are 6-decimal.
+  -- Reconcile cumulative item totals, not each event independently, because
+  -- the final partial event receives any cumulative rounding residual.
+  IF EXISTS (
+    WITH fifo AS (
+      SELECT e.shop_id,e.order_id,e.order_item_id,
+             round(sum(a.total_cost),4)::numeric(24,4) fifo_cost
+      FROM private.order_fulfillment_item_events e
+      JOIN private.inventory_movements m ON m.fulfillment_event_id=e.id
+      JOIN private.inventory_cost_source_sale_allocations a
+        ON a.inventory_movement_id=m.id
+      WHERE e.event_type='dispatch'
+      GROUP BY e.shop_id,e.order_id,e.order_item_id
+    ),
+    journals AS (
+      SELECT e.shop_id,e.order_id,e.order_item_id,
+             coalesce(sum(l.debit),0)::numeric(24,4) debit,
+             coalesce(sum(l.credit),0)::numeric(24,4) credit
+      FROM private.order_fulfillment_item_events e
+      JOIN private.finance_journal_entries j
+        ON j.shop_id=e.shop_id AND j.source_type='sale_cogs' AND j.source_id=e.id
+      JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id
+      WHERE e.event_type='dispatch'
+      GROUP BY e.shop_id,e.order_id,e.order_item_id
+    )
+    SELECT 1
+    FROM fifo f JOIN journals j
+      ON j.shop_id=f.shop_id AND j.order_id=f.order_id AND j.order_item_id=f.order_item_id
+    WHERE f.fifo_cost<>j.debit OR j.debit<>j.credit
+  ) THEN
+    RAISE EXCEPTION 'Cumulative per-item FIFO cost does not reconcile to dispatch COGS journals';
+  END IF;
 END;
 $event_reconciliation$;
 
