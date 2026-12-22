@@ -169,6 +169,25 @@ DECLARE
   v_rejected boolean;
   v_error text;
 BEGIN
+  -- Damaged/lost quantities across multiple outstanding locations are
+  -- ambiguous without an explicit per-location split and must fail closed.
+  v_rejected:=false; v_error:=NULL;
+  BEGIN
+    PERFORM public.seller_record_order_fulfillment_dispatch(
+      v_order,gen_random_uuid(),
+      jsonb_build_array(
+        jsonb_build_object('order_item_id',v_item_a,'quantity_dispatched',1,'quantity_damaged',1)
+      ),
+      v_note
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_rejected:=true;
+    GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
+  END;
+  IF NOT v_rejected OR v_error NOT LIKE '%requires explicit per-location attribution%' THEN
+    RAISE EXCEPTION 'Ambiguous multi-location damaged dispatch was not rejected: %',v_error;
+  END IF;
+
   v_result := public.seller_record_order_fulfillment_dispatch(
     v_order,v_request,
     jsonb_build_array(
@@ -235,22 +254,6 @@ BEGIN
     RAISE EXCEPTION 'Changed dispatch note was not rejected: %',v_error;
   END IF;
 
-  -- The current good-units-only API must continue rejecting damaged/lost values.
-  v_rejected:=false;
-  BEGIN
-    PERFORM public.seller_record_order_fulfillment_dispatch(
-      v_order,gen_random_uuid(),
-      jsonb_build_array(
-        jsonb_build_object('order_item_id',v_item_a,'quantity_dispatched',1,'quantity_damaged',1)
-      ),
-      v_note
-    );
-  EXCEPTION WHEN OTHERS THEN
-    v_rejected:=true;
-  END;
-  IF NOT v_rejected THEN
-    RAISE EXCEPTION 'Normal dispatch unexpectedly accepted damaged units';
-  END IF;
 END;
 $dispatch$;
 
