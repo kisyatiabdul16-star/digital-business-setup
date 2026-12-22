@@ -228,3 +228,27 @@ Implemented and verified by `scripts/test_dispatch_event_linkage_and_idempotency
 CI #1422: schema-only restore, migration replay/history verification, dispatch linkage/idempotency integration test, existing damaged/lost exception regression and concurrency tests, and HTML/JavaScript checks all passed.
 
 **Not yet implemented or tested:** FIFO allocation for dispatch events, one COGS journal per fulfillment event, strict fail-closed valuation checks, event-level COGS reconciliation, concurrency between dispatch COGS and delivery-exception write-off, and rollback tests for COGS journal failure. No production migration was run.
+
+### Event-level FIFO COGS checkpoint (2026-12-22, CI #1429)
+
+Forward migration `20261222140000_post_dispatch_event_cogs.sql` and test `scripts/test_dispatch_event_cogs.sql` now pass against the schema-only production clone.
+
+Implemented behavior:
+- A deferred, append-only dispatch-event trigger waits until all location movements for the item event exist, then processes the event once.
+- It takes FIFO advisory locks in stable stream order, validates the linked movement scope, order currency, valued positions, and available good-unit coverage, then allocates FIFO cost layers.
+- It writes one balanced journal per item-level dispatch event using `source_type='sale_cogs'` and `source_id=fulfillment_event_id`.
+- It does not change order status, payment state, or legacy order-item cost snapshots.
+- The old full-order sale allocator is skipped for event-linked dispatch movements; unlinked historical movements retain the legacy path.
+- Journal/valuation failure raises and rolls back the dispatch transaction rather than leaving stock committed without COGS.
+- Trigger processor EXECUTE is revoked from PUBLIC, anon, and authenticated.
+
+CI #1429: both HTML/JavaScript checks and schema-only database job passed, including migration replay/history verification, event-link/idempotency integration, per-dispatch FIFO COGS integration, and the existing damaged/lost exception integration/concurrency suites.
+
+### Remaining before this design can be considered complete
+
+- Add explicit mixed-currency and unvalued-layer fail-closed COGS tests.
+- Test concurrency between dispatch COGS and delivery-exception write-off on the same FIFO stream (both lock orderings).
+- Test cross-shop/location/product/variant isolation and fractional-cost rounding.
+- Add a full event-level reconciliation query/test covering movements, allocations, FIFO valuation positions, journal lines, and duplicate/replay conditions.
+- Review transfers, supplier returns, generic adjustments, reporting/read models, and order completion/cancellation for any legacy assumptions that conflict with multiple event-level journals per order item.
+- Only after those gates pass, prepare a production-ready forward migration for review. Production deployment remains separately gated and is not authorized by this PR work.
