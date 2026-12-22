@@ -177,6 +177,14 @@ DECLARE
   v_variant_item uuid := gen_random_uuid();
   v_variant_layer uuid := gen_random_uuid();
   v_variant_receive_movement uuid := gen_random_uuid();
+  v_other_user uuid := gen_random_uuid();
+  v_other_shop uuid;
+  v_other_location uuid := gen_random_uuid();
+  v_other_product uuid;
+  v_other_order uuid := gen_random_uuid();
+  v_other_item uuid;
+  v_other_layer uuid := gen_random_uuid();
+  v_other_receive_movement uuid := gen_random_uuid();
 BEGIN
   INSERT INTO auth.users(id) VALUES(v_user);
   INSERT INTO public.shops(owner_id,shop_name,slug,phone_whatsapp,currency)
@@ -388,6 +396,66 @@ BEGIN
   PERFORM set_config('khan_ci.cogs_variant_item',v_variant_item::text,true);
   PERFORM set_config('khan_ci.cogs_variant_id',v_variant_id::text,true);
   PERFORM set_config('khan_ci.cogs_variant_layer',v_variant_layer::text,true);
+
+  -- A second tenant has its own order and FIFO stream. The first owner must
+  -- not be able to dispatch it, and its stock/cost layer must remain untouched.
+  INSERT INTO auth.users(id) VALUES(v_other_user);
+  INSERT INTO public.shops(owner_id,shop_name,slug,phone_whatsapp,currency)
+  VALUES(v_other_user,'CI Dispatch COGS Other Shop','ci-dispatch-cogs-other-shop',
+         '255700000014','TZS')
+  RETURNING id INTO v_other_shop;
+  INSERT INTO private.inventory_locations(id,shop_id,name,location_type,is_active)
+  VALUES(v_other_location,v_other_shop,'CI Other Tenant Location','store',true);
+  v_other_product := pg_temp.seed_product(v_other_shop,'CI Other Tenant Product');
+  INSERT INTO public.orders(
+    id,shop_id,order_reference,customer_name,customer_phone,total_amount,currency,status
+  ) VALUES(
+    v_other_order,v_other_shop,'CI-DISPATCH-COGS-OTHER','CI Other Customer',
+    '255700000014',100,'TZS','confirmed'
+  );
+  v_other_item := pg_temp.seed_order_item(
+    v_other_order,v_other_product,1,'CI Other Tenant Product'
+  );
+  INSERT INTO private.inventory_movements(
+    id,shop_id,location_id,product_id,movement_type,quantity,
+    delta_on_hand,delta_reserved,delta_blocked,reference_type,reference_id,request_id,note
+  ) VALUES(
+    v_other_receive_movement,v_other_shop,v_other_location,v_other_product,
+    'receive',1,1,0,0,'ci_cogs_other_tenant_seed',gen_random_uuid(),gen_random_uuid(),
+    'CI other tenant cost seed'
+  );
+  INSERT INTO private.inventory_cost_source_layers(
+    id,shop_id,source_type,source_movement_id,source_id,location_id,product_id,
+    currency,quantity_total,quantity_good,quantity_damaged
+  ) VALUES(
+    v_other_layer,v_other_shop,'opening_stock',v_other_receive_movement,
+    v_other_receive_movement,v_other_location,v_other_product,'TZS',1,1,0
+  );
+  INSERT INTO private.inventory_cost_source_valuation_events(
+    shop_id,cost_source_layer_id,event_type,quantity_affected,unit_cost_delta,
+    total_cost_delta,currency,source_table,source_id,request_id,note
+  ) VALUES(
+    v_other_shop,v_other_layer,'initial_valuation',1,500,500,'TZS',
+    'ci_test_other_tenant_valuation',v_other_layer,gen_random_uuid(),'CI other tenant valuation'
+  );
+  INSERT INTO private.inventory_balances(
+    shop_id,location_id,product_id,on_hand,reserved,blocked
+  ) VALUES(v_other_shop,v_other_location,v_other_product,1,1,0);
+  INSERT INTO private.inventory_movements(
+    shop_id,location_id,product_id,movement_type,quantity,
+    delta_on_hand,delta_reserved,delta_blocked,reference_type,reference_id,
+    order_item_id,request_id,note
+  ) VALUES(
+    v_other_shop,v_other_location,v_other_product,'reserve',1,0,1,0,
+    'order',v_other_order,v_other_item,gen_random_uuid(),'CI other tenant reservation'
+  );
+
+  PERFORM set_config('khan_ci.cogs_other_user',v_other_user::text,true);
+  PERFORM set_config('khan_ci.cogs_other_shop',v_other_shop::text,true);
+  PERFORM set_config('khan_ci.cogs_other_order',v_other_order::text,true);
+  PERFORM set_config('khan_ci.cogs_other_item',v_other_item::text,true);
+  PERFORM set_config('khan_ci.cogs_other_layer',v_other_layer::text,true);
+  PERFORM set_config('khan_ci.cogs_other_location',v_other_location::text,true);
   PERFORM set_config('khan_ci.cogs_user',v_user::text,true);
   PERFORM set_config('khan_ci.cogs_shop',v_shop::text,true);
   PERFORM set_config('khan_ci.cogs_order',v_order::text,true);
@@ -793,6 +861,108 @@ BEGIN
   END IF;
 END;
 $variant_assert$;
+
+-- Tenant boundary: the first owner cannot dispatch another shop's order.
+SET LOCAL ROLE authenticated;
+DO $cross_shop_dispatch$
+DECLARE
+  v_rejected boolean := false;
+  v_error text;
+BEGIN
+  BEGIN
+    PERFORM public.seller_record_order_fulfillment_dispatch(
+      current_setting('khan_ci.cogs_other_order')::uuid,gen_random_uuid(),
+      jsonb_build_array(jsonb_build_object(
+        'order_item_id',current_setting('khan_ci.cogs_other_item')::uuid,
+        'quantity_dispatched',1
+      )),
+      'CI cross-shop denied'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    v_rejected:=true;
+    GET STACKED DIAGNOSTICS v_error=MESSAGE_TEXT;
+  END;
+  IF NOT v_rejected OR v_error NOT LIKE '%Order not found or access denied%' THEN
+    RAISE EXCEPTION 'Cross-shop dispatch was not denied: %',v_error;
+  END IF;
+END;
+$cross_shop_dispatch$;
+RESET ROLE;
+
+-- The owning tenant can dispatch its own order; only its own cost layer and journal are used.
+SELECT set_config('request.jwt.claim.sub',current_setting('khan_ci.cogs_other_user'),true);
+SET LOCAL ROLE authenticated;
+DO $other_tenant_dispatch$
+DECLARE
+  v_result jsonb;
+BEGIN
+  SET CONSTRAINTS ALL DEFERRED;
+  v_result:=public.seller_record_order_fulfillment_dispatch(
+    current_setting('khan_ci.cogs_other_order')::uuid,gen_random_uuid(),
+    jsonb_build_array(jsonb_build_object(
+      'order_item_id',current_setting('khan_ci.cogs_other_item')::uuid,
+      'quantity_dispatched',1
+    )),
+    'CI other tenant dispatch'
+  );
+  IF v_result->>'status'<>'applied' THEN
+    RAISE EXCEPTION 'Other tenant dispatch did not apply: %',v_result;
+  END IF;
+  SET CONSTRAINTS ALL IMMEDIATE;
+END;
+$other_tenant_dispatch$;
+RESET ROLE;
+
+DO $other_tenant_assert$
+DECLARE
+  v_shop uuid:=current_setting('khan_ci.cogs_other_shop')::uuid;
+  v_order uuid:=current_setting('khan_ci.cogs_other_order')::uuid;
+  v_item uuid:=current_setting('khan_ci.cogs_other_item')::uuid;
+  v_layer uuid:=current_setting('khan_ci.cogs_other_layer')::uuid;
+  v_event uuid;
+  v_allocation_count bigint;
+  v_cost numeric(24,6);
+  v_journal_count bigint;
+  v_journal_cost numeric(24,4);
+  v_remaining_qty bigint;
+  v_remaining_cost numeric(24,6);
+BEGIN
+  SELECT id INTO v_event
+  FROM private.order_fulfillment_item_events
+  WHERE shop_id=v_shop AND order_id=v_order AND order_item_id=v_item
+    AND event_type='dispatch';
+
+  SELECT count(*),coalesce(sum(a.total_cost),0)::numeric(24,6)
+  INTO v_allocation_count,v_cost
+  FROM private.inventory_movements m
+  JOIN private.inventory_cost_source_sale_allocations a ON a.inventory_movement_id=m.id
+  WHERE m.fulfillment_event_id=v_event AND a.shop_id=v_shop;
+
+  SELECT count(*),coalesce(sum(l.debit),0)::numeric(24,4)
+  INTO v_journal_count,v_journal_cost
+  FROM private.finance_journal_entries j
+  JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id AND l.debit>0
+  WHERE j.shop_id=v_shop AND j.source_type='sale_cogs' AND j.source_id=v_event;
+
+  SELECT p.good_units_remaining,p.good_cost_remaining
+  INTO v_remaining_qty,v_remaining_cost
+  FROM private.inventory_cost_source_layer_positions p
+  WHERE p.cost_source_layer_id=v_layer;
+
+  IF v_event IS NULL OR v_allocation_count<>1 OR v_cost<>500
+     OR v_journal_count<>1 OR v_journal_cost<>500
+     OR coalesce(v_remaining_qty,0)<>0 OR coalesce(v_remaining_cost,0)<>0
+     OR EXISTS (
+       SELECT 1 FROM private.inventory_cost_source_sale_allocations a
+       WHERE a.order_id=v_order AND a.shop_id<>v_shop
+     ) THEN
+    RAISE EXCEPTION
+      'Cross-shop FIFO isolation failed: event %, allocations %, cost %, journals %, journal cost %, remaining qty %, cost %',
+      v_event,v_allocation_count,v_cost,v_journal_count,v_journal_cost,
+      v_remaining_qty,v_remaining_cost;
+  END IF;
+END;
+$other_tenant_assert$;
 
 DO $insufficient$
 DECLARE
