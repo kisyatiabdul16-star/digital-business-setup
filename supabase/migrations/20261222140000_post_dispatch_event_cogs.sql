@@ -73,8 +73,10 @@ BEGIN
     RAISE EXCEPTION 'Dispatch fulfillment event disappeared before COGS processing';
   END IF;
 
-  IF v_event.quantity_damaged <> 0 OR v_event.quantity_lost <> 0 THEN
-    RAISE EXCEPTION 'Dispatch COGS accepts good units only; damaged/lost quantities use delivery_exception';
+  v_exception_qty := v_event.quantity_damaged+v_event.quantity_lost;
+  v_good_qty := v_event.quantity_dispatched-v_exception_qty;
+  IF v_good_qty<0 OR v_exception_qty<0 THEN
+    RAISE EXCEPTION 'Dispatch event quantities are internally inconsistent';
   END IF;
 
   SELECT *
