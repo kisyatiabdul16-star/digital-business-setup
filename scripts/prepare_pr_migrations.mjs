@@ -646,7 +646,7 @@ const reviewedLiveFunctionAliases = new Map([
     functionSchema: "private",
     liveFunctionMd5: "5ef8861a045ba37f2840915f704108fd",
     expectedFunctionConfig: 'search_path=""',
-    expectedGrants: "PUBLIC:EXECUTE,postgres:EXECUTE",
+    expectedGrants: "postgres:EXECUTE",
     sourceTable: "private.whatsapp_catalog_variant_items",
     expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:DELETE,service_role:INSERT,service_role:SELECT,service_role:UPDATE",
     expectedColumns: ["shop_id:uuid", "product_id:uuid", "variant_id:uuid", "catalog_id:text",
