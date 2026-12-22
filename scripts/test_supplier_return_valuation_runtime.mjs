@@ -173,7 +173,7 @@ async function insertInvoiceConfirmation(client, ids, quantity) {
 async function returnGoods(ids, claim, requestId) {
   const client = await connect();
   try {
-    const [context, matchingClaim] = await Promise.all([
+    const [context, matchingClaim, claimDiagnostics] = await Promise.all([
       client.query(
         `SELECT shop_id,user_id,operator_role
          FROM public.whatsapp_manager_context($1)`,
@@ -185,7 +185,24 @@ async function returnGoods(ids, claim, requestId) {
          WHERE shop_id=$1 AND claim_reference=upper(btrim($2))`,
         [ids.shopId, claim.reference],
       ),
+      client.query(
+        `SELECT id,shop_id,claim_reference,request_id,status
+         FROM private.whatsapp_supplier_claims
+         WHERE shop_id=$1 OR id=$2 OR claim_reference=upper(btrim($3))
+         ORDER BY created_at DESC
+         LIMIT 10`,
+        [ids.shopId, claim.id, claim.reference],
+      ),
     ]);
+    if (matchingClaim.rowCount !== 1) {
+      console.error("Supplier-return claim fixture diagnostic:", JSON.stringify({
+        expectedShopId: ids.shopId,
+        expectedClaimId: claim.id,
+        expectedClaimReference: claim.reference,
+        context: context.rows,
+        claimDiagnostics: claimDiagnostics.rows,
+      }));
+    }
     assert.equal(
       context.rowCount,
       1,
