@@ -961,6 +961,7 @@ DECLARE
   v_allocation_qty bigint;
   v_allocation_cost numeric(24,6);
   v_journal_count bigint;
+  v_line_count bigint;
   v_journal_status text;
   v_journal_currency text;
   v_debits numeric(24,4);
@@ -1009,10 +1010,10 @@ BEGIN
       AND s.variant_id IS NOT DISTINCT FROM m.variant_id
       AND s.currency=v_event.currency;
 
-    SELECT count(*),min(j.status),min(j.currency),
+    SELECT count(DISTINCT j.id),count(l.journal_entry_id),min(j.status),min(j.currency),
            coalesce(sum(l.debit),0)::numeric(24,4),
            coalesce(sum(l.credit),0)::numeric(24,4)
-    INTO v_journal_count,v_journal_status,v_journal_currency,v_debits,v_credits
+    INTO v_journal_count,v_line_count,v_journal_status,v_journal_currency,v_debits,v_credits
     FROM private.finance_journal_entries j
     LEFT JOIN private.finance_journal_lines l ON l.journal_entry_id=j.id
     WHERE j.shop_id=v_event.shop_id
@@ -1022,6 +1023,7 @@ BEGIN
     IF v_movement_qty<>v_event.quantity_dispatched
        OR v_allocation_qty<>v_event.quantity_dispatched
        OR v_journal_count<>1
+       OR v_line_count<>2
        OR v_journal_status<>'posted'
        OR v_journal_currency IS DISTINCT FROM v_event.currency
        OR v_debits<>v_credits
