@@ -303,3 +303,19 @@ CI #1441: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-bu
 The earlier fractional test failures were test-fixture/expectation issues: first, an invalid seven-decimal valuation violated the ledger's exact-total constraint; then, an order-dependent assertion expected a particular event to receive the rounding residual. Both were corrected without weakening the database constraints or changing the six-decimal FIFO allocation policy.
 
 **Still open:** direct dispatch-vs-delivery-exception concurrency in both operation orders, cross-shop/location/product/variant isolation, complete event-level reconciliation, and the broader transfer/supplier-return/generic-adjustment/reporting/completion/cancellation review. Production deployment remains unapproved.
+
+### Fractional FIFO journal precision — CI #1442 PASS (2026-12-22)
+
+The follow-up replay succeeded. CI #1442 completed with both jobs successful:
+- HTML/JavaScript checks: SUCCESS.
+- Schema-only clone restore and baseline audit: SUCCESS.
+- PR migrations applied and migration-history verification: SUCCESS.
+- Dispatch event linkage/idempotency: SUCCESS.
+- Per-dispatch FIFO COGS integration, including three partial events with repeating average unit cost: SUCCESS.
+- Existing fulfillment exception regression and concurrency: SUCCESS.
+
+The fractional test confirms 3 FIFO units valued at TSh 0.999999 reconcile to three balanced event journals totaling TSh 1.0000, with zero remaining quantity/value. The per-event rounding residual is assigned cumulatively so the combined journal equals the rounded cumulative allocation. No test relies on a particular dispatch receiving the residual 0.0001.
+
+Two unrelated WhatsApp staff read-scope steps were skipped because that migration is not part of this PR. CI #1442: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/50989086333).
+
+**Still not complete:** direct dispatch-vs-delivery-exception concurrency in both operation orders, cross-shop/location/product/variant isolation, event-level reconciliation audit, and broader transfer/supplier-return/generic-adjustment/reporting/completion/cancellation review. This remains an isolated PR; no production migration or data change.
