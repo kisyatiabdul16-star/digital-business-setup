@@ -319,3 +319,10 @@ The fractional test confirms 3 FIFO units valued at TSh 0.999999 reconcile to th
 Two unrelated WhatsApp staff read-scope steps were skipped because that migration is not part of this PR. CI #1442: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/50989086333).
 
 **Still not complete:** direct dispatch-vs-delivery-exception concurrency in both operation orders, cross-shop/location/product/variant isolation, event-level reconciliation audit, and broader transfer/supplier-return/generic-adjustment/reporting/completion/cancellation review. This remains an isolated PR; no production migration or data change.
+### Good-only dispatch scope and concurrency assertion follow-up (2026-12-22)
+
+A fresh read-only inspection of the live production RPC reconfirmed its public contract: `seller_record_order_fulfillment_dispatch` rejects non-zero damaged/lost quantities. Damaged/lost stock remains in the separate delivery-exception workflow. The isolated migration therefore preserves that contract; the COGS processor only accepts good-unit dispatch events. The attempted mixed-dispatch API expansion was removed from the PR branch.
+
+CI #1464 applied both PR migrations to the disposable schema-only clone. Dispatch event linkage/idempotency, per-dispatch FIFO COGS integration, the existing damaged/lost exception integration, and its concurrency regression all passed. The final dispatch-vs-delivery-exception race test failed only on an overly narrow expected error message: when the exception wins, the dispatch RPC correctly stops earlier at `Dispatch exceeds ordered quantity`, before its outstanding-reservation check. The test now accepts either valid guard message while still asserting that the losing operation commits no stock movement or journal.
+
+CI #1464: [DBS Quality Checks](https://github.com/kisyatiabdul16-star/digital-business-setup/actions/runs/50991965128) — failed only at the race-test message assertion. A full rerun is required after the assertion correction. No production schema, data, inventory, finance records, or migration history was changed.
