@@ -31,3 +31,10 @@ GRANT EXECUTE ON FUNCTION public.whatsapp_manager_prepare_delivery_exception(tex
   TO service_role;
 GRANT EXECUTE ON FUNCTION public.whatsapp_manager_confirm_delivery_exception(text,text)
   TO service_role;
+
+-- The reconciliation view contains internal stock/cost reconciliation data.
+-- It must not inherit PostgreSQL's default PUBLIC read access.
+REVOKE ALL ON TABLE private.order_fulfillment_reconciliation
+  FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON TABLE private.order_fulfillment_reconciliation
+  TO service_role;
