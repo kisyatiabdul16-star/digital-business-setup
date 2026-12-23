@@ -465,6 +465,26 @@ const reviewedHistoricalAliases = new Map([
 // function is present in the schema snapshot. Reconcile only against pinned live
 // function identity, SECURITY DEFINER settings, ACL, and private source-table controls.
 const reviewedLiveFunctionAliases = new Map([
+  ["20261222170000_fix_supplier_return_cost_valuation_status.sql", {
+    localGitBlobSha: "faa989932cd56f7a39a6f423746a2decbd7e9016",
+    functionSignature: "private.capture_supplier_return_cost_writeoff()",
+    liveFunctionMd5: "b813ec462a4ed583e32afdf7c3f7c24d",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE",
+    sourceTable: "private.inventory_movements",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+    expectedColumns: ["id:uuid", "shop_id:uuid", "location_id:uuid", "product_id:uuid",
+      "movement_type:text", "quantity:bigint", "delta_on_hand:bigint", "delta_reserved:bigint",
+      "delta_blocked:bigint", "reference_type:text", "reference_id:uuid", "request_id:uuid",
+      "actor_user_id:uuid", "note:text", "created_at:timestamp with time zone",
+      "variant_id:uuid", "order_item_id:uuid"],
+    expectedTrigger: {
+      table: "private.inventory_movements",
+      name: "inventory_movements_capture_supplier_return_cost_writeoff",
+      definition: "CREATE TRIGGER inventory_movements_capture_supplier_return_cost_writeoff AFTER INSERT ON private.inventory_movements FOR EACH ROW EXECUTE FUNCTION private.capture_supplier_return_cost_writeoff()"
+    },
+    reason: "Production has no retained migration-history row for this supplier-return valuation hardening migration, but the exact local Git blob is pinned and the live trigger function was independently verified. The private trigger is SECURITY DEFINER with empty search_path and postgres-only EXECUTE; inventory_movements has RLS enabled, no client policies or grants, and the expected columns. Preserve the verified deployed function and trigger from the read-only production schema snapshot without replaying this historical SQL."
+  }],
   ["20261219190000_harden_whatsapp_cancel_action.sql", {
     localGitBlobSha: "fbc325c70eb34150bc7cb319123fd0616bfa7f4d",
     functionSignature: "public.whatsapp_manager_cancel_action(text,text)",
@@ -1977,26 +1997,6 @@ try {
           pending.add(filename);
           console.log(
             `Keeping merged baseline migration pending for isolated CI application: ${filename}. It is absent from production migration history and must be applied before this PR migration in the local schema clone only.`
-          );
-          continue;
-        }
-
-        if (filename === "20261222170000_fix_supplier_return_cost_valuation_status.sql") {
-          const localBlobSha = createHash("sha1")
-            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
-            .digest("hex");
-          if (
-            changedPaths.includes(filename) ||
-            localBlobSha !== "faa989932cd56f7a39a6f423746a2decbd7e9016"
-          ) {
-            throw new Error(
-              `Merged but not yet deployed supplier-return valuation migration changed unexpectedly: ${filename}. ` +
-              JSON.stringify({localBlobSha,expectedLocalBlobSha:"faa989932cd56f7a39a6f423746a2decbd7e9016"})
-            );
-          }
-          pending.add(filename);
-          console.log(
-            `Keeping merged supplier-return valuation migration pending for isolated CI application: ${filename}. It is absent from production migration history and must be applied to the disposable schema clone before dispatch COGS tests only.`
           );
           continue;
         }
