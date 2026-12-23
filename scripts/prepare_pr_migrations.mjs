@@ -472,7 +472,7 @@ const reviewedLiveFunctionAliases = new Map([
     expectedFunctionConfig: 'search_path=""',
     expectedGrants: "postgres:EXECUTE",
     sourceTable: "private.inventory_movements",
-    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
     expectedColumns: ["id:uuid", "shop_id:uuid", "location_id:uuid", "product_id:uuid",
       "movement_type:text", "quantity:bigint", "delta_on_hand:bigint", "delta_reserved:bigint",
       "delta_blocked:bigint", "reference_type:text", "reference_id:uuid", "request_id:uuid",
