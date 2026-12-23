@@ -1981,6 +1981,26 @@ try {
           continue;
         }
 
+        if (filename === "20261222170000_fix_supplier_return_cost_valuation_status.sql") {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\\0${sql}`)
+            .digest("hex");
+          if (
+            changedPaths.includes(filename) ||
+            localBlobSha !== "faa989932cd56f7a39a6f423746a2decbd7e9016"
+          ) {
+            throw new Error(
+              `Merged but not yet deployed supplier-return valuation migration changed unexpectedly: ${filename}. ` +
+              JSON.stringify({localBlobSha,expectedLocalBlobSha:"faa989932cd56f7a39a6f423746a2decbd7e9016"})
+            );
+          }
+          pending.add(filename);
+          console.log(
+            `Keeping merged supplier-return valuation migration pending for isolated CI application: ${filename}. It is absent from production migration history and must be applied to the disposable schema clone before dispatch COGS tests only.`
+          );
+          continue;
+        }
+
         if (filename === "20261221200000_restrict_private_trigger_function_execute.sql") {
           const localBlobSha = createHash("sha1")
             .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
