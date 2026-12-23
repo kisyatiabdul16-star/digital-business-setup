@@ -208,7 +208,7 @@ jobs:
           echo "Checking read-only production PostgreSQL connection (host=$PGHOST port=$PGPORT database=$PGDATABASE user=$PGUSER)"
           psql "host=$PGHOST port=$PGPORT user=$PGUSER dbname=$PGDATABASE sslmode=require connect_timeout=20" -v ON_ERROR_STOP=1 -c "select current_database(), current_user, now();" >/dev/null
           echo "Dumping public/private schema definitions only"
-          pg_dump -v -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" --schema=public --schema=private --schema-only --no-owner --no-privileges -f /tmp/khan-production-schema.sql
+          pg_dump -v -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" --schema=public --schema=private --schema-only --no-owner -f /tmp/khan-production-schema.sql
           echo "Dumping migration history rows only"
           pg_dump -v -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$PGDATABASE" --schema=supabase_migrations --data-only --no-owner --no-privileges -f /tmp/khan-migration-history.sql
           test -s /tmp/khan-production-schema.sql
@@ -222,6 +222,17 @@ jobs:
           psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -c "DROP SCHEMA IF EXISTS public CASCADE; DROP SCHEMA IF EXISTS private CASCADE; DROP SCHEMA IF EXISTS supabase_migrations CASCADE;"
           # pg_dump from newer PostgreSQL versions emits SET transaction_timeout, which PostgreSQL 15 does not support.
           sed -i '/^SET transaction_timeout = /d' /tmp/khan-production-schema.sql
+          # PostgreSQL 17 adds MAINTAIN as a table privilege. pg_dump can emit it
+          # inside a comma-separated GRANT/REVOKE list, not only as the first privilege.
+          # Remove only the unsupported privilege token and its adjacent comma; preserve
+          # every privilege PostgreSQL 15 understands. Drop a statement only if MAINTAIN
+          # was its sole privilege.
+          sed -i -E \
+            -e 's/,[[:space:]]*MAINTAIN//g' \
+            -e 's/MAINTAIN[[:space:]]*,[[:space:]]*//g' \
+            -e '/^(GRANT|REVOKE)[[:space:]]+MAINTAIN[[:space:]]+ON[[:space:]]/d' \
+            -e '/^ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin([[:space:]]|$)/d' \
+            /tmp/khan-production-schema.sql
           psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f /tmp/khan-production-schema.sql
           psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -c "CREATE SCHEMA IF NOT EXISTS supabase_migrations; CREATE TABLE IF NOT EXISTS supabase_migrations.schema_migrations (version text NOT NULL PRIMARY KEY, statements text[], name text, created_by text, idempotency_key text UNIQUE, rollback text[]);"
           # The production history dump can also contain newer PostgreSQL-only settings.
@@ -383,6 +394,35 @@ jobs:
         env:
           PGSSLMODE: disable
         run: node scripts/test_order_fulfillment_exception_concurrency.mjs
+      # Dispatch event linkage and payload-bound idempotency run only on the disposable clone.
+      - name: Run dispatch event linkage and idempotency integration test
+        env:
+          PGSSLMODE: disable
+        run: psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f scripts/test_dispatch_event_linkage_and_idempotency.sql
+      - name: Run per-dispatch FIFO COGS integration test
+        env:
+          PGSSLMODE: disable
+        run: psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -f scripts/test_dispatch_event_cogs.sql
+      - name: Run dispatch-vs-delivery-exception concurrency test
+        if: env.PR_MIGRATION_FILES != ''
+        env:
+          PGSSLMODE: disable
+        run: node scripts/test_dispatch_exception_concurrency.mjs
+      - name: Run sale-dispatch vs transfer-dispatch FIFO concurrency test
+        if: env.PR_MIGRATION_FILES != ''
+        env:
+          PGSSLMODE: disable
+        run: node scripts/test_dispatch_transfer_concurrency.mjs
+      - name: Run sale-dispatch vs generic adjustment-out FIFO concurrency test
+        if: env.PR_MIGRATION_FILES != ''
+        env:
+          PGSSLMODE: disable
+        run: node scripts/test_dispatch_adjustment_concurrency.mjs
+      - name: Run sale-dispatch vs supplier-return FIFO concurrency test
+        if: env.PR_MIGRATION_FILES != ''
+        env:
+          PGSSLMODE: disable
+        run: node scripts/test_dispatch_supplier_return_concurrency.mjs
       - name: Verify local migration history and applied PR migrations
         if: env.PR_MIGRATION_FILES != '' || inputs.full_reconciliation == true
         env:
