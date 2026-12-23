@@ -468,6 +468,7 @@ const reviewedLiveFunctionAliases = new Map([
   ["20261222170000_fix_supplier_return_cost_valuation_status.sql", {
     localGitBlobSha: "faa989932cd56f7a39a6f423746a2decbd7e9016",
     functionSignature: "private.capture_supplier_return_cost_writeoff()",
+    functionSchema: "private",
     liveFunctionMd5: "b813ec462a4ed583e32afdf7c3f7c24d",
     expectedFunctionConfig: 'search_path=""',
     expectedGrants: "postgres:EXECUTE",
