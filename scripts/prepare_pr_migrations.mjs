@@ -26,6 +26,13 @@ function normalizeSql(value) {
 // Git blob and deployed migration SQL checksums match this pinned record. This is
 // local CI metadata reconciliation only; the deployed SQL is never replayed.
 const reviewedHistoricalAliases = new Map([
+  ["20261220180000_atomic_damaged_lost_fulfillment_exceptions.sql", {
+    productionVersion: "20261221203525",
+    productionName: "atomic_damaged_lost_fulfillment_exceptions",
+    localGitBlobSha: "6504acf124b86164ff7217eb503339ddb5d4dd13",
+    productionSqlMd5: "6e006bdc2d508bd58052ec2a6737704b",
+    reason: "The exact local Git blob and full SQL text checksum match the deployed atomic damaged/lost fulfillment migration recorded at production version 20261221203525. Production migration history was checked read-only and the stored SQL text matched byte-for-byte. Represent this timestamp/name history variant in the schema-only CI clone without replaying the already-deployed migration."
+  }],
   ["20261218153000_add_whatsapp_partial_order_dispatch.sql", {
     productionVersion: "20261218135520",
     productionName: "add_whatsapp_partial_order_dispatch",
@@ -458,6 +465,27 @@ const reviewedHistoricalAliases = new Map([
 // function is present in the schema snapshot. Reconcile only against pinned live
 // function identity, SECURITY DEFINER settings, ACL, and private source-table controls.
 const reviewedLiveFunctionAliases = new Map([
+  ["20261222170000_fix_supplier_return_cost_valuation_status.sql", {
+    localGitBlobSha: "faa989932cd56f7a39a6f423746a2decbd7e9016",
+    functionSignature: "private.capture_supplier_return_cost_writeoff()",
+    functionSchema: "private",
+    liveFunctionMd5: "b813ec462a4ed583e32afdf7c3f7c24d",
+    expectedFunctionConfig: 'search_path=""',
+    expectedGrants: "postgres:EXECUTE",
+    sourceTable: "private.inventory_movements",
+    expectedTableGrants: "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE",
+    expectedColumns: ["id:uuid", "shop_id:uuid", "location_id:uuid", "product_id:uuid",
+      "movement_type:text", "quantity:bigint", "delta_on_hand:bigint", "delta_reserved:bigint",
+      "delta_blocked:bigint", "reference_type:text", "reference_id:uuid", "request_id:uuid",
+      "actor_user_id:uuid", "note:text", "created_at:timestamp with time zone",
+      "variant_id:uuid", "order_item_id:uuid"],
+    expectedTrigger: {
+      table: "private.inventory_movements",
+      name: "inventory_movements_capture_supplier_return_cost_writeoff",
+      definition: "CREATE TRIGGER inventory_movements_capture_supplier_return_cost_writeoff AFTER INSERT ON private.inventory_movements FOR EACH ROW EXECUTE FUNCTION private.capture_supplier_return_cost_writeoff()"
+    },
+    reason: "Production has no retained migration-history row for this supplier-return valuation hardening migration, but the exact local Git blob is pinned and the live trigger function was independently verified. The private trigger is SECURITY DEFINER with empty search_path and postgres-only EXECUTE; inventory_movements has RLS enabled, no client policies or grants, and the expected columns. Preserve the verified deployed function and trigger from the read-only production schema snapshot without replaying this historical SQL."
+  }],
   ["20261219190000_harden_whatsapp_cancel_action.sql", {
     localGitBlobSha: "fbc325c70eb34150bc7cb319123fd0616bfa7f4d",
     functionSignature: "public.whatsapp_manager_cancel_action(text,text)",
@@ -1383,6 +1411,84 @@ try {
       ) {
         continue;
       }
+      if (filename === "20261222200000_verify_fail_closed_supplier_return.sql") {
+        const localBlobSha = createHash("sha1")
+          .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
+          .digest("hex");
+        if (changedPaths.includes(filename) || localBlobSha !== "0c31b250d8ce7160c274e50b54eb18acad7833c9") {
+          throw new Error(
+            `Unapplied fail-closed supplier-return baseline migration changed unexpectedly: ${filename}. ` +
+            JSON.stringify({localBlobSha, expectedLocalBlobSha:"0c31b250d8ce7160c274e50b54eb18acad7833c9"})
+          );
+        }
+        pending.add(filename);
+        console.log(
+          `Keeping fail-closed supplier-return migration pending for isolated CI application: ${filename}. ` +
+          "Production currently has the earlier SECURITY DEFINER trigger and invoice-confirmed gate but lacks the explicit NULL-status rejection; apply this hardening only to the disposable clone."
+        );
+        continue;
+      }
+
+      if (filename === "20261222180000_harden_seller_fulfillment_exception_rpc_acl.sql") {
+        const localBlobSha = createHash("sha1")
+          .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
+          .digest("hex");
+        if (changedPaths.includes(filename) || localBlobSha !== "b2190d012a4306ced5c7b5612a7cf37976f6f69a") {
+          throw new Error(`Seller fulfillment exception ACL baseline changed unexpectedly: ${filename}. ` +
+            JSON.stringify({localBlobSha, expectedLocalBlobSha:"b2190d012a4306ced5c7b5612a7cf37976f6f69a"}));
+        }
+        const expectedFunctions = [
+          ["public","seller_prepare_order_fulfillment_exception","authenticated:EXECUTE,postgres:EXECUTE"],
+          ["public","seller_confirm_order_fulfillment_exception","authenticated:EXECUTE,postgres:EXECUTE"],
+          ["private","validate_order_fulfillment_exception_request","postgres:EXECUTE"],
+          ["private","assert_inventory_writeoff_cost_coverage","postgres:EXECUTE"],
+          ["private","apply_order_fulfillment_exception","postgres:EXECUTE"],
+          ["public","whatsapp_manager_prepare_delivery_exception","postgres:EXECUTE,service_role:EXECUTE"],
+          ["public","whatsapp_manager_confirm_delivery_exception","postgres:EXECUTE,service_role:EXECUTE"]
+        ];
+        const actualFunctions = await productionClient.query(`
+          select n.nspname as schema_name, p.proname,
+                 p.prosecdef as security_definer,
+                 coalesce(array_to_string(p.proconfig, ','),'') as function_config,
+                 (select string_agg(
+                   case when a.grantee=0 then 'PUBLIC' else gr.rolname end||':'||a.privilege_type,
+                   ',' order by case when a.grantee=0 then 'PUBLIC' else gr.rolname end,a.privilege_type)
+                  from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+                  left join pg_roles gr on gr.oid=a.grantee
+                  where a.privilege_type='EXECUTE') as execute_grants
+          from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+          where (n.nspname,p.proname) in (
+            ('public','seller_prepare_order_fulfillment_exception'),
+            ('public','seller_confirm_order_fulfillment_exception'),
+            ('private','validate_order_fulfillment_exception_request'),
+            ('private','assert_inventory_writeoff_cost_coverage'),
+            ('private','apply_order_fulfillment_exception'),
+            ('public','whatsapp_manager_prepare_delivery_exception'),
+            ('public','whatsapp_manager_confirm_delivery_exception'))
+        `);
+        const invalidFunctions = expectedFunctions.filter(([schema,name,grants]) => {
+          const actual = actualFunctions.rows.find(row => row.schema_name===schema && row.proname===name);
+          return !actual || actual.security_definer!==true ||
+            actual.function_config!=='search_path=""' || actual.execute_grants!==grants;
+        });
+        const view = await productionClient.query(`
+          select (select string_agg(
+            case when a.grantee=0 then 'PUBLIC' else gr.rolname end||':'||a.privilege_type,
+            ',' order by case when a.grantee=0 then 'PUBLIC' else gr.rolname end,a.privilege_type)
+            from aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) a
+            left join pg_roles gr on gr.oid=a.grantee) as grants
+          from pg_class c join pg_namespace n on n.oid=c.relnamespace
+          where n.nspname='private' and c.relname='order_fulfillment_reconciliation' and c.relkind='v'
+        `);
+        if (invalidFunctions.length || view.rows[0]?.grants !== "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:SELECT") {
+          throw new Error("Seller fulfillment exception ACL live-state verification failed. " +
+            JSON.stringify({invalidFunctions, viewGrants:view.rows[0]?.grants}));
+        }
+        pending.add(filename);
+        console.log(`Verified deployed seller fulfillment exception RPC ACLs read-only and queued ${filename} for application only to the disposable CI clone; production is unchanged.`);
+        continue;
+      }
+
       const existing = byVersion.get(version);
       if (existing) {
         const appliedSql = Array.isArray(existing.statements)
@@ -1970,26 +2076,6 @@ try {
           pending.add(filename);
           console.log(
             `Keeping merged baseline migration pending for isolated CI application: ${filename}. It is absent from production migration history and must be applied before this PR migration in the local schema clone only.`
-          );
-          continue;
-        }
-
-        if (filename === "20261220180000_atomic_damaged_lost_fulfillment_exceptions.sql") {
-          const localBlobSha = createHash("sha1")
-            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
-            .digest("hex");
-          if (
-            changedPaths.includes(filename) ||
-            localBlobSha !== "6504acf124b86164ff7217eb503339ddb5d4dd13"
-          ) {
-            throw new Error(
-              `Unapplied damaged/lost fulfillment baseline migration changed unexpectedly: ${filename}. ` +
-              JSON.stringify({localBlobSha,expectedLocalBlobSha:"6504acf124b86164ff7217eb503339ddb5d4dd13"})
-            );
-          }
-          pending.add(filename);
-          console.log(
-            `Keeping merged damaged/lost fulfillment migration pending for isolated CI application: ${filename}. It is absent from production migration history and must be applied only to the disposable schema clone before its integration and concurrency tests; it is not marked as applied in production.`
           );
           continue;
         }
