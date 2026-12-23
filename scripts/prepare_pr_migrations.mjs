@@ -1411,6 +1411,24 @@ try {
       ) {
         continue;
       }
+      if (filename === "20261222200000_verify_fail_closed_supplier_return.sql") {
+        const localBlobSha = createHash("sha1")
+          .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
+          .digest("hex");
+        if (changedPaths.includes(filename) || localBlobSha !== "0c31b250d8ce7160c274e50b54eb18acad7833c9") {
+          throw new Error(
+            `Unapplied fail-closed supplier-return baseline migration changed unexpectedly: ${filename}. ` +
+            JSON.stringify({localBlobSha, expectedLocalBlobSha:"0c31b250d8ce7160c274e50b54eb18acad7833c9"})
+          );
+        }
+        pending.add(filename);
+        console.log(
+          `Keeping fail-closed supplier-return migration pending for isolated CI application: ${filename}. ` +
+          "Production currently has the earlier SECURITY DEFINER trigger and invoice-confirmed gate but lacks the explicit NULL-status rejection; apply this hardening only to the disposable clone."
+        );
+        continue;
+      }
+
       if (filename === "20261222180000_harden_seller_fulfillment_exception_rpc_acl.sql") {
         const localBlobSha = createHash("sha1")
           .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
