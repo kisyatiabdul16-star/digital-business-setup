@@ -1459,6 +1459,66 @@ try {
           continue;
         }
 
+        if (filename === "20261222180000_harden_seller_fulfillment_exception_rpc_acl.sql") {
+          const localBlobSha = createHash("sha1")
+            .update(`blob ${Buffer.byteLength(sql)}\\0${sql}`)
+            .digest("hex");
+          if (changedPaths.includes(filename) || localBlobSha !== "b2190d012a4306ced5c7b5612a7cf37976f6f69a") {
+            throw new Error(`Seller fulfillment exception ACL baseline changed unexpectedly: ${filename}. ` +
+              JSON.stringify({localBlobSha, expectedLocalBlobSha:"b2190d012a4306ced5c7b5612a7cf37976f6f69a"}));
+          }
+          const expectedFunctions = [
+            ["public","seller_prepare_order_fulfillment_exception","authenticated:EXECUTE,postgres:EXECUTE"],
+            ["public","seller_confirm_order_fulfillment_exception","authenticated:EXECUTE,postgres:EXECUTE"],
+            ["private","validate_order_fulfillment_exception_request","postgres:EXECUTE"],
+            ["private","assert_inventory_writeoff_cost_coverage","postgres:EXECUTE"],
+            ["private","apply_order_fulfillment_exception","postgres:EXECUTE"],
+            ["public","whatsapp_manager_prepare_delivery_exception","postgres:EXECUTE,service_role:EXECUTE"],
+            ["public","whatsapp_manager_confirm_delivery_exception","postgres:EXECUTE,service_role:EXECUTE"]
+          ];
+          const actualFunctions = await productionClient.query(`
+            select n.nspname as schema_name, p.proname,
+                   p.prosecdef as security_definer,
+                   coalesce(array_to_string(p.proconfig, ','),'') as function_config,
+                   (select string_agg(
+                     case when a.grantee=0 then 'PUBLIC' else gr.rolname end||':'||a.privilege_type,
+                     ',' order by case when a.grantee=0 then 'PUBLIC' else gr.rolname end,a.privilege_type)
+                    from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+                    left join pg_roles gr on gr.oid=a.grantee
+                    where a.privilege_type='EXECUTE') as execute_grants
+            from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+            where (n.nspname,p.proname) in (
+              ('public','seller_prepare_order_fulfillment_exception'),
+              ('public','seller_confirm_order_fulfillment_exception'),
+              ('private','validate_order_fulfillment_exception_request'),
+              ('private','assert_inventory_writeoff_cost_coverage'),
+              ('private','apply_order_fulfillment_exception'),
+              ('public','whatsapp_manager_prepare_delivery_exception'),
+              ('public','whatsapp_manager_confirm_delivery_exception'))
+          `);
+          const invalidFunctions = expectedFunctions.filter(([schema,name,grants]) => {
+            const actual = actualFunctions.rows.find(row => row.schema_name===schema && row.proname===name);
+            return !actual || actual.security_definer!==true ||
+              actual.function_config!=='search_path=""' || actual.execute_grants!==grants;
+          });
+          const view = await productionClient.query(`
+            select (select string_agg(
+              case when a.grantee=0 then 'PUBLIC' else gr.rolname end||':'||a.privilege_type,
+              ',' order by case when a.grantee=0 then 'PUBLIC' else gr.rolname end,a.privilege_type)
+              from aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) a
+              left join pg_roles gr on gr.oid=a.grantee) as grants
+            from pg_class c join pg_namespace n on n.oid=c.relnamespace
+            where n.nspname='private' and c.relname='order_fulfillment_reconciliation' and c.relkind='v'
+          `);
+          if (invalidFunctions.length || view.rows[0]?.grants !== "postgres:DELETE,postgres:INSERT,postgres:MAINTAIN,postgres:REFERENCES,postgres:SELECT,postgres:TRIGGER,postgres:TRUNCATE,postgres:UPDATE,service_role:SELECT") {
+            throw new Error("Seller fulfillment exception ACL live-state verification failed. " +
+              JSON.stringify({invalidFunctions, viewGrants:view.rows[0]?.grants}));
+          }
+          pending.add(filename);
+          console.log(`Verified deployed seller fulfillment exception RPC ACLs read-only and queued ${filename} for application only to the disposable CI clone; production is unchanged.`);
+          continue;
+        }
+
         const approved = reviewedHistoricalAliases.get(filename);
           const localBlobSha = createHash("sha1")
             .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
