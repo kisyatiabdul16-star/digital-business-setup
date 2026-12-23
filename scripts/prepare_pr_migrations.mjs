@@ -1983,7 +1983,7 @@ try {
 
         if (filename === "20261222170000_fix_supplier_return_cost_valuation_status.sql") {
           const localBlobSha = createHash("sha1")
-            .update(`blob ${Buffer.byteLength(sql)}\\0${sql}`)
+            .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
             .digest("hex");
           if (
             changedPaths.includes(filename) ||
