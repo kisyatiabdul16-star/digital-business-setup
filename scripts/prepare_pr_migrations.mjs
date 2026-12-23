@@ -1413,7 +1413,7 @@ try {
       }
       if (filename === "20261222180000_harden_seller_fulfillment_exception_rpc_acl.sql") {
         const localBlobSha = createHash("sha1")
-          .update(`blob ${Buffer.byteLength(sql)}\\0${sql}`)
+          .update(`blob ${Buffer.byteLength(sql)}\0${sql}`)
           .digest("hex");
         if (changedPaths.includes(filename) || localBlobSha !== "b2190d012a4306ced5c7b5612a7cf37976f6f69a") {
           throw new Error(`Seller fulfillment exception ACL baseline changed unexpectedly: ${filename}. ` +
