@@ -805,7 +805,7 @@ async function processShopCustomerMessage(message: any, value: any, phoneNumberI
 
   if (connectedNumberManager?.shop_id &&
       String(connectedNumberManager.shop_id) === String(connection.shop_id)) {
-    const managerLanguageResult = await admin.schema("private").rpc("whatsapp_get_manager_language", {
+    const managerLanguageResult = await admin.rpc("whatsapp_get_manager_language", {
       p_phone_number_id: phoneNumberId,
       p_sender_hash: senderHash,
     });
