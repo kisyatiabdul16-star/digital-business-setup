@@ -4056,7 +4056,7 @@ Deno.serve(async (req: Request) => {
         const selectedId=message.type==="interactive"
           ?String(message.interactive?.list_reply?.id||message.interactive?.button_reply?.id||"")
           :"";
-        const managerLanguageResult = await admin.schema("private").rpc("whatsapp_get_manager_language", {
+        const managerLanguageResult = await admin.schema("public").rpc("whatsapp_get_manager_language", {
           p_phone_number_id: phoneNumberId, p_sender_hash: senderHash,
         });
         if (managerLanguageResult.error) throw new Error("manager_language_lookup_failed");
