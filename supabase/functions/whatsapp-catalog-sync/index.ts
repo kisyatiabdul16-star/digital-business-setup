@@ -3,6 +3,9 @@ import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 const APP_ORIGIN = "https://kisyatiabdul16-star.github.io";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 function readServiceKey() {
+  // Match the credential name already used by the production WhatsApp webhook.
+  const khanKey = Deno.env.get("KHAN_SUPABASE_SERVICE_ROLE_KEY");
+  if (khanKey) return khanKey;
   const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (legacy) return legacy;
   const raw = Deno.env.get("SUPABASE_SECRET_KEYS");
